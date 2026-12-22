@@ -51,6 +51,7 @@ export async function runTurn({ caller, history, text, models }: Turn) {
 
   const confirmation = allowedConfirmation(history, text);
   const malformed = new Set<string>();
+  const added = new Set<unknown>();
   const tools: ToolSet = Object.fromEntries(
     Object.entries(mcpTools).map(([name, tool]) => [
       name,
@@ -70,8 +71,22 @@ export async function runTurn({ caller, history, text, models }: Turn) {
               },
             };
           }
+          // Why: real models repeat a call now and then, and a second add silently doubles the food.
+          // Marked before the call, because a model can also send both at the same moment.
+          if (name === "add_to_cart" && added.has(input.dish_id)) {
+            return {
+              error: {
+                code: "ALREADY_ADDED",
+                message: "This dish was already added for this message, so it was not added again.",
+                next_step: "If the quantity is wrong, set it with update_cart_item.",
+              },
+            };
+          }
+          if (name === "add_to_cart") added.add(input.dish_id);
           const { output, malformed: bad } = plain((await tool.execute!(input, options)) as McpResult);
           if (bad) malformed.add(options.toolCallId);
+          // A refused add may be tried again, for example with replace_cart after the user agreed.
+          if ((output as { error?: unknown }).error) added.delete(input.dish_id);
           return output;
         },
       }),

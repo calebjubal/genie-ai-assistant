@@ -24,7 +24,9 @@ const PROVIDERS = {
 export type ProviderName = keyof typeof PROVIDERS;
 export type NamedModel = { name: string; model: LanguageModelV4 };
 const isProvider = (name: string): name is ProviderName => Object.hasOwn(PROVIDERS, name);
-const label = (name: ProviderName) => `${name}/${PROVIDERS[name].model()}`;
+/** Why several models for one provider: a new model is often overloaded while its neighbours are not, and one key covers all. */
+const modelIds = (name: ProviderName) => PROVIDERS[name].model().split(",").map((id) => id.trim()).filter(Boolean);
+const label = (name: ProviderName, id = modelIds(name)[0]) => `${name}/${id}`;
 
 function order(): ProviderName[] {
   const wanted = [process.env.LLM_PROVIDER || "google", ...(process.env.LLM_FALLBACKS ?? "").split(",")];
@@ -41,19 +43,28 @@ export function choices(): { provider: ProviderName; label: string }[] {
 export function modelsFor(chosen?: string, { only = false } = {}): NamedModel[] {
   const first = chosen && isProvider(chosen) ? [chosen] : [];
   const names = [...new Set([...first, ...order()])].filter((name) => PROVIDERS[name].key());
-  return (only ? names.slice(0, 1) : names).map((name) => ({
-    name: label(name),
-    model: PROVIDERS[name].create(PROVIDERS[name].key()!, PROVIDERS[name].model()),
-  }));
+  const models = names.flatMap((name) =>
+    modelIds(name).map((id) => ({ name: label(name, id), model: PROVIDERS[name].create(PROVIDERS[name].key()!, id) })),
+  );
+  return only ? models.slice(0, 1) : models;
 }
 
-const FIRST_WORD_MS = 25_000;
+const REST_MS = 5 * 60_000;
+/**
+ * When each model last failed. Why: without it, every step of every message would first wait
+ * for the same overloaded model. It is only a hint, so it need not be shared between servers.
+ */
+const failedAt = new Map<string, number>();
+const isResting = ({ name }: NamedModel) => Date.now() - (failedAt.get(name) ?? 0) < REST_MS;
+
+/** How long a model may take to begin. Shorter while another one is waiting to take over. */
+const PATIENCE_MS = { withBackup: 10_000, last: 30_000 };
 const CARRIES_NOTHING = ["stream-start", "response-metadata", "raw", "ping"];
 
 /** Starts an answer and waits until it really begins, because many providers report a full quota only then. */
-async function start(model: LanguageModelV4, options: LanguageModelV4CallOptions): Promise<LanguageModelV4StreamResult> {
+async function start(model: LanguageModelV4, options: LanguageModelV4CallOptions, patience: number): Promise<LanguageModelV4StreamResult> {
   const slow = new AbortController();
-  const timer = setTimeout(() => slow.abort(new Error("The model did not start to answer in time")), FIRST_WORD_MS);
+  const timer = setTimeout(() => slow.abort(new Error("The model did not start to answer in time")), patience);
   try {
     const abortSignal = AbortSignal.any([slow.signal, ...(options.abortSignal ? [options.abortSignal] : [])]);
     const result = await model.doStream({ ...options, abortSignal });
@@ -88,11 +99,16 @@ async function start(model: LanguageModelV4, options: LanguageModelV4CallOptions
  * Why inside the model and not around the conversation: each step already contains every
  * tool result so far. Continuing there cannot add a dish twice, and starting over could.
  */
-export function modelChain(models: NamedModel[]) {
+export function modelChain(wanted: NamedModel[]) {
+  // Resting models go last, the one that has rested longest first. They are not dropped: if all
+  // of them failed, trying again is all we can do.
+  const resting = wanted.filter(isResting).sort((a, b) => failedAt.get(a.name)! - failedAt.get(b.name)!);
+  const models = [...wanted.filter((model) => !isResting(model)), ...resting];
   let current = 0;
   const now = () => models[current]!;
   function moveOn(reason: unknown): boolean {
     console.warn(`${now().name} failed:`, reason instanceof Error ? reason.message : reason);
+    failedAt.set(now().name, Date.now());
     if (current >= models.length - 1) return false;
     current += 1;
     return true;
@@ -111,8 +127,8 @@ export function modelChain(models: NamedModel[]) {
     provider: "genie",
     modelId: "chain",
     supportedUrls: {},
-    doStream: (options) => attempt((next) => start(next, options), options.abortSignal),
+    doStream: (options) => attempt((next) => start(next, options, current < models.length - 1 ? PATIENCE_MS.withBackup : PATIENCE_MS.last), options.abortSignal),
     doGenerate: (options) => attempt((next) => next.doGenerate(options), options.abortSignal),
   };
-  return { model, moveOn, answeredBy: () => now().name, switched: () => current > 0 };
+  return { model, moveOn, answeredBy: () => now().name, switched: () => now() !== wanted[0] };
 }

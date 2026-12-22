@@ -91,6 +91,9 @@ describe("a yes", () => {
     expect(allowedConfirmation([genie("Added. More?", ["preview_order", { confirmation_id: "a" }], ["add_to_cart", cart])], "yes")).toBeNull();
     expect(allowedConfirmation([genie("Hm.", ["preview_order", { error: { code: "ALLERGEN", message: "" } }])], "yes")).toBeNull();
     expect(allowedConfirmation([genie("₹2,058. Sure?", ["place_order", { status: "needs_second_confirmation", confirmation_id: "cnf_2" }])], "yes")).toBe("cnf_2");
+    // Every model was down for the first yes, so the user says it again.
+    expect(allowedConfirmation([...shown, user("yes")], "yes")).toBe("cnf_1");
+    expect(allowedConfirmation([...shown, user("make it two"), user("yes")], "yes")).toBeNull();
     expect(allowedConfirmation([genie("Placed!", ["place_order", { status: "placed", order: {} }])], "yes")).toBeNull();
   });
 });
@@ -141,8 +144,8 @@ describe("switching models", () => {
   test("two malformed calls in a row switch, one does not", async () => {
     const twice = scripted("a", [use("add_to_cart", { quantity: 1 }), use("add_to_cart", "{broken"), say("a")]);
     expect((await turn("hi", [], twice, scripted("b", [say("b")]))).facts.model).toBe("b");
-    const once = scripted("a", [use("add_to_cart", {}), say("a")]);
-    expect((await turn("hi", [], once, scripted("b", [say("b")]))).facts.model).toBe("a");
+    const once = scripted("once", [use("add_to_cart", {}), say("a")]);
+    expect((await turn("hi", [], once, scripted("b", [say("b")]))).facts.model).toBe("once");
   });
 
   test("a refusal by a guardrail never switches", async () => {
@@ -151,9 +154,9 @@ describe("switching models", () => {
       if (init.method === "POST") return Response.json({ error: { code: "ALLERGEN", message: "Contains peanut.", next_step: "" } }, { status: 422 });
       return Response.json(path === "/api/orders" ? [] : path === "/api/profile" ? { diet: "veg", allergens: [] } : cart);
     });
-    const model = scripted("a", [use("add_to_cart", { dish_id: "D1" }), use("add_to_cart", { dish_id: "D2" }), use("add_to_cart", { dish_id: "D3" }), say("Sorry")]);
+    const model = scripted("calm-refuser", [use("add_to_cart", { dish_id: "D1" }), use("add_to_cart", { dish_id: "D2" }), use("add_to_cart", { dish_id: "D3" }), say("Sorry")]);
     const { facts, results } = await turn("chaat", [], model, scripted("b", [say("b")]));
-    expect(facts.model).toBe("a");
+    expect(facts.model).toBe("calm-refuser");
     expect(results.map((result) => result.error.code)).toEqual(["ALLERGEN", "ALLERGEN", "ALLERGEN"]);
   });
 
@@ -188,4 +191,24 @@ test("the usual is what was ordered most often, not what was cancelled", () => {
   expect(usualOrder([order("A"), order("B"), order("B"), order("C", "CANCELLED"), order("C", "CANCELLED"), order("C", "CANCELLED")])).toMatchObject({ times_ordered: 2, items: [{ dish_id: "B" }] });
   expect(usualOrder([order("A"), order("B")])?.items[0]?.dish_id).toBe("A");
   expect(usualOrder([])).toBeNull();
+});
+
+test("one key can cover several models, and a model that failed rests for a while", async () => {
+  vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "k");
+  vi.stubEnv("GOOGLE_MODEL", "new, old");
+  vi.stubEnv("LLM_FALLBACKS", "");
+  expect(modelsFor().map((entry) => entry.name)).toEqual(["google/new", "google/old"]);
+  const busy = scripted("busy", [new Error("503 high demand")]);
+  const calm = scripted("calm", [say("Hello")]);
+  await turn("hi", [], busy, calm);
+  const second = await turn("hi", [], busy, calm);
+  expect(second.facts).toMatchObject({ model: "calm", switched: true });
+  expect((busy.model as MockLanguageModelV4).doStreamCalls).toHaveLength(1);
+});
+
+test("a dish is added once per message, even if a model repeats itself", async () => {
+  const model = scripted("repeater", [use("add_to_cart", { dish_id: "D1", quantity: 2 }), use("add_to_cart", { dish_id: "D1", quantity: 2 }), use("add_to_cart", { dish_id: "D2" }), say("ok")]);
+  const { results } = await turn("make it two", [], model);
+  expect(results[1].error.code).toBe("ALREADY_ADDED");
+  expect(api.map((call) => call.body.dish_id)).toEqual(["D1", "D2"]);
 });

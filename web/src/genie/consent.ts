@@ -11,7 +11,9 @@ const CHANGES_THE_CART = ["add_to_cart", "update_cart_item", "place_order", "can
 
 /** The confirmation id the user was asked about in Genie's last message, if there is one. */
 export function shownConfirmation(history: GenieMessage[]): string | null {
-  const last = history.at(-1);
+  // Why: if every model was down when the user said yes, that yes got no answer, and saying it
+  // again must still work. Any other unanswered message may have asked for a change, so it ends the search.
+  const last = history.findLast((message) => message.role === "assistant" || !isPlainYes(textOf(message)));
   if (last?.role !== "assistant") return null;
   let shown: string | null = null;
   for (const { tool, output } of toolCalls(last)) {
