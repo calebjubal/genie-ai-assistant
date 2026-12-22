@@ -1,4 +1,4 @@
-/** Which LLM answers, and what happens when it cannot. The rules are in ARCHITECTURE.md, "Switching LLM provider". */
+/** Which LLM answers, and what happens when it cannot. The rules are in AGENT.md, "Models". */
 import { createGoogle } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
 import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4StreamPart, LanguageModelV4StreamResult } from "@ai-sdk/provider";
@@ -22,7 +22,8 @@ const PROVIDERS = {
   },
 };
 export type ProviderName = keyof typeof PROVIDERS;
-export type NamedModel = { name: string; model: LanguageModelV4 };
+/** `ready` is waited for before each request, outside the model's own time limit. The evals keep to a free quota with it. */
+export type NamedModel = { name: string; model: LanguageModelV4; ready?: () => Promise<void> };
 const isProvider = (name: string): name is ProviderName => Object.hasOwn(PROVIDERS, name);
 /** Why several models for one provider: a new model is often overloaded while its neighbours are not, and one key covers all. */
 const modelIds = (name: ProviderName) => PROVIDERS[name].model().split(",").map((id) => id.trim()).filter(Boolean);
@@ -116,6 +117,7 @@ export function modelChain(wanted: NamedModel[]) {
   async function attempt<T>(run: (model: LanguageModelV4) => PromiseLike<T>, signal?: AbortSignal): Promise<T> {
     for (;;) {
       try {
+        await now().ready?.();
         return await run(now().model);
       } catch (error) {
         if (signal?.aborted || !moveOn(error)) throw error;

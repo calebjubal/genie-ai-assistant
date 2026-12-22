@@ -12,7 +12,9 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:live": "vitest run"
+    "test:live": "vitest run",
+    "eval": "tsx --env-file=.env evals/run.ts",
+    "eval:report": "tsx evals/report.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.148",
@@ -32,6 +34,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }
