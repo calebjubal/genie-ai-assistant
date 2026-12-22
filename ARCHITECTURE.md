@@ -2,7 +2,7 @@
 
 This document says what we are building, how it fits together, and why each choice was made. It was written before the code. When the code has to differ, this file is updated with it.
 
-**Status:** the Commerce API is built, tested and deployed. The MCP server is built and tested, and not deployed yet. Genie and the evals are not built yet. See [feature status](README.md#feature-status) for what works today.
+**Status:** the Commerce API is built, tested and deployed. So is the MCP server. Genie and the evals are not built yet. See [feature status](README.md#feature-status) for what works today.
 
 - [Goals](#goals)
 - [System overview](#system-overview)

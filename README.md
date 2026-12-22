@@ -15,9 +15,9 @@ There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Post
 | Live | Address |
 |---|---|
 | **API documentation**, where you can place an order in a minute | https://commerce-api-mauve.vercel.app/docs |
-| **Web app**, the address to test against. It serves `/api/eval/token`. `/mcp` follows with the next deployment | https://web-ebon-two-32.vercel.app |
+| **Web app**, the address to test against. It serves `/api/eval/token` and `/mcp` | https://web-ebon-two-32.vercel.app |
 
-> **Current state: the Commerce API and the MCP server work.** The API is deployed, with interactive documentation at `/docs`. The MCP server is built and tested on one computer, and not deployed yet. The chat and the evals are not built yet. [Feature status](#feature-status) is the source of truth.
+> **Current state: the Commerce API and the MCP server work.** Both are deployed, and the API has interactive documentation at `/docs`. The chat and the evals are not built yet. [Feature status](#feature-status) is the source of truth.
 
 - [Setup](#setup)
 - [Test logins](#test-logins)
@@ -174,6 +174,8 @@ npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport 
   --method tools/call --tool-name search_restaurants --tool-arg "query=spicy dosa"
 ```
 
+For the deployed server, use https://web-ebon-two-32.vercel.app in place of http://localhost:3000, also when creating the token.
+
 Tested with the official TypeScript and Python clients and with MCP Inspector. Not yet tried in a desktop assistant.
 
 A signed-in user can also create one with `POST /api/tokens`, and `DELETE /api/tokens` disconnects every assistant at once.
@@ -208,7 +210,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 |---|---|---|---|---|
 | M1 | Sign up, log in, profile, per-user carts and orders | API | Done. Pages come with Genie | `test_http.py`, `test_checkout.py` |
 | M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `test_catalogue.py`, `test_checkout.py` |
-| M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done, not deployed yet. Still to be tried in a desktop assistant | `mcp.test.ts`, `mcp.live.test.ts` |
+| M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. Still to be tried in a desktop assistant | `mcp.test.ts`, `mcp.live.test.ts` |
 | M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Planned | |
 | M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API and MCP | Done | `test_adversary.py`, `test_checkout.py`, and over MCP in `mcp.live.test.ts` |
 | M6 | Eval script and results | Evals | Planned | |
