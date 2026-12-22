@@ -1,8 +1,8 @@
 # Twiggy Genie architecture
 
-This document says what we are building, how it fits together, and why each choice was made. It is written before the code. If the code later has to differ, this file changes in the same commit.
+This document says what we are building, how it fits together, and why each choice was made. It was written before the code. When the code has to differ, this file is updated with it.
 
-**Status:** design agreed, implementation not started. See [feature status](README.md#feature-status) for what works today.
+**Status:** the commerce core (domain rules and REST API) is built and tested. The MCP server, Genie and the evals are not built yet. See [feature status](README.md#feature-status) for what works today.
 
 - [Goals](#goals)
 - [System overview](#system-overview)
@@ -14,6 +14,7 @@ This document says what we are building, how it fits together, and why each choi
 - [Trade-offs](#trade-offs)
 - [Evals](#evals)
 - [Known limits](#known-limits)
+- [Ideas we adopted](#ideas-we-adopted)
 - [Walkthrough answers](#walkthrough-answers)
 
 ## Goals
@@ -79,11 +80,16 @@ Genie is a real MCP client. Because it runs in the same app, its client passes r
 |---|---|
 | `POST /api/auth/signup`, `/login`, `/logout` | Web session in an HTTP-only cookie |
 | `GET`, `PATCH /api/profile` | Address, diet, allergens, default budget |
-| `POST /api/tokens` | Create a personal MCP token for an external client |
+| `POST`, `DELETE /api/tokens` | Create an MCP token for an external client, or disconnect every assistant at once |
 | `POST /api/eval/token` | Test contract: create a fresh user from a JSON profile |
 | `GET /api/restaurants`, `/api/restaurants/:id/menu` | Search and menus |
-| `GET /api/cart`, `GET /api/orders`, `GET /api/orders/:id` | Cart panel and order history |
+| `GET`, `DELETE /api/cart`; `POST`, `PATCH /api/cart/items` | Cart panel. Adding sums quantities, `PATCH` sets one, `DELETE` starts over |
+| `POST /api/orders/preview`, `POST /api/orders` | Checkout, with the same confirmation id as the MCP tools |
+| `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | Order history, status, cancel |
 | `GET /api/orders/:id/events` | Server-sent events for order status |
+| `GET /api/audit` | The user's own trail of allowed and refused actions |
+
+A refusal has status 422 and the body `{"error": {"code", "message", "next_step"}}`. An assistant's token can use the cart and orders, but it cannot change the profile or create tokens.
 
 **The eval token profile**
 
@@ -130,6 +136,18 @@ Refusals are normal tool results with a stable `code`, a plain message and a sug
 - Keeps conversation history, so "swap the paneer for something less spicy" resolves against the current cart.
 - Shows each tool call as a readable line, for example "Searched Bengaluru for spicy veg under ₹300: 5 found".
 - Refreshes the cart panel after every tool result, and streams order status with server-sent events.
+
+**Look and feel (planned).** The direction comes from copyhold's monitor: an interface that shows what the agent did and why it was allowed.
+
+| Element | In Genie |
+|---|---|
+| Warm paper background, near-black ink, one blue accent, hairline borders | Food and prices stand out, not the chrome |
+| Green, red and amber only for allowed, refused and "needs you" | Colour always carries meaning, and always comes with a word or icon |
+| Monospaced, equal-width digits for prices, times and ids | Totals line up and are easy to compare |
+| Header facts: model in use, budget left, audit trail intact | The state of the system is visible at a glance |
+| Decision list with a reason on each row | The readable tool trace (G1), fed by the same codes as the audit log |
+| A visible stop button | Calls `DELETE /api/tokens` to disconnect outside assistants |
+| Timeline with a "now" marker | Live order tracking (G3) |
 
 **Ask or act.** Genie asks one question when either is true:
 
@@ -243,6 +261,7 @@ erDiagram
   users ||--o{ confirmations : receives
   users ||--o{ orders : places
   users ||--o{ chat_messages : writes
+  users ||--o{ audit_log : "is recorded in"
   restaurants ||--o{ dishes : serves
   restaurants ||--o{ orders : receives
   carts ||--o{ cart_items : contains
@@ -308,7 +327,7 @@ erDiagram
     int quantity
   }
   confirmations {
-    uuid id PK
+    text id PK
     uuid user_id FK
     int cart_version
     jsonb snapshot
@@ -318,27 +337,27 @@ erDiagram
     timestamp consumed_at
   }
   orders {
-    uuid id PK
+    text id PK
     uuid user_id FK
     text restaurant_id FK
-    uuid confirmation_id UK
+    text confirmation_id UK
     text status
     int total
+    int eta_minutes
     text delivery_address
     jsonb schedule
     timestamp placed_at
   }
   order_items {
-    uuid order_id PK
+    text order_id PK
     text dish_id PK
     text name
     int unit_price
     int quantity
   }
   order_events {
-    int id PK
-    uuid order_id FK
-    text status
+    text order_id PK
+    text status PK
     timestamp at
   }
   chat_messages {
@@ -349,6 +368,17 @@ erDiagram
     text model
     jsonb parts
   }
+  audit_log {
+    int id PK
+    uuid user_id FK
+    timestamp at
+    text via
+    text action
+    text outcome
+    jsonb detail
+    text prev_hash
+    text hash
+  }
   rate_limits {
     text key PK
     timestamp window_start PK
@@ -356,14 +386,19 @@ erDiagram
   }
 ```
 
+`chat_messages` arrives with Genie. Every other table exists.
+
 Why it is shaped this way:
 
 - **`carts.version`** goes up on every change. A confirmation stores the version it was issued for, which is how an edit voids it.
-- **`carts.avoid_allergens`** holds allergens mentioned in chat but missing from the profile. They apply until the cart is emptied.
+- **`carts.avoid_allergens`** holds allergens mentioned in chat but missing from the profile. They apply until the order is placed or the user clears the cart in the web app. Removing the last dish does not clear them, because a swap is a removal followed by an add.
 - **`description_untrusted`** is named so that nobody returns it to a model by accident.
 - **`access_tokens`** stores only a hash. A database leak does not leak usable tokens.
 - **`order_items`** copies the name and price, so old orders stay correct if a menu changes.
 - **`orders.delivery_address`** is copied from the profile by the server. No tool accepts an address.
+- **`carts`** has one row per user from sign-up on. That row is also the lock that puts one user's changes in a queue.
+- **`confirmations.id` and `orders.id`** are random text with a prefix, `cnf_` and `ord_`, so a model or a person can tell them apart.
+- **`audit_log`** records refusals as well as successes. Each row holds the hash of the row before it, so an edited row is detectable.
 - **`rate_limits`** is a table because Vercel may run several copies of the app, so a counter in memory would not be shared.
 - **`chat_messages.model`** records which model answered, which matters once providers can switch.
 - **Money is whole rupees** in integers, as in the dataset.
@@ -380,9 +415,29 @@ Why it is shaped this way:
 | `eggetarian` | `veg` and `egg` dishes |
 | `nonveg` | All dishes, still subject to allergens |
 | Closed restaurants | `is_open: false` blocks add, preview and place |
+| Other cities | A restaurant delivers only within its own city |
 | Above ₹2,000 | A second, separate confirmation id is needed |
 | Profile budget | Used as the default price cap in search. Going over it adds a clear warning to the preview but does not block |
 | Limit in the message, "under ₹300" | Genie passes it as `max_total`, and the preview refuses if the total is higher |
+
+### Where each rule lives and what proves it
+
+| Rule | Code | Test |
+|---|---|---|
+| Allergens, diet, closed, other city | `src/domain/policy.ts` | `tests/adversary.test.ts`: all 3,000 dishes against four profiles in six cities |
+| An allergy mentioned in chat sticks | `src/domain/cart.ts` | `tests/checkout.test.ts`, "cart" |
+| Confirmation id: owner, expiry, single use, unchanged cart | `src/domain/checkout.ts` | `tests/checkout.test.ts`, "confirmation id" |
+| Rules run again when the order is placed | `src/domain/checkout.ts` | `tests/checkout.test.ts`, "a diet, allergen or opening change" |
+| Second confirmation above ₹2,000 | `src/domain/policy.ts`, `checkout.ts` | `tests/checkout.test.ts`, "large orders", including exactly 2,000 and 2,001 |
+| Restaurant descriptions never leave the server | `src/domain/catalogue.ts` | `tests/adversary.test.ts`: a marker planted in all 120 descriptions appears in no output |
+| Injected instructions have no effect | No tool accepts an address or override | `tests/adversary.test.ts`: a script that obeys all eight |
+| Another user's orders | `src/domain/orders.ts` | `tests/checkout.test.ts`, "another user cannot see or cancel it" |
+
+The adversary tests use no LLM. When a well-behaved model declines an injection, the guardrails were never tested. A script that obeys every instruction tests them every time.
+
+The expected answers come from a second, separately written version of the rules that reads the raw dataset, so the tests cannot agree with a bug in `policy.ts`.
+
+We also checked the tests themselves by removing 12 guardrails one at a time. At least one test failed each time.
 
 ### Injected text
 
@@ -484,6 +539,22 @@ Extra suites beyond the sample intents:
 - **Allergen safety is only as good as the dataset.** It tracks seven allergens. Fish is not one of them: "Fish Fry" lists no allergens. A user who names an untracked allergen is told it cannot be verified.
 - **Changes made elsewhere show up late.** If an external assistant edits the cart while Genie is open, the panel updates on the next message or when the window regains focus.
 - **No address lookup.** Signing up picks a city and a point in it, not a verified street address.
+
+- **The audit trail is not signed.** It reveals an edited row, but someone who can write to the database could rebuild the whole chain or drop the newest rows.
+- **The checkout lock has not been tested on a real Postgres server yet.** The tests use PGlite, which runs one transaction at a time. Ten simultaneous calls make one order there. The same test needs to run on Neon.
+
+## Ideas we adopted
+
+Four hackathon projects shaped the agent design and the depth of the guardrails. We read their code and copied none of it.
+
+| Project | Idea | Here |
+|---|---|---|
+| [nightclerk](https://github.com/Sanchay117/nightclerk) | One policy function with named checks, run again at the moment of payment. A marker planted in untrusted text | `checkCart` runs at preview and again at place. The marker test |
+| [warden](https://github.com/AbrahamPaulJ/warden) | An attacker without an LLM that obeys every injection. Limits on the agent's steps | `tests/adversary.test.ts`. Step limits are planned for Genie |
+| [copyhold](https://github.com/RaYYeR220/copyhold) | The decision is recorded, including refusals. An interface that shows why something was allowed | `audit_log`. Genie's look and feel |
+| [prOwl](https://github.com/TushxrTxndon/prOwl) | Stop an agent that repeats itself or keeps being refused | Planned for Genie |
+
+What we left out: signing requests with keys and blockchain records. They answer "who paid whom" between strangers. Here one server owns the data, and a database transaction is enough.
 
 ## Walkthrough answers
 
