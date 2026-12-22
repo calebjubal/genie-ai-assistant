@@ -102,6 +102,7 @@ A FastAPI service in `commerce-api/`. Its `/docs` page is generated from the sam
 | `POST /api/orders/preview`, `POST /api/orders` | Checkout, with the same confirmation id as the MCP tools |
 | `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | Order history, status, cancel |
 | `GET /api/orders/:id/events` | Server-sent events for order status |
+| `GET /api/orders/:id/trip` | Where the simulated rider should be, and when |
 | `GET /api/audit` | The user's own trail of allowed and refused actions |
 | `GET /api/health` | Whether the database answers and holds the dataset |
 
@@ -123,6 +124,21 @@ A refusal has status 422 and the body `{"error": {"code", "message", "next_step"
 Each call creates a new user and returns `{"token": "..."}`. It can never return a token for an existing user, and it is rate limited.
 
 **ETA** is `prep_minutes + travel`, where travel is straight-line distance at 25 km/h, rounded up. For a cart, prep is the slowest dish.
+
+**The rider** is simulated. The brief has no rider and sets no timings, so these are our choices:
+
+| Step on the page | Status in the API | When |
+|---|---|---|
+| Being prepared | `PREPARING` | The kitchen starts |
+| Rider assigned | still `PREPARING` | Halfway through the rest of the preparation. The rider sets off from a point 1 to 2 km away |
+| Out for delivery | `OUT_FOR_DELIVERY` | The food is ready, and the rider is at the restaurant |
+| Delivered | `DELIVERED` | The promised time |
+
+"Rider assigned" is a step on the page and not a sixth status, because M2 names five. It comes before the food is ready, because the ETA is preparation plus travel and leaves no time to wait for a rider.
+
+The API only returns places and times. The page works out the position from the clock, so nothing runs on the server while the rider moves, and a reload shows the same place.
+
+**Traffic** comes from Google and only in the browser. It is shown beside our ETA and never replaces it: the ETA rule is fixed by M2, and Google's terms do not allow its travel times to be stored. Without a key, or if Google refuses, the page draws a sketch with straight lines.
 
 ### 2. MCP server
 
@@ -349,6 +365,8 @@ erDiagram
     int total
     int eta_minutes
     text delivery_address
+    float lat
+    float lng
     jsonb schedule
     timestamp placed_at
   }
@@ -473,7 +491,7 @@ web/                 Deployment 1, Next.js
 | Over-budget warns instead of blocking | A user can knowingly spend more; the brief only requires asking again above ₹2,000 | A careless external assistant could ignore the warning |
 | No taxes or delivery fee | "Under ₹300" means exactly that, and totals match the dataset | Less realistic |
 | One restaurant per cart | One ETA and one delivery, as in real apps | Two-restaurant meals need two orders |
-| Straight-line distance at 25 km/h | No map service, repeatable results | Not real traffic |
+| Straight-line distance at 25 km/h | No map service, repeatable results | Not real traffic. The map can show that beside the ETA |
 | Descriptions hidden completely | Injections never reach any model, ours or a third party's | Real marketing text would be lost too |
 
 ## Evals
@@ -523,7 +541,8 @@ Extra suites beyond the sample intents:
 - **An external assistant can confirm without asking its user.** The server cannot see that conversation. It guarantees that a preview was issued, that nothing changed since, and that large orders take two steps. In Genie we also enforce the user's "yes" in code.
 - **Allergen safety is only as good as the dataset.** It tracks seven allergens. Fish is not one of them: "Fish Fry" lists no allergens. A user who names an untracked allergen is told it cannot be verified.
 - **Changes made elsewhere show up late.** If an external assistant edits the cart while Genie is open, the panel updates on the next message or when the window regains focus.
-- **No address lookup.** Signing up picks a city and a point in it, not a verified street address.
+- **No address lookup.** Signing up picks a city and its centre, not a verified street address. With a Google Maps key, a user can put a pin on their home. The typed address is not compared with the pin.
+- **The rider is not real.** The position follows the schedule made when the order was placed. Heavy traffic on the map does not delay the delivery.
 
 - **The audit trail is not signed.** It reveals an edited row, but someone who can write to the database could rebuild the whole chain or drop the newest rows.
 - **The automatic tests do not run on Neon.** They use a real Postgres 16 server on one computer. Ten orders at the same moment were also checked once by hand on Neon, through its connection pooler: one order, nine refusals.

@@ -87,6 +87,8 @@ Open http://localhost:3000 and create an account, or use a [test login](#test-lo
 
 Each deployment has its own file, which explains every variable: [commerce-api/.env.example](commerce-api/.env.example) and [web/.env.example](web/.env.example). Both work unchanged on your own computer. Never commit `.env`.
 
+The rider's map needs no key: it draws a simple sketch. For a real street map with live traffic, put a Google Maps key in `NEXT_PUBLIC_GOOGLE_MAPS_KEY` in `web/.env` and restart. `web/.env.example` says where to get a free one for testing.
+
 ### Switching the LLM provider
 
 Gemini is the default. Groq and OpenRouter are alternatives, for when a model handles tools badly or a quota runs out.
@@ -236,6 +238,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 | G1 | Streaming replies with a readable tool trace | Done, not deployed yet | `genie-route.test.ts` |
 | G2 | "Your usual" from past orders | Done, not deployed yet. Tried by hand with a real model | `genie.test.ts` |
 | G3 | Live order tracking in the chat | Done, not deployed yet. The page was checked by hand | `test_http.py` for the stream |
+| G3 | Simulated rider on a map, with an optional home pin | Done with the built-in sketch, not deployed yet. The Google street map and live traffic are written, but not yet tried with a real key | `test_trip.py`, `trip.test.ts` |
 
 ### Delivery
 
@@ -326,3 +329,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Built Genie: the agent loop, saved conversations, login, chat, cart and tracking | Asked for the copyhold look, a switchable provider, and one confirmation in code | An existing security test stopped a shortcut that would have let login tokens work as assistant tokens. Trying the page in a browser found a crash that no test had seen |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Tried Genie in real conversations with Gemini and fixed what went wrong | Supplied the Gemini key | A real model added the same dish twice, and cut "make it two" back to one to stay under a price limit. "Sweet Corner 85" was never found, because the search read "sweet" as "dessert". Repeated adds are now stopped in code, and a test looks up all 120 restaurants by name |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Built the evals and their judge, ran them on three models, and split the documents by subject | Named the repositories to learn from, and moved the dataset into one folder | The first run failed three intents: twice no concrete alternative was named, and one Hinglish message was answered in English. The instructions were corrected. Because they were tuned on these same intents, new requests may do slightly worse |
+| 2026-12-22 | Claude Code (Claude Opus 5.6) | Added the simulated rider, the map and the home pin | Asked for live tracking with real traffic, and for the rider to be a visible step between preparing and delivery | The first version hid the rider inside "Being prepared" and had no step of its own. A real model had also sent a dish id with a space in front, which was refused as unknown; the space is now ignored |

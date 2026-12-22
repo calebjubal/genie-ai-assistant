@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { rupees, STATUS_WORDS } from "@/genie/trace";
 import type { Cart, Order } from "@/genie/types";
+import { TripMap, useTrip } from "./map";
 import { messageOf, request } from "./request";
 
 export function CartPanel({ cart, onChanged }: { cart: Cart | null; onChanged: () => void }) {
@@ -51,16 +52,27 @@ export function useLiveOrder(orderId: string | null): Order | null {
 }
 
 export function OrderPanel({ order }: { order: Order }) {
+  const live = useTrip(order.order_id);
   const reached = new Map(order.history.map((change) => [change.status, change.at]));
   const steps = order.status === "CANCELLED" ? [...STEPS.filter((step) => reached.has(step)), "CANCELLED" as const] : STEPS;
+  const rows = steps.map((step) => ({ words: STATUS_WORDS[step], at: reached.get(step), now: step === order.status }));
+  // The API keeps the five statuses of the brief (M2). A rider is a step of its own only here.
+  const before = steps.indexOf("OUT_FOR_DELIVERY");
+  if (live && before > 0) {
+    const assigned = live.now >= Date.parse(live.trip.assigned_at);
+    const now = assigned && order.status === "PREPARING";
+    if (now) rows[before - 1]!.now = false;
+    rows.splice(before, 0, { words: "Rider assigned", at: assigned ? live.trip.assigned_at : undefined, now });
+  }
   return (
     <section className="card" aria-label="Latest order">
       <h2>Your order<small>{order.restaurant.name}</small></h2>
       <p>{statusOf(order)}</p>
+      {live && order.status !== "CANCELLED" && <TripMap trip={live.trip} now={live.now} />}
       <ol className="timeline">
-        {steps.map((step) => (
-          <li key={step} className={step === order.status ? "now" : reached.has(step) ? "past" : ""} aria-current={step === order.status ? "step" : undefined}>
-            <span>{STATUS_WORDS[step]}</span>{reached.has(step) && <time className="figure">{clock(reached.get(step)!)}</time>}
+        {rows.map(({ words, at, now }) => (
+          <li key={words} className={now ? "now" : at ? "past" : ""} aria-current={now ? "step" : undefined}>
+            <span>{words}</span>{at && <time className="figure">{clock(at)}</time>}
           </li>
         ))}
       </ol>

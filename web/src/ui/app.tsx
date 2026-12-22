@@ -89,7 +89,7 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
         {models?.length === 0 && <p className="problem" role="alert">Genie has no LLM key yet. Add one to web/.env and restart.</p>}
         {editing && <section className="card" aria-label="Profile"><h2>Profile</h2><ProfileForm profile={profile} onSaved={() => { setEditing(false); void reloadProfile(); refresh(); }} /></section>}
         <CartPanel cart={cart} onChanged={refresh} />
-        {order && <OrderPanel order={order} />}
+        {order && <OrderPanel key={order.order_id} order={order} />}
         <AssistantsPanel />
       </aside>
     </div>

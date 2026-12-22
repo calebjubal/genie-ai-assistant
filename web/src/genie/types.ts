@@ -30,7 +30,14 @@ export type Order = {
   can_cancel: boolean;
   history: { status: Order["status"]; at: string }[];
 };
-export type Profile = { name: string; diet: string; allergens: string[]; city: string; address: string; budget: number | null };
+export type Profile = { name: string; diet: string; allergens: string[]; city: string; address: string; budget: number | null; home: Point; home_is_pinned: boolean };
+export type Point = { lat: number; lng: number };
+/** The simulated rider's trip. The page works out the position in between. */
+export type Trip = {
+  restaurant: Point; home: Point; rider_starts: Point;
+  assigned_at: string; picks_up_at: string; delivers_at: string;
+  travel_minutes: number; now: string;
+};
 
 /** What the page shows under each answer, and what the evals add up. */
 export type AnswerFacts = { model?: string; switched?: boolean; seconds?: number; toolCalls?: number; inputTokens?: number; outputTokens?: number };

@@ -1,7 +1,8 @@
 "use client";
 /** Sign-up, login and the profile (M1). The rules for each field are in the API, which also words the errors. */
 import { useState, type FormEvent, type ReactNode } from "react";
-import type { Profile } from "@/genie/types";
+import type { Point, Profile } from "@/genie/types";
+import { hasMapKey, PinMap } from "./map";
 import { messageOf, request } from "./request";
 
 const DIETS = [["veg", "Vegetarian"], ["jain", "Jain"], ["eggetarian", "Eggetarian"], ["nonveg", "Everything"]] as const;
@@ -88,9 +89,10 @@ export function Welcome({ onDone }: { onDone: () => void }) {
 }
 
 export function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: () => void }) {
+  const [pin, setPin] = useState<Point | null>(null);
   const { submit, busy, problem } = useForm(async (form) => {
-    await request("/api/profile", "PATCH", readProfile(form));
+    await request("/api/profile", "PATCH", { ...readProfile(form), ...(pin && { home: pin }) });
     onSaved();
   });
-  return <form onSubmit={submit}><ProfileFields profile={profile} />{problem}<button className="primary" disabled={busy}>Save</button></form>;
+  return <form onSubmit={submit}><ProfileFields profile={profile} />{hasMapKey && <PinMap home={profile.home} pinned={profile.home_is_pinned} onPick={setPin} />}{problem}<button className="primary" disabled={busy}>Save</button></form>;
 }
