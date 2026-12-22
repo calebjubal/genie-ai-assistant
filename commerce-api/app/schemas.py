@@ -63,7 +63,17 @@ Address = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, 
 Email = Annotated[
     str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ]
-DishId = Annotated[str, Field(max_length=40, description="Dish id from search or a menu", examples=["D0001"])]
+DishId = Annotated[
+    str,
+    # A real model once sent " D2118". That is a slip and not another dish.
+    StringConstraints(strip_whitespace=True),
+    Field(max_length=40, description="Dish id from search or a menu", examples=["D0001"]),
+]
+
+
+class Point(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
 
 
 class EvalProfile(BaseModel):
@@ -113,6 +123,7 @@ class ProfilePatch(BaseModel):
     allergens: Allergens | None = None
     city: City | None = None
     address: Address | None = None
+    home: Point | None = Field(None, description="Where the address is on the map, inside or near the city")
     budget: Budget | None = None
 
     @model_validator(mode="after")
@@ -238,6 +249,8 @@ class ProfileView(BaseModel):
     unverified_allergens: list[str] = Field(description="Allergens the dataset does not track")
     city: str
     address: str
+    home: Point = Field(description="Used for delivery times")
+    home_is_pinned: bool = Field(description="False while `home` is only the city centre")
     budget: int | None
 
 
@@ -383,6 +396,25 @@ class OrderView(BaseModel):
     can_cancel: bool
     history: list[StatusChange]
     next_step: NextStatus | None
+
+
+class TripView(BaseModel):
+    """Where the simulated rider is supposed to be, and when.
+
+    The times come from the order's own schedule. The page works out the position in
+    between, so nothing has to run on the server while the rider moves.
+    """
+
+    restaurant: Point
+    home: Point
+    rider_starts: Point = Field(
+        description="Made up from the order id, so every look at the order shows the same rider"
+    )
+    assigned_at: datetime = Field(description="The food is nearly ready, and a rider sets off for the restaurant")
+    picks_up_at: datetime = Field(description="The rider reaches the restaurant, and the order is out for delivery")
+    delivers_at: datetime
+    travel_minutes: int = Field(description="Our own estimate from restaurant to home, without traffic")
+    now: datetime = Field(description="The server's time, because the clock of a phone or laptop may be wrong")
 
 
 class OrderPlaced(BaseModel):

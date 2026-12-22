@@ -126,6 +126,10 @@ class Order(Base):
     total: Mapped[int]
     eta_minutes: Mapped[int]
     delivery_address: Mapped[str]
+    # Copied from the user, because a pin moved later must not move an old delivery.
+    # Empty for orders placed before there was a map.
+    lat: Mapped[float | None]
+    lng: Mapped[float | None]
     schedule: Mapped[dict[str, Any]]
     placed_at: Mapped[datetime]
 

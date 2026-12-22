@@ -10,8 +10,7 @@ from app.domain.checkout import place_order, preview_order
 from app.domain.query import mentioned_allergies
 from app.domain.result import Code
 from app.schemas import AddItemInput, ChatInput, ChatReply, PreviewInput
-from tests.conftest import code, data
-from tests.test_http import SECRET, assistant, new_client, settings, signed_up  # noqa: F401
+from tests.conftest import SECRET, code, data
 
 PLAIN, PEANUT = "D0001", "D0010"  # both from R001 in Bengaluru
 
@@ -92,7 +91,7 @@ def test_history_is_in_order_and_belongs_to_one_user(new_user):
 
 
 class TestOverHttp:
-    def test_an_outside_assistant_cannot_read_or_write_the_chat(self, assistant):  # noqa: F811
+    def test_an_outside_assistant_cannot_read_or_write_the_chat(self, assistant):
         _, bot = assistant
         message = {"conversation_id": str(uuid4()), "text": "hi"}
         reply = {"conversation_id": str(uuid4()), "model": None, "parts": []}
@@ -100,7 +99,7 @@ class TestOverHttp:
         assert bot.post("/api/chat/messages", json=message).status_code == 401
         assert bot.post("/api/chat/replies", json=reply).status_code == 401
 
-    def test_genie_can_order_with_the_login_but_not_change_the_profile(self, signed_up, new_client, settings):  # noqa: F811
+    def test_genie_can_order_with_the_login_but_not_change_the_profile(self, signed_up, new_client, settings):
         settings(PROXY_SECRET=SECRET)
         browser, genie = signed_up(), new_client()
         genie.cookies.set("twiggy_session", browser.cookies["twiggy_session"])
@@ -113,7 +112,7 @@ class TestOverHttp:
         browser.post("/api/auth/logout")
         assert genie.get("/api/cart").status_code == 401
 
-    def test_messages_are_limited_per_user(self, signed_up):  # noqa: F811
+    def test_messages_are_limited_per_user(self, signed_up):
         browser, message = signed_up(), {"conversation_id": str(uuid4()), "text": "hi"}
         answers = [browser.post("/api/chat/messages", json=message).status_code for _ in range(21)]
         assert answers == [200] * 20 + [429]

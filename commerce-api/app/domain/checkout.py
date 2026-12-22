@@ -50,6 +50,8 @@ def _snapshot(loaded: LoadedCart) -> dict[str, Any]:
     return {
         "restaurant_id": loaded.cart.restaurant_id,
         "address": loaded.user.address,
+        # Moving the pin moves the delivery, and changes the time that was promised.
+        "home": [loaded.user.lat, loaded.user.lng],
         "items": [[dish.id, quantity, dish.price] for dish, quantity in loaded.lines],
         "total": loaded.total,
     }
@@ -177,6 +179,8 @@ def _create_order(db: Session, loaded: LoadedCart, confirmation: Confirmation, n
         total=loaded.total,
         eta_minutes=loaded.eta_minutes,
         delivery_address=loaded.user.address,
+        lat=loaded.user.lat,
+        lng=loaded.user.lng,
         schedule=make_schedule(now, prep, loaded.eta_minutes),
         placed_at=now,
     )

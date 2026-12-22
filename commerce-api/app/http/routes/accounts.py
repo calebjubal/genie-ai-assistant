@@ -113,7 +113,7 @@ def read_profile(ctx: CurrentUser) -> ProfileView:
 @private.patch("/profile", tags=["Accounts"])
 def change_profile(patch: ProfilePatch, ctx: WebUser) -> ProfileView:
     """Needs the login cookie. An assistant's token gets 401, or it could switch off its own guardrails."""
-    return update_profile(ctx, patch)
+    return unwrap(update_profile(ctx, patch))
 
 
 @private.post("/tokens", tags=["Accounts"])

@@ -7,17 +7,19 @@ history is the same as if a worker had been running.
 """
 
 from datetime import datetime, timedelta
-from math import ceil
+from hashlib import sha256
+from math import ceil, cos, pi, radians, sin
 from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Order, OrderEvent, OrderItem, Restaurant
+from app.db.models import Order, OrderEvent, OrderItem, Restaurant, User
 from app.domain.audit import record
 from app.domain.context import Ctx, user_lock
+from app.domain.eta import travel_minutes
 from app.domain.result import Code, Refusal
-from app.schemas import NextStatus, OrderLine, OrderStatus, OrderView, RestaurantRef, StatusChange
+from app.schemas import NextStatus, OrderLine, OrderStatus, OrderView, Point, RestaurantRef, StatusChange, TripView
 from app.settings import get_settings
 
 STEPS: tuple[OrderStatus, ...] = ("ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
@@ -101,6 +103,45 @@ def track_order(ctx: Ctx, order_id: str) -> OrderView | Refusal:
     with ctx.sessions.begin() as db:
         order = _lock_order(db, ctx, order_id)
         return describe_order(db, order, ctx.now()) if order else _not_found(order_id)
+
+
+def _rider_start(order_id: str, restaurant: Point) -> Point:
+    """One to two kilometres from the restaurant, in a direction taken from the order id."""
+    digest = sha256(order_id.encode()).digest()
+    direction, km = digest[0] / 256 * 2 * pi, 1 + digest[1] / 256
+    degrees = km / 111  # one degree of latitude is about 111 km
+    return Point(
+        lat=restaurant.lat + degrees * cos(direction),
+        lng=restaurant.lng + degrees * sin(direction) / cos(radians(restaurant.lat)),
+    )
+
+
+def get_trip(ctx: Ctx, order_id: str) -> TripView | Refusal:
+    """The rider's trip: assigned, to the restaurant, then to the user (G3).
+
+    Why "assigned" is no new status: M2 fixes the five. The page shows it as a step
+    between PREPARING and OUT_FOR_DELIVERY. It happens while the kitchen finishes and
+    not after, because the ETA (M2) is prep time plus travel and has no room for a wait.
+    """
+    with ctx.sessions() as db:
+        order = db.scalar(select(Order).where(Order.id == order_id, Order.user_id == ctx.user_id))
+        if order is None:
+            return _not_found(order_id)
+        user, place = db.get_one(User, order.user_id), db.get_one(Restaurant, order.restaurant_id)
+        # Orders placed before there was a map have no position of their own.
+        home = Point(lat=user.lat if order.lat is None else order.lat, lng=user.lng if order.lng is None else order.lng)
+        restaurant = Point(lat=place.lat, lng=place.lng)
+        kitchen_starts, picks_up = _due_at(order, "PREPARING"), _due_at(order, "OUT_FOR_DELIVERY")
+        return TripView(
+            restaurant=restaurant,
+            home=home,
+            rider_starts=_rider_start(order.id, restaurant),
+            assigned_at=kitchen_starts + (picks_up - kitchen_starts) / 2,
+            picks_up_at=picks_up,
+            delivers_at=_due_at(order, "DELIVERED"),
+            travel_minutes=travel_minutes(restaurant, home),
+            now=ctx.now(),
+        )
 
 
 def list_orders(ctx: Ctx, limit: int = 20) -> list[OrderView]:
