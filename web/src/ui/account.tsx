@@ -28,7 +28,7 @@ function ProfileFields({ profile }: { profile?: Profile }) {
             <label key={name}><input type="checkbox" name="allergens" value={name} defaultChecked={profile?.allergens.includes(name)} />{name.replace("_", " ")}</label>
           ))}
         </div>
-        <Field label="Anything else"><input name="other" maxLength={200} placeholder="sesame, mustard" defaultValue={other} /></Field>
+        <Field label="Other allergies, separated by commas"><input name="other" maxLength={200} placeholder="sesame, mustard" defaultValue={other} /></Field>
       </fieldset>
       <Field label="Address"><input name="address" required minLength={3} maxLength={200} autoComplete="street-address" defaultValue={profile?.address} /></Field>
       <Field label="Usual budget in ₹ (optional)"><input name="budget" type="number" min={1} inputMode="numeric" defaultValue={profile?.budget ?? ""} /></Field>
@@ -97,11 +97,25 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   );
 }
 
-export function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: () => void }) {
+const openDialog = (dialog: HTMLDialogElement | null) => dialog?.showModal();
+
+/** A window over the page, because on a phone the panels are far below the chat. */
+export function ProfileDialog({ profile, onSaved, onClose }: { profile: Profile; onSaved: () => void; onClose: () => void }) {
   const [pin, setPin] = useState<Point | null>(null);
   const { submit, busy, problem } = useForm(async (form) => {
     await request("/api/profile", "PATCH", { ...readProfile(form), ...(pin && { home: pin }) });
     onSaved();
   });
-  return <form onSubmit={submit}><ProfileFields profile={profile} />{hasMapKey && <PinMap home={profile.home} pinned={profile.home_is_pinned} onPick={setPin} />}{problem}<button className="primary" disabled={busy}>Save</button></form>;
+  return (
+    <dialog ref={openDialog} onClose={onClose} aria-labelledby="profile-title" className="profile">
+      <form onSubmit={submit}>
+        <h2 id="profile-title">Your profile</h2>
+        <p className="quiet">Genie and every connected assistant keep to this.</p>
+        <ProfileFields profile={profile} />
+        {hasMapKey && <PinMap home={profile.home} pinned={profile.home_is_pinned} onPick={setPin} />}
+        {problem}
+        <div className="buttons end-of-form"><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={busy}>Save</button></div>
+      </form>
+    </dialog>
+  );
 }

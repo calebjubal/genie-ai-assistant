@@ -4,8 +4,9 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { shownConfirmation } from "@/genie/consent";
+import { namedDishes } from "@/genie/dishes";
 import { describe, rupees } from "@/genie/trace";
-import { textOf, toolCalls, type GenieMessage, type Order, type Preview, type ToolCall } from "@/genie/types";
+import { textOf, toolCalls, type Dish, type GenieMessage, type Order, type Preview, type ToolCall } from "@/genie/types";
 import { isActive, statusOf } from "./panels";
 import { Scene } from "./scene";
 
@@ -49,6 +50,41 @@ function Trace({ calls, working }: { calls: ToolCall[]; working: boolean }) {
       <summary><span>{last.text}</span><small>{calls.length} steps{refused > 0 && <b className="refused">, {refused} refused</b>}</small></summary>
       {list}
     </details>
+  );
+}
+
+/** India's own marks for food: a green dot, a yellow one for egg, and a red-brown triangle for meat. */
+function FoodMark({ type }: { type: string }) {
+  const [colour, words] = type === "veg" ? ["#1c6e3e", "Vegetarian"] : type === "egg" ? ["#a86f00", "Contains egg"] : ["#8f2d16", "Not vegetarian"];
+  return (
+    <svg className="food-mark" viewBox="0 0 16 16" role="img" aria-label={words}>
+      <rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke={colour} strokeWidth="1.6" />
+      {type === "veg" || type === "egg" ? <circle cx="8" cy="8" r="3.6" fill={colour} /> : <path d="M8 4 L12.4 11.6 H3.6 Z" fill={colour} />}
+    </svg>
+  );
+}
+
+/** Choosing sends a normal message. The tools then check the dish like any other request. */
+function Dishes({ dishes, onChoose }: { dishes: Dish[]; onChoose?: (text: string) => void }) {
+  return (
+    <ul className="dishes">
+      {dishes.map((dish) => (
+        <li key={dish.dish_id}>
+          <FoodMark type={dish.veg_type} />
+          <div>
+            <b>{dish.name}</b>
+            <p>{dish.restaurant.name}</p>
+            <p className="about">
+              <span>{dish.eta_minutes} min</span>
+              <span>★ {dish.rating}</span>
+              <span className="spice" role="img" aria-label={`Spice ${dish.spice_level} of 5`}>{[1, 2, 3, 4, 5].map((level) => <i key={level} className={level <= dish.spice_level ? "on" : ""} />)}</span>
+            </p>
+          </div>
+          <b className="figure">{rupees(dish.price)}</b>
+          {onChoose && <button aria-label={`Choose ${dish.name} from ${dish.restaurant.name}`} onClick={() => onChoose(`${dish.name} from ${dish.restaurant.name}, please`)}>Choose</button>}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -105,7 +141,7 @@ export function Chat({ conversationId, saved, provider, order, name, onToolResul
   useEffect(() => {
     // In braces: newer browsers return a promise here, and React would take it for a cleanup function.
     end.current?.scrollIntoView({ block: "end" });
-  }, [messages, error]);
+  }, [messages, error, busy]); // Cards and the summary appear only when Genie stops writing.
 
   function send(text: string) {
     if (!text.trim() || busy) return;
@@ -120,6 +156,9 @@ export function Chat({ conversationId, saved, provider, order, name, onToolResul
     send(draft);
   }
 
+  // Also between two tool calls, when nothing else on the page moves.
+  const latest = messages.at(-1);
+  const waiting = busy && (latest?.role !== "assistant" || !textOf(latest));
   const open = busy ? null : shownConfirmation(messages);
   return (
     <section className="chat" aria-label="Chat with Genie">
@@ -135,12 +174,17 @@ export function Chat({ conversationId, saved, provider, order, name, onToolResul
         {messages.map((message, index) => {
           const calls = toolCalls(message);
           const preview = calls.findLast((call) => call.tool === "preview_order" && call.output && !call.output.error)?.output as unknown as Preview | undefined;
+          const last = index === messages.length - 1;
+          // Cards wait for the whole answer. Until then a new summary cannot be accepted, and would look closed.
+          const writing = busy && last;
+          const dishes = message.role === "assistant" && !writing ? namedDishes(messages.slice(0, index + 1)) : [];
           const again = calls.find((call) => call.output?.confirmation_id === open && call.tool === "place_order");
           return (
             <article key={message.id} className={message.role} aria-label={message.role === "user" ? "You" : "Genie"}>
-              {calls.length > 0 && <Trace calls={calls} working={busy && index === messages.length - 1} />}
+              {calls.length > 0 && <Trace calls={calls} working={writing} />}
               {textOf(message) && <p className="text">{textOf(message)}</p>}
-              {preview && <PreviewCard preview={preview} onYes={open === preview.confirmation_id ? () => send(YES) : undefined} />}
+              {dishes.length > 0 && <Dishes dishes={dishes} onChoose={last ? send : undefined} />}
+              {preview && !writing && <PreviewCard preview={preview} onYes={open === preview.confirmation_id ? () => send(YES) : undefined} />}
               {again && open && <button className="primary" onClick={() => send(YES)}>Yes, order for {rupees(again.output!.total as number)}</button>}
               {/* Pushed by the server, so the status changes here without asking Genie (G3). */}
               {order && calls.some((call) => (call.output?.order as Order | undefined)?.order_id === order.order_id) && <p className="live" role="status">{statusOf(order)}</p>}
@@ -148,7 +192,7 @@ export function Chat({ conversationId, saved, provider, order, name, onToolResul
             </article>
           );
         })}
-        {status === "submitted" && <p className="quiet" role="status">Genie is thinking…</p>}
+        {waiting && <p className="thinking" role="status"><img src="/map/lamp.svg" alt="" />Genie is thinking…</p>}
         {error && <p className="problem" role="alert">{errorText(error)}</p>}
         <div ref={end} className="end" />
       </div>

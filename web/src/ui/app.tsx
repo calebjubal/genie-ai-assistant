@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { rupees } from "@/genie/trace";
 import type { Cart, GenieMessage, Order, Profile } from "@/genie/types";
-import { ProfileForm, Welcome } from "./account";
+import { ProfileDialog, Welcome } from "./account";
 import { Chat } from "./chat";
 import { AssistantsPanel, CartPanel, isActive, OrderPanel, useLiveOrder } from "./panels";
 import { messageOf, request, RequestError } from "./request";
@@ -89,14 +89,14 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
               </select>
             </label>
           )}
-          <button popoverTarget="menu" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "Close profile" : "Edit profile"}</button>
+          <button popoverTarget="menu" onClick={() => setEditing(true)}>Edit profile</button>
           <button popoverTarget="menu" onClick={() => request("/api/auth/logout", "POST").finally(reloadProfile)}>Log out</button>
         </div>
       </header>
+      {editing && <ProfileDialog profile={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); void reloadProfile(); refresh(); }} />}
       {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} name={profile.name} onToolResult={refresh} /> : <section className="chat" aria-busy />}
       <aside>
         {models?.length === 0 && <p className="problem" role="alert">Genie has no LLM key yet. Add one to web/.env and restart.</p>}
-        {editing && <section className="card" aria-label="Profile"><h2>Profile</h2><ProfileForm profile={profile} onSaved={() => { setEditing(false); void reloadProfile(); refresh(); }} /></section>}
         {/* Food on its way comes first. Afterwards the next cart matters more. */}
         {order && isActive(order) && <OrderPanel key={order.order_id} order={order} />}
         <CartPanel cart={cart} onChanged={refresh} />

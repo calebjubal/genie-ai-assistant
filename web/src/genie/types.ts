@@ -3,6 +3,10 @@ import type { UIMessage } from "ai";
 
 export type Refusal = { code: string; message: string; next_step?: string | null };
 export type Item = { dish_id: string; name: string; quantity: number; unit_price: number; line_total?: number; problem?: string | null };
+export type Dish = {
+  dish_id: string; name: string; price: number; veg_type: string; spice_level: number; rating: number; eta_minutes: number;
+  allergens: string[]; restaurant: { restaurant_id: string; name: string };
+};
 export type Cart = {
   restaurant: { restaurant_id: string; name: string } | null;
   items: Item[];

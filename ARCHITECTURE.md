@@ -192,6 +192,7 @@ How a turn works, when Genie asks and when it acts, its tools, limits and models
 | Monospaced, equal-width digits for prices, times and ids | Totals line up and are easy to compare |
 | Header facts: city, diet, allergens, budget, audit trail intact. Each answer names its model | The state of the system is visible at a glance |
 | Decision list with a reason on each row | The readable tool trace (G1). Code writes each line from the tool's real answer, so the model cannot claim something that did not happen. It is open while Genie works, then folds into one line that still counts refusals |
+| Dish cards under an answer | Easier to compare than a sentence. A card appears only for a dish the answer names, and its price, spice level and time come from the tool, so a wrong number in the text cannot reach a card |
 | Our own drawings: rider, restaurant, home and a lamp | The one playful part. The same pictures appear on the sign-in page, in an empty chat and on the map |
 | A visible "Disconnect all" | Calls `DELETE /api/tokens`, which cuts off every outside assistant |
 | Timeline with a "now" marker | Live order tracking (G3). On a phone, a bar above the message box shows the status and leads to the map |
