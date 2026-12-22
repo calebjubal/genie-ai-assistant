@@ -79,3 +79,19 @@ def test_closed_restaurants_can_be_read_but_never_appear_in_search(new_user, sea
     for city in ("Bengaluru", "Delhi", "Mumbai"):
         places = [RESTAURANTS[place.restaurant_id] for place in search({"city": city}, limit=20).restaurants]
         assert places and all(place["is_open"] for place in places)
+
+
+def test_every_restaurant_can_be_found_by_its_name(search):
+    # "Sweet Corner 85" was once searched as "dessert corner 85" and never found.
+    for place in RESTAURANTS.values():
+        result = search({"city": place["city"], "budget": 5000}, query=f"order from {place['name']}", limit=20)
+        if place["is_open"]:
+            assert [found.name for found in result.restaurants] == [place["name"]]
+        else:
+            assert result.no_match.reason == "RESTAURANT_CLOSED", place["name"]
+
+
+def test_a_dish_from_a_named_restaurant(search):
+    result = search({"city": "Bengaluru"}, query="masala dosa from Sweet Corner 85")
+    assert [place.name for place in result.restaurants] == ["Sweet Corner 85"]
+    assert all("Masala Dosa" in dish.name for dish in result.restaurants[0].dishes)

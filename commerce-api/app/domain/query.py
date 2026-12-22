@@ -71,6 +71,8 @@ _SEPARATOR = re.compile(r"\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+", re.ASCII)
 @dataclass
 class ParsedQuery:
     words: list[str] = field(default_factory=list)
+    # The same words before synonyms. Why: "Sweet Corner 85" is a name, not a wish for dessert.
+    typed: list[str] = field(default_factory=list, compare=False)
     avoid: list[str] = field(default_factory=list)
     veg_only: bool = False
     nonveg_only: bool = False
@@ -121,8 +123,23 @@ def parse_query(query: str | None) -> ParsedQuery:
     take(r"\b(mild)\b", mild)
 
     words = (singular(word) for word in re.split(r"[^a-z0-9]+", text) if word)
-    parsed.words = [_SYNONYMS.get(word, word) for word in words if word not in _FILLER]
+    parsed.typed = [word for word in words if word not in _FILLER]
+    parsed.words = with_synonyms(parsed.typed)
     return parsed
+
+
+def with_synonyms(words: Sequence[str]) -> list[str]:
+    return [_SYNONYMS.get(word, word) for word in words]
+
+
+def without_name(words: Sequence[str], name: str) -> list[str] | None:
+    """The words left once a restaurant's full name is taken out, or None if it is not all there."""
+    left = list(words)
+    for part in re.split(r"[^a-z0-9]+", name.lower()):
+        if singular(part) not in left:
+            return None
+        left.remove(singular(part))
+    return left
 
 
 def matches_words(words: Sequence[str], text: str) -> bool:

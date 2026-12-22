@@ -12,7 +12,7 @@ from app.domain.context import Ctx
 from app.domain.eta import order_eta, travel_minutes
 from app.domain.policy import Eater, dish_problems, restaurant_problems, rupees
 from app.domain.profile import Diet, normalise_allergens
-from app.domain.query import matches_words, parse_query
+from app.domain.query import matches_words, parse_query, with_synonyms, without_name
 from app.domain.result import Code, Refusal
 from app.schemas import (
     Alternative,
@@ -131,7 +131,7 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
         )
 
     # Each step narrows the last, so an empty result can say which step emptied it.
-    wanted = _match_text(everything, phrase.words, asked.cuisine)
+    wanted = _match_text(everything, phrase.typed, asked.cuisine)
     is_open = [option for option in wanted if option.restaurant.is_open]
     safe = [option for option in is_open if suits(option)]
     order = _order(asked.sort)
@@ -174,18 +174,24 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
     return SearchResult(total_matches=0, applied=applied, restaurants=[], no_match=no_match)
 
 
-def _match_text(options: list[Option], words: list[str], cuisine: str | None) -> list[Option]:
+def _match_text(options: list[Option], typed: list[str], cuisine: str | None) -> list[Option]:
     """Restaurant names mislead: "Biryani Hub 96" sells seafood. So a word matches
-    the dish or cuisine first, and a restaurant name only if nothing else does."""
+    the dish or cuisine first, and a restaurant name only if nothing else does.
+    A full name is different: "masala dosa from Dosa Co 25" means that place."""
     if cuisine:
         cuisine_words = parse_query(cuisine).words
         options = [option for option in options if matches_words(cuisine_words, option.restaurant.cuisine)]
+    named = {o.restaurant.id: left for o in options if (left := without_name(typed, o.restaurant.name)) is not None}
+    if named:
+        options = [option for option in options if option.restaurant.id in named]
+        typed = next(iter(named.values()))
+    words = with_synonyms(typed)
     if not words:
         return options
     # "10 paneer biryanis" is a quantity, but the 7 in "Spice House 7" is a name.
     names = [word for word in words if not word.isdigit()]
     by_dish = [o for o in options if names and matches_words(names, f"{o.dish.name} {o.restaurant.cuisine}")]
-    return by_dish or [option for option in options if matches_words(words, option.restaurant.name)]
+    return by_dish or [option for option in options if matches_words(typed, option.restaurant.name)]
 
 
 def _order(sort: str) -> Callable[[Option], tuple[float, float, str]]:
