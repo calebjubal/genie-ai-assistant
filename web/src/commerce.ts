@@ -6,3 +6,17 @@ export function commerceUrl(path: string): URL {
   }
   return new URL(path, base || "http://localhost:8000");
 }
+
+/**
+ * What this app may tell the Commerce API about a request.
+ *
+ * Why: behind this app, every visitor would seem to come from one address and
+ * share one rate limit. The secret proves that these headers come from us. It
+ * grants nothing else: who the user is depends only on their own token.
+ */
+export function vouchFor(request: Request): Record<string, string> {
+  return {
+    "x-twiggy-proxy-secret": process.env.PROXY_SECRET ?? "",
+    "x-twiggy-client-ip": request.headers.get("x-real-ip") ?? "",
+  };
+}

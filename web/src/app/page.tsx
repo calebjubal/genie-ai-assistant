@@ -8,8 +8,9 @@ export default function Home() {
   return (
     <main>
       <h1>Twiggy Genie</h1>
-      <p>The chat and the MCP server are not built yet. The Commerce API is.</p>
-      <p><a href={commerceUrl("/docs").href}>Try the Commerce API</a></p>
+      <p>Order food from any AI assistant. Connect it to <code>/mcp</code> on this address, with a token as the bearer token.</p>
+      <p>The chat on this page is not built yet.</p>
+      <p><a href={commerceUrl("/docs").href}>Get a token and try the Commerce API</a></p>
     </main>
   );
 }
