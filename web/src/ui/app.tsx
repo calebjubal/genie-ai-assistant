@@ -82,7 +82,8 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
           <button onClick={() => setTalk(newTalk())}>New chat</button>
           <button popoverTarget="menu">Menu</button>
         </div>
-        {/* A native popover: Escape and a click outside close it, with no code of ours. */}
+        {/* A native popover: Escape and a click outside close it, with no code of ours. The entries only
+            hide it: opening a dialog already closes it, and a toggle would open it again on top. */}
         <div id="menu" popover="auto">
           {models && models.length > 1 && (
             <label className="field"><span>Model that answers</span>
@@ -91,9 +92,9 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
               </select>
             </label>
           )}
-          <button popoverTarget="menu" onClick={() => setEditing(true)}>Edit profile</button>
-          <button popoverTarget="menu" onClick={() => setConnecting(true)}>Connect an assistant</button>
-          <button popoverTarget="menu" onClick={() => request("/api/auth/logout", "POST").finally(reloadProfile)}>Log out</button>
+          <button popoverTarget="menu" popoverTargetAction="hide" onClick={() => setEditing(true)}>Edit profile</button>
+          <button popoverTarget="menu" popoverTargetAction="hide" onClick={() => setConnecting(true)}>Connect an assistant</button>
+          <button popoverTarget="menu" popoverTargetAction="hide" onClick={() => request("/api/auth/logout", "POST").finally(reloadProfile)}>Log out</button>
         </div>
       </header>
       {editing && <ProfileDialog profile={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); void reloadProfile(); refresh(); }} />}

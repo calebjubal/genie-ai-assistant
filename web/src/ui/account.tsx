@@ -73,7 +73,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
     onDone();
   });
   return (
-    <main className="welcome">
+    <main className={isNew ? "welcome new" : "welcome"}>
       <section>
         <h1><img src="/map/lamp.svg" alt="" />Twiggy Genie</h1>
         <p className="promise">Say what you feel like eating.</p>
@@ -88,7 +88,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         <h2>{isNew ? "Create an account" : "Log in"}</h2>
         <Field label="Email"><input name="email" type="email" required autoComplete="email" /></Field>
         <Field label={isNew ? "Password (10 characters or more)" : "Password"}><input name="password" type="password" required minLength={isNew ? 10 : 1} autoComplete={isNew ? "new-password" : "current-password"} /></Field>
-        {isNew && <ProfileFields />}
+        {isNew && <><p className="quiet">Genie and every connected assistant keep to the diet and allergies below. You can change them later.</p><ProfileFields /></>}
         {problem}
         <button className="primary" disabled={busy}>{isNew ? "Create account" : "Log in"}</button>
         <button type="button" className="link" onClick={() => setIsNew(!isNew)}>{isNew ? "I already have an account" : "Create an account"}</button>

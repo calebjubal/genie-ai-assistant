@@ -187,7 +187,7 @@ How a turn works, when Genie asks and when it acts, its tools, limits and models
 
 | Element | In Genie |
 |---|---|
-| Warm paper background, near-black ink, one blue accent, hairline borders | Food and prices stand out, not the chrome |
+| Warm paper background, near-black ink, one blue accent, hairline borders | Food and prices stand out, not the chrome. Text has a contrast of at least 4.5:1, and anything to click or fill in has an outline of at least 3:1 |
 | Green, red and amber only for allowed, refused and "needs you" | Colour always carries meaning, and always comes with a word or icon |
 | Monospaced, equal-width digits for prices, times and ids | Totals line up and are easy to compare |
 | Header facts: city, diet, allergens, budget, audit trail intact. Each answer names its model | The state of the system is visible at a glance |

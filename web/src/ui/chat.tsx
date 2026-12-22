@@ -96,7 +96,7 @@ function PreviewCard({ preview, cart, onYes, onCheck }: { preview: Preview; cart
   if (!onYes) return <p className="closed">{preview.restaurant?.name}, {rupees(preview.total)}<small>no longer open</small></p>;
   // The API would refuse the order (CART_CHANGED). Better to say so before the click.
   if (cart && !sameItems(preview, cart)) {
-    return <div className="preview"><p>Your cart changed after this summary.</p>{cart.items.length > 0 && <button className="primary" onClick={onCheck}>Show the new summary</button>}</div>;
+    return <div className="preview"><p>{cart.items.length > 0 ? "Your cart changed after this summary." : "Your cart is empty now, so this summary is closed."}</p>{cart.items.length > 0 && <button className="primary" onClick={onCheck}>Show the new summary</button>}</div>;
   }
   return (
     <div className="preview">
@@ -111,9 +111,9 @@ function PreviewCard({ preview, cart, onYes, onCheck }: { preview: Preview; cart
 }
 
 function Facts({ message }: { message: GenieMessage }) {
-  const { model, switched, seconds, toolCalls: used } = message.metadata ?? {};
+  const { model, switched, seconds } = message.metadata ?? {};
   if (!model) return null;
-  return <p className="facts figure">{[model, switched && "took over", seconds && `${seconds}s`, used ? `${used} tool ${used === 1 ? "call" : "calls"}` : false].filter(Boolean).join(" · ")}</p>;
+  return <p className="facts">Answered by {model.split("/").at(-1)}{seconds ? ` in ${Math.max(1, Math.round(seconds))} s` : ""}{switched && ", because the first model did not answer"}</p>;
 }
 
 type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; cart: Cart | null; name: string; onToolResult: () => void };
@@ -177,7 +177,7 @@ export function Chat({ conversationId, saved, provider, order, cart, name, onToo
   const waiting = busy && (latest?.role !== "assistant" || !textOf(latest));
   const open = busy ? null : shownConfirmation(messages);
   return (
-    <section className="chat" aria-label="Chat with Genie">
+    <main className="chat" aria-label="Chat with Genie">
       <div className="messages" role="log" aria-live="polite" aria-busy={busy}>
         {messages.length === 0 && (
           <div className="empty">
@@ -224,6 +224,6 @@ export function Chat({ conversationId, saved, provider, order, cart, name, onToo
           <button className="primary" disabled={busy || !draft.trim()}>Send</button>
         </form>
       </div>
-    </section>
+    </main>
   );
 }
