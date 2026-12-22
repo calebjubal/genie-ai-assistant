@@ -12,6 +12,8 @@ Twiggy is a food delivery app in six Indian cities. This project lets a user say
 
 Design, diagrams, data model and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
+Built with Next.js, the Vercel AI SDK and Neon Postgres, hosted on Vercel. [Why these](ARCHITECTURE.md#stack).
+
 > **Current state: design stage.** The architecture and dataset are in place and the code is not written yet. Sections marked *planned* describe what will exist. [Feature status](#feature-status) is the source of truth.
 
 - [Setup](#setup)
@@ -28,7 +30,7 @@ Design, diagrams, data model and trade-offs are in [ARCHITECTURE.md](ARCHITECTUR
 
 *Planned. These commands will work once the commerce core lands.*
 
-You need Node 24 or newer. You do not need Docker or a database account: without `DATABASE_URL`, the app runs Postgres inside Node using PGlite.
+You need Node 24, the version used on Vercel. You do not need Docker or a database account: without `DATABASE_URL`, the app runs Postgres inside Node using PGlite.
 
 ```sh
 git clone https://github.com/calebjubal/genie-ai-assistant.git
@@ -50,7 +52,24 @@ Then open http://localhost:3000. The MCP server is at http://localhost:3000/mcp.
 
 ### Environment variables
 
-Copy [.env.example](.env.example) to `.env`. It explains every variable. Only the LLM key is needed to use the chat; the API, the MCP server and the tests run without it. Never commit `.env`.
+Copy [.env.example](.env.example) to `.env`. It explains every variable. Only an LLM key is needed to use the chat; the API, the MCP server and the tests run without one. Never commit `.env`.
+
+### Switching the LLM provider
+
+Gemini is the default. Groq and OpenRouter are alternatives, for when a model handles tools badly or a quota runs out.
+
+| How | Effect |
+|---|---|
+| `LLM_PROVIDER=groq` in `.env` | Changes the default |
+| The model menu in the chat | Changes it for that conversation |
+| `npm run eval -- --provider groq` | Runs the evals on that provider |
+| `LLM_FALLBACKS=groq,openrouter` | Switches automatically if a provider fails |
+
+A provider without a key is skipped. A guardrail refusal never triggers a switch.
+
+### Deployment
+
+*Planned.* Import the repository into Vercel, connect a Neon database, add the variables from `.env.example`, then run `npm run db:setup` once against that database.
 
 ## Test logins
 
@@ -151,7 +170,8 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 |---|---|
 | Dataset | Added, unmodified |
 | Architecture and stack choice | Done |
-| Public deployment | Planned |
+| LLM provider switch | Planned |
+| Public deployment on Vercel | Planned |
 
 ## Eval results
 
@@ -213,3 +233,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 |---|---|---|---|---|
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Analysed the dataset for traps and unanswerable intents. Proposed the build plan | Set the brief and asked for a plan before code | The first dessert count was wrong because the search pattern "ice" also matched "Rice". It was found and rerun |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Compared stack options against current documentation. Wrote ARCHITECTURE.md, this README and `.env.example` | Chose the documents and their contents, asked for reasons to be recorded in code and commits, and kept the dataset untouched | The first plan had two extra cart tools, now reduced to one. A polling simulator was dropped after checking the database's free-tier limits |
+| 2026-12-22 | Claude Code (Claude Opus 5.6) | Compared FastAPI, Hono and Next.js options and updated the documents | Chose Next.js, the Vercel AI SDK, Vercel hosting and Neon, and asked for a switchable LLM provider | The first design assumed a server that never stops. The simulator, rate limits and status stream were redesigned for Vercel |

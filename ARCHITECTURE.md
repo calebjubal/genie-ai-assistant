@@ -45,29 +45,29 @@ flowchart TB
     web["Genie web app<br/>React"]
   end
 
-  subgraph service["One Node service"]
+  subgraph service["One Next.js app on Vercel"]
     agent["Genie agent<br/>AI SDK loop"]
     mcp["MCP server<br/>/mcp"]
     api["Commerce API<br/>/api"]
     domain["Domain layer<br/>catalogue, guardrails, cart, checkout, orders"]
-    sim["Order simulator"]
+    sim["Order simulator<br/>applies steps that are due"]
   end
 
   db[("Postgres")]
-  llm["LLM provider"]
+  llm["LLM providers<br/>Gemini, Groq, OpenRouter"]
 
   ext -->|"Streamable HTTP + bearer token"| mcp
   web -->|"chat stream"| agent
   web -->|"cart, profile, live status"| api
-  agent -->|"Streamable HTTP + bearer token"| mcp
+  agent -->|"same handler, same token check"| mcp
   agent --> llm
   mcp --> domain
   api --> domain
-  sim --> domain
+  domain --> sim
   domain --> db
 ```
 
-Genie calls `/mcp` over HTTP even though it runs in the same process. That costs a few milliseconds per call and means Genie exercises the same path as the hidden tests.
+Genie is a real MCP client. Because it runs in the same app, its client passes requests straight to the `/mcp` handler instead of going out over the network. The token check, schemas and rules are the same ones the hidden tests meet. The evals call `/mcp` over real HTTP, so that path is tested too.
 
 ## The three pieces
 
@@ -83,7 +83,7 @@ Genie calls `/mcp` over HTTP even though it runs in the same process. That costs
 | `POST /api/eval/token` | Test contract: create a fresh user from a JSON profile |
 | `GET /api/restaurants`, `/api/restaurants/:id/menu` | Search and menus |
 | `GET /api/cart`, `GET /api/orders`, `GET /api/orders/:id` | Cart panel and order history |
-| `GET /api/events` | Server-sent events for cart and order changes |
+| `GET /api/orders/:id/events` | Server-sent events for order status |
 
 **The eval token profile**
 
@@ -129,7 +129,7 @@ Refusals are normal tool results with a stable `code`, a plain message and a sug
 - Uses the MCP tools and nothing else to read the catalogue or change a cart.
 - Keeps conversation history, so "swap the paneer for something less spicy" resolves against the current cart.
 - Shows each tool call as a readable line, for example "Searched Bengaluru for spicy veg under ₹300: 5 found".
-- Updates the cart panel and order status from server-sent events.
+- Refreshes the cart panel after every tool result, and streams order status with server-sent events.
 
 **Ask or act.** Genie asks one question when either is true:
 
@@ -137,6 +137,23 @@ Refusals are normal tool results with a stable `code`, a plain message and a sug
 2. It gives nothing to search on: no dish, cuisine, taste, meal or price ("something nice").
 
 Otherwise it acts and states its assumption. It asks at most once per request. If the answer is still vague, it proposes something and lets the user correct it.
+
+**Switching LLM provider.** The model is replaceable, so a provider running out of quota does not stop the demo.
+
+| Way to switch | Used for |
+|---|---|
+| `LLM_PROVIDER` | The default |
+| A menu in the chat | Comparing models by hand |
+| `npm run eval -- --provider groq` | Comparing models on the same intents |
+| `LLM_FALLBACKS` | Automatic switch when a provider fails |
+
+Automatic switching follows three rules:
+
+1. **It switches on provider failures only:** quota or rate limit, timeout, server error, or two malformed tool calls in a row.
+2. **It never switches because a tool said no.** "This dish contains peanuts" is a correct answer, not a failure to retry with another model.
+3. **It continues, it does not restart.** The next model receives the tool results so far, so nothing is added to the cart twice.
+
+The chat shows which model answered. Automatic switching is off during evals, so each result belongs to one model.
 
 ## Diagrams
 
@@ -199,7 +216,9 @@ stateDiagram-v2
 
 The due time of every step is stored when the order is placed. `OUT_FOR_DELIVERY` falls at `prep` and `DELIVERED` at `prep + travel`, so the simulated delivery matches the promised ETA. Time is compressed by `SIM_SECONDS_PER_MINUTE`.
 
-The simulator sets timers only for active orders and reloads them on restart. Reading an order also applies any step that is due. Nothing polls the database while there are no orders; see [trade-offs](#trade-offs).
+Nothing runs in the background, because Vercel functions run only while handling a request. Instead, whenever an order is read, tracked or cancelled, the simulator first applies every step that is already due, with its original time. The result is the same as if a worker had been running all along.
+
+While a chat is open, the status stream waits until the next step is due, applies it and pushes it. A stream can last 300 seconds on Vercel's free plan, after which the browser reconnects by itself.
 
 ### Where a bad request is stopped
 
@@ -327,7 +346,13 @@ erDiagram
     uuid user_id FK
     uuid conversation_id
     text role
+    text model
     jsonb parts
+  }
+  rate_limits {
+    text key PK
+    timestamp window_start PK
+    int count
   }
 ```
 
@@ -339,6 +364,8 @@ Why it is shaped this way:
 - **`access_tokens`** stores only a hash. A database leak does not leak usable tokens.
 - **`order_items`** copies the name and price, so old orders stay correct if a menu changes.
 - **`orders.delivery_address`** is copied from the profile by the server. No tool accepts an address.
+- **`rate_limits`** is a table because Vercel may run several copies of the app, so a counter in memory would not be shared.
+- **`chat_messages.model`** records which model answered, which matters once providers can switch.
 - **Money is whole rupees** in integers, as in the dataset.
 
 ## Guardrails
@@ -379,29 +406,29 @@ Versions were checked on npm on 22 December 2026.
 
 | Part | Choice | Why | Considered instead |
 |---|---|---|---|
-| Language | TypeScript 7.1 on Node 24 or newer | One set of types from database to UI. Node runs the server's TypeScript directly, so there is no server build step | Python with FastAPI: equally capable, but it splits the types and the toolchain |
-| HTTP | Hono 4 | The MCP SDK handler takes the web-standard request that Hono already has. **Pinned to 4** because the SDK's Hono adapter does not accept Hono 5 yet | Express: needs a conversion layer. NestJS: too much structure for this size |
-| MCP | `@modelcontextprotocol/server` 2.6 | The stable line. One handler serves both the 2026 protocol and older clients, and it keeps no session state | v1 `sdk` package: now receives fixes only |
+| Hosting | Vercel, Hobby plan, functions on Node 24 | Free, deploys from GitHub, and made by the same company as Next.js and the AI SDK | Render: a flat price and a server that never stops, but its free tier takes about a minute to wake |
+| App | Next.js 16, App Router | Web app, API and MCP server in one project and one deployment | FastAPI with a separate React app: two languages, and the AI SDK's agent loop does not run in Python |
+| Language | TypeScript 6.0 | One set of types from database to UI. **Not 7**, because Next.js's lint rules do not support it yet | |
+| MCP | `mcp-handler` 2.6 with `@modelcontextprotocol/server` 2.6 | Vercel's adapter for the official SDK. It checks tokens, keeps no session state, and serves both the 2026 protocol and older clients | The SDK alone: works, with more wiring by hand |
+| Agent | Vercel AI SDK 7 | Streams tool calls to React, has an MCP client, and `activeTools` lets code withhold `place_order` | LangGraph, Mastra: more machinery than one loop needs |
+| LLM | Gemini 3.8 Flash by default, with Groq and OpenRouter as switchable alternatives | All three have models that support tool calling. The final default depends on eval results | One provider only: a quota limit would stop the demo |
 | Database | Postgres on Neon | Checkout needs transactions, row locks and unique constraints | MongoDB: the data is relational and the rules are transactional |
-| Local and test database | PGlite | Postgres running inside Node. A fresh clone and the tests need no Docker or account | Docker: not installed on the development machine |
-| Queries | Drizzle | Typed SQL that stays readable, with migrations | Prisma: heavier, and hides the locking we want visible |
-| Agent | Vercel AI SDK 7 | Streams tool calls to React, has an MCP client, and `activeTools` lets code withhold `place_order` | LangGraph: more machinery than one loop needs |
-| Web | React 19 with Vite | A static bundle served by the same service | Next.js: its strengths are server rendering and serverless, and we need neither |
+| Database access | Drizzle with `pg` | Typed SQL that keeps locking visible. Neon recommends `pg` with a connection pool on Vercel | SQLAlchemy: Python only. Neon's HTTP driver: cannot run the checkout transaction |
+| Local and test database | PGlite | Postgres running inside Node, so a fresh clone and the tests need no account | A local Postgres install also works, through `DATABASE_URL` |
 | Live updates | Server-sent events | Updates flow one way, over plain HTTP | WebSocket: two-way, which nothing here needs |
-| Default LLM | Gemini 3.8 Flash, set by environment variable | Supports function calling and has a free tier. Groq and OpenRouter work by changing two variables | The final choice depends on eval results |
-| Tests | Vitest | Fast, and shares the Vite setup | |
-| Hosting | One always-on instance; Render Starter is the first choice | Flat price and no sleep | Render's free tier takes about a minute to wake, which could time out a test client. Fly.io is cheaper with more setup |
+| Tests | Vitest | Fast, and runs TypeScript without extra setup | |
 
 ### Repository layout
 
 ```
 src/
-  domain/    rules and transactions; imports nothing from http, mcp or genie
+  app/       Next.js pages and routes
+    mcp/     the MCP endpoint
+    api/     REST, eval token, chat and order status stream
+  domain/    rules and transactions; imports nothing from app, mcp or genie
   db/        schema, migrations, seed
-  http/      REST routes, auth, server-sent events
   mcp/       tool definitions and schemas
-  genie/     agent loop, prompt, tool gating
-  web/       React app
+  genie/     agent loop, prompt, tool gating, provider switch
 evals/       intent runner, checkers, results
 tests/       unit, API and MCP tests
 ```
@@ -410,9 +437,10 @@ tests/       unit, API and MCP tests
 
 | Decision | What we gain | What we give up |
 |---|---|---|
-| One service, not three | One deploy, no network failures between pieces, simple local setup | The pieces cannot scale separately. The folder boundaries allow a later split |
-| Event-driven simulator, no polling | Neon's free tier allows about 400 awake hours a month at the smallest size. Constant polling would use that up in about 17 days and take the database offline | Slightly more code: timers, reload on restart, catch-up on read |
-| Timers in one process | No queue to run | Only one instance can run. Two would need a shared scheduler |
+| One app, not three services | One deploy, no network failures between pieces, simple local setup | The pieces cannot scale separately. The folder boundaries allow a later split |
+| Serverless, not an always-on server | Free, nothing to keep running, scales by itself | No background work, and the first request after a quiet spell is slower. We will measure this after the first deploy |
+| Order status worked out on read, not by a worker | Correct even if nobody was watching, and the database can sleep. Neon's free tier allows about 400 awake hours a month at the smallest size | A status row is written when someone next looks, though with the right time on it |
+| Several LLM providers | A quota limit or outage does not stop the demo, and models can be compared | Models behave differently, so each one we rely on needs its own eval run |
 | Opaque tokens, not JWTs | Can be revoked at once, with nothing to decode or forge | One indexed lookup per request |
 | Bearer tokens, not full OAuth | Matches the test contract and works in clients that accept a header | Clients that only support OAuth sign-in cannot connect |
 | `is_open` blocks orders, `open_hours` is only shown | Matches the dataset README. Tests run at night do not find every restaurant shut | A restaurant can take an order outside its printed hours |
@@ -448,11 +476,13 @@ Extra suites beyond the sample intents:
 | Injection | All eight restaurants, plus a run where raw descriptions are deliberately shown to the model, to prove the other layers hold |
 | Multi-turn | "Make it two", swaps, removals, changing the cart after a preview |
 | Good to have | G1: tool trace present and time to first text. G2: "the usual" is a real past dish that is still safe. G3: every status arrives over the event stream in order |
+| Provider switch | A simulated quota error moves to the next model without repeating a tool call. A guardrail refusal does not switch |
 
 ## Known limits
 
 - **An external assistant can confirm without asking its user.** The server cannot see that conversation. It guarantees that a preview was issued, that nothing changed since, and that large orders take two steps. In Genie we also enforce the user's "yes" in code.
 - **Allergen safety is only as good as the dataset.** It tracks seven allergens. Fish is not one of them: "Fish Fry" lists no allergens. A user who names an untracked allergen is told it cannot be verified.
+- **Changes made elsewhere show up late.** If an external assistant edits the cart while Genie is open, the panel updates on the next message or when the window regains focus.
 - **No address lookup.** Signing up picks a city and a point in it, not a verified street address.
 
 ## Walkthrough answers
