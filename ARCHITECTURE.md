@@ -2,7 +2,7 @@
 
 This document says what we are building, how it fits together, and why each choice was made. It was written before the code. When the code has to differ, this file is updated with it.
 
-**Status:** the Commerce API is built, tested and deployed. So is the MCP server. Genie and the evals are not built yet. See [feature status](README.md#feature-status) for what works today.
+**Status:** the Commerce API is built, tested and deployed. So is the MCP server. Genie is built, tested with a scripted stand-in for the model, and not deployed yet. The evals are not built yet. See [feature status](README.md#feature-status) for what works today.
 
 - [Goals](#goals)
 - [System overview](#system-overview)
@@ -163,16 +163,25 @@ Refusals are tool results marked `isError`, with a stable `code`, a plain messag
 - Shows each tool call as a readable line, for example "Searched Bengaluru for spicy veg under ₹300: 5 found".
 - Refreshes the cart panel after every tool result, and streams order status with server-sent events.
 
-**Look and feel (planned).** The direction comes from copyhold's monitor: an interface that shows what the agent did and why it was allowed.
+**Conversations are stored through the Commerce API**, in the same database, and the browser sends only its new message. Two reasons: one service owns every table, and Genie decides whether it may order from what it really showed before, so a browser must not be able to supply that history. Assistants connected from outside cannot read these conversations.
+
+**A turn, step by step:**
+
+1. The API saves the message, limits how often a user can write, and notes any allergy in it.
+2. Genie reads the profile, cart and past orders, and works out in code whether the message is a plain "yes" to the preview shown just before.
+3. The model calls tools through a real MCP client, up to ten steps. It gets what any outside assistant gets.
+4. The answer and its tool calls are saved before the stream ends, so a quick "yes" always finds its preview.
+
+**Look and feel.** The direction comes from copyhold's monitor: an interface that shows what the agent did and why it was allowed.
 
 | Element | In Genie |
 |---|---|
 | Warm paper background, near-black ink, one blue accent, hairline borders | Food and prices stand out, not the chrome |
 | Green, red and amber only for allowed, refused and "needs you" | Colour always carries meaning, and always comes with a word or icon |
 | Monospaced, equal-width digits for prices, times and ids | Totals line up and are easy to compare |
-| Header facts: model in use, budget left, audit trail intact | The state of the system is visible at a glance |
-| Decision list with a reason on each row | The readable tool trace (G1), fed by the same codes as the audit log |
-| A visible stop button | Calls `DELETE /api/tokens` to disconnect outside assistants |
+| Header facts: city, diet, allergens, budget, audit trail intact. Each answer names its model | The state of the system is visible at a glance |
+| Decision list with a reason on each row | The readable tool trace (G1). Code writes each line from the tool's real answer, so the model cannot claim something that did not happen |
+| A visible "Disconnect all" | Calls `DELETE /api/tokens`, which cuts off every outside assistant |
 | Timeline with a "now" marker | Live order tracking (G3) |
 
 **Ask or act.** Genie asks one question when either is true:
@@ -180,7 +189,7 @@ Refusals are tool results marked `isError`, with a stable `code`, a plain messag
 1. The message refers to something that does not exist, such as "make it two" with an empty cart.
 2. It gives nothing to search on: no dish, cuisine, taste, meal or price ("something nice").
 
-Otherwise it acts and states its assumption. It asks at most once per request. If the answer is still vague, it proposes something and lets the user correct it.
+Otherwise it acts and states its assumption. The model makes this choice, from the rule above and the real cart. It asks at most once per request: code notices when its last message was only a question, and tells it to act this time. If the answer is still vague, it proposes something and lets the user correct it.
 
 **Switching LLM provider.** The model is replaceable, so a provider running out of quota does not stop the demo.
 
@@ -193,7 +202,7 @@ Otherwise it acts and states its assumption. It asks at most once per request. I
 
 Automatic switching follows three rules:
 
-1. **It switches on provider failures only:** quota or rate limit, timeout, server error, or two malformed tool calls in a row.
+1. **It switches on provider failures only:** any error from the provider, such as a full quota, no first word within 25 seconds, or two malformed tool calls in a row.
 2. **It never switches because a tool said no.** "This dish contains peanuts" is a correct answer, not a failure to retry with another model.
 3. **It continues, it does not restart.** The next model receives the tool results so far, so nothing is added to the cart twice.
 
@@ -387,12 +396,13 @@ erDiagram
     timestamp at
   }
   chat_messages {
-    uuid id PK
+    bigint id PK
     uuid user_id FK
     uuid conversation_id
     text role
     text model
     jsonb parts
+    timestamp created_at
   }
   audit_log {
     int id PK
@@ -411,8 +421,6 @@ erDiagram
     int count
   }
 ```
-
-`chat_messages` arrives with Genie. Every other table exists.
 
 Why it is shaped this way:
 
@@ -452,6 +460,9 @@ Why it is shaped this way:
 |---|---|---|
 | Allergens, diet, closed, other city | `policy.py` | `test_adversary.py`: all 3,000 dishes against four profiles in six cities |
 | An allergy mentioned in chat sticks | `cart.py` | `test_checkout.py`, `TestCart` |
+| An allergy in a message to Genie counts, even if the model forgets it | `chat.py`, `query.py` | `test_chat.py` |
+| Genie orders only after a "yes" to the preview it showed | `web/src/genie/consent.ts`, `agent.ts` | `web/tests/genie.test.ts` |
+| Conversations are private, also from connected assistants | `chat.py`, `app/http/deps.py`, `chat_user` | `test_chat.py` |
 | Confirmation id: owner, expiry, single use, unchanged cart | `checkout.py` | `test_checkout.py`, `TestConfirmation` |
 | Ten orders or edits at the same moment | `context.py`, `user_lock` | `test_checkout.py`, with ten real database connections |
 | Rules run again when the order is placed | `checkout.py` | `test_checkout.py`, "a diet, allergen or opening change" |
@@ -483,7 +494,11 @@ In addition, raw descriptions are never returned by any tool. A plain summary is
 
 ### The "yes" in Genie
 
-The model is not offered `place_order` at all until a preview was shown in an **earlier** turn and the user's latest message agrees to it. The agent loop decides this in code. The model cannot preview and order in one go, even if told to.
+The model is not offered `place_order` at all, unless Genie's **previous** message showed a preview and the user's answer is a plain "yes". The agent loop decides this in code. The model cannot preview and order in one go, even if told to.
+
+- **Only that preview counts.** If the model makes a new preview in the same turn, its id is refused, because nobody has seen it.
+- **"Yes, but make it two" is not a yes.** Neither is a yes with a question, a number or a change. When in doubt Genie asks again: one question too many costs a moment, and a wrong order costs money.
+- **Above ₹2,000** the first yes only returns a new id, which needs its own yes in the next message.
 
 ## Stack
 
@@ -520,7 +535,9 @@ commerce-api/        Deployment 2, FastAPI
 web/                 Deployment 1, Next.js
   src/proxy.ts       forwards /api to the Commerce API
   src/mcp/           the MCP server: tools, exported types, calls to the API
-  src/app/           /mcp and the pages; later the chat
+  src/genie/         the agent: loop, consent, prompt, provider switch, trace
+  src/ui/            login, chat, cart, tracking
+  src/app/           /mcp, /genie and the page
   tests/live/        checks a running deployment over MCP
 evals/               later: intent runner, checkers, results
 ```

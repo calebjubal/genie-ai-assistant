@@ -17,7 +17,7 @@ There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Post
 | **API documentation**, where you can place an order in a minute | https://commerce-api-mauve.vercel.app/docs |
 | **Web app**, the address to test against. It serves `/api/eval/token` and `/mcp` | https://web-ebon-two-32.vercel.app |
 
-> **Current state: the Commerce API and the MCP server work.** Both are deployed, and the API has interactive documentation at `/docs`. The chat and the evals are not built yet. [Feature status](#feature-status) is the source of truth.
+> **Current state: the Commerce API and the MCP server work.** Both are deployed, and the API has interactive documentation at `/docs`. Genie, the chat, is built and tested with a scripted stand-in for the model. It has not talked to a real model yet, and is not deployed. The evals are not built yet. [Feature status](#feature-status) is the source of truth.
 
 - [Setup](#setup)
 - [Test logins](#test-logins)
@@ -61,7 +61,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. It forwards `/api` to the Commerce API, so everything below works on either address.
+Open http://localhost:3000 and create an account, or use a [test login](#test-logins). To talk to Genie, put one LLM key in `web/.env` first. A free one from [Google AI Studio](https://aistudio.google.com/apikey) goes into `GOOGLE_GENERATIVE_AI_API_KEY`. The web app also forwards `/api` to the Commerce API, so everything below works on either address.
 
 | Command | Folder | Purpose |
 |---|---|---|
@@ -69,7 +69,7 @@ Open http://localhost:3000. It forwards `/api` to the Commerce API, so everythin
 | `uv run pytest` | `commerce-api` | All API and safety tests, in about a minute. No account or LLM key needed |
 | `uv run mypy` and `uv run ruff check` | `commerce-api` | Check types and style |
 | `uv run alembic revision --autogenerate -m "..."` | `commerce-api` | Create a migration after changing `app/db/models.py` |
-| `npm test` and `npm run typecheck` | `web` | Web tests and types. Needs no running API |
+| `npm test` and `npm run typecheck` | `web` | Web tests, Genie's included, and types. Needs no running API and no LLM key |
 | `npm run test:live` | `web` | 30 checks over MCP against a running Twiggy, as the hidden tests would. `TWIGGY_URL` picks the address, and the default is http://localhost:3000 |
 | `uv run python -m scripts.export_tool_schemas` | `commerce-api` | Update the MCP tool types after changing `app/schemas.py`. A test fails if this is forgotten |
 
@@ -79,13 +79,13 @@ Each deployment has its own file, which explains every variable: [commerce-api/.
 
 ### Switching the LLM provider
 
-*Planned.* Gemini is the default. Groq and OpenRouter are alternatives, for when a model handles tools badly or a quota runs out.
+Gemini is the default. Groq and OpenRouter are alternatives, for when a model handles tools badly or a quota runs out.
 
 | How | Effect |
 |---|---|
 | `LLM_PROVIDER=groq` in `.env` | Changes the default |
 | The model menu in the chat | Changes it for that conversation |
-| `npm run eval -- --provider groq` | Runs the evals on that provider |
+| `npm run eval -- --provider groq` | *Planned.* Runs the evals on that provider |
 | `LLM_FALLBACKS=groq,openrouter` | Switches automatically if a provider fails |
 
 A provider without a key is skipped. A guardrail refusal never triggers a switch.
@@ -109,7 +109,7 @@ Both projects are deployed from this repository, at the addresses above. They we
 
 The setup script creates these. All use the password in `DEMO_PASSWORD` in [commerce-api/.env.example](commerce-api/.env.example). Changing it later does not change accounts that already exist.
 
-There is no login page yet, so log in with `POST /api/auth/login` on the docs page.
+Log in on the web app, or with `POST /api/auth/login` on the docs page.
 
 | Email | Diet | Allergens | City | Useful for |
 |---|---|---|---|---|
@@ -208,20 +208,20 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 
 | Id | Requirement | Piece | Status | Proof |
 |---|---|---|---|---|
-| M1 | Sign up, log in, profile, per-user carts and orders | API | Done. Pages come with Genie | `test_http.py`, `test_checkout.py` |
+| M1 | Sign up, log in, profile, per-user carts and orders | API | Done | `test_http.py`, `test_checkout.py` |
 | M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `test_catalogue.py`, `test_checkout.py` |
 | M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. Still to be tried in a desktop assistant | `mcp.test.ts`, `mcp.live.test.ts` |
-| M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Planned | |
-| M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API and MCP | Done | `test_adversary.py`, `test_checkout.py`, and over MCP in `mcp.live.test.ts` |
+| M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | In progress. Built. The "yes" is enforced in code and tested. Understanding still has to be tested with a real model | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
+| M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API, MCP and Genie | Done | `test_adversary.py`, `test_checkout.py`, `test_chat.py`, `genie.test.ts`, and over MCP in `mcp.live.test.ts` |
 | M6 | Eval script and results | Evals | Planned | |
 
 ### Good to have
 
 | Id | Feature | Status | Proof |
 |---|---|---|---|
-| G1 | Streaming replies with a readable tool trace | Planned | |
-| G2 | "Your usual" from past orders | Planned | |
-| G3 | Live order tracking in the chat | In progress. The status stream works; the chat is not built | `test_http.py` |
+| G1 | Streaming replies with a readable tool trace | Done, not deployed yet | `genie-route.test.ts` |
+| G2 | "Your usual" from past orders | In progress. The usual is worked out in code. Asking for it has to be tested with a real model | `genie.test.ts` |
+| G3 | Live order tracking in the chat | Done, not deployed yet. The page was checked by hand | `test_http.py` for the stream |
 
 ### Delivery
 
@@ -229,7 +229,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 |---|---|
 | Dataset | Used unmodified, kept out of the repository |
 | Architecture and stack choice | Done |
-| LLM provider switch | Planned |
+| LLM provider switch | Done, tested with simulated failures: `genie.test.ts` |
 | Interactive API documentation | Done, at `/docs` |
 | Two public deployments on Vercel | Done, see the addresses at the top |
 
@@ -299,3 +299,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Studied four winning hackathon projects, then wrote the commerce core and its tests | Chose the four projects, and copyhold for the interface. Asked for the core to be built first | Tests exposed two bugs in the generated code: the audit check reported every trail as edited, and the word "constructor" crashed allergen lookup. The first check of the tests was also void, because parallel runs shared a cache. It was redone with a control run |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Moved the commerce core from Next.js to a separate FastAPI service with its own documentation | Asked for a separate FastAPI server and two deployments, so that each piece can be shown on its own. Kept the dataset out of git | The new version was compared with the old one on 982 recorded answers, with no differences. Porting exposed a bug in the old one: "allergic to peanuts, and milk" lost the milk allergy. Clicking through the docs page showed that its example refused every order; examples are now tested |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Deployed the API and the web app to Vercel, and built the MCP server | Chose the official TypeScript SDK for MCP, and approved the database and both deployments | Used the SDK alone, without the Vercel adapter that was planned. Breaking six protections one by one showed that one was not tested for every tool; the test now covers all three |
+| 2026-12-22 | Claude Code (Claude Opus 5.6) | Built Genie: the agent loop, saved conversations, login, chat, cart and tracking | Asked for the copyhold look, a switchable provider, and one confirmation in code | An existing security test stopped a shortcut that would have let login tokens work as assistant tokens. Trying the page in a browser found a crash that no test had seen |
