@@ -567,7 +567,7 @@ Extra suites beyond the sample intents:
 - **No address lookup.** Signing up picks a city and a point in it, not a verified street address.
 
 - **The audit trail is not signed.** It reveals an edited row, but someone who can write to the database could rebuild the whole chain or drop the newest rows.
-- **Neon itself is untested.** The lock is tested on a real Postgres 16 server on one computer. Neon runs the same database behind a connection pooler.
+- **The automatic tests do not run on Neon.** They use a real Postgres 16 server on one computer. Ten orders at the same moment were also checked once by hand on Neon, through its connection pooler: one order, nine refusals.
 - **If the Commerce API is down, everything is.** The web app has no copy of the data and no fallback, on purpose: a stale copy could offer an unsafe dish.
 - **The dataset is not in the repository.** Setup and the API tests need the supplied files next to the README.
 
