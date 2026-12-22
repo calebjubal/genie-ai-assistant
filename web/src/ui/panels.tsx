@@ -1,5 +1,5 @@
 "use client";
-/** Everything beside the chat: the cart, live tracking (G3) and connected assistants. */
+/** Everything beside the chat: the cart, live tracking (G3) and the way to other assistants. */
 import { useEffect, useState } from "react";
 import { rupees, STATUS_WORDS } from "@/genie/trace";
 import type { Cart, Order } from "@/genie/types";
@@ -7,27 +7,47 @@ import { TripMap, useTrip } from "./map";
 import { messageOf, request } from "./request";
 import { minutesLeft } from "./trip";
 
+// The same limit as MAX_QUANTITY in the API, which has the last word.
+const MOST_OF_ONE = 50;
+
 export function CartPanel({ cart, onChanged }: { cart: Cart | null; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  /** The API checks every change again, just as it does for an assistant (M5). */
+  async function change(method: "PATCH" | "DELETE", path: string, body?: unknown) {
+    setBusy(true);
+    setProblem(null);
+    await request(path, method, body).catch((error) => setProblem(messageOf(error)));
+    setBusy(false);
+    onChanged();
+  }
+  const setQuantity = (dish_id: string, quantity: number) => change("PATCH", "/api/cart/items", { dish_id, quantity });
   return (
-    <section className="card" aria-label="Cart">
+    <section className="card" aria-label="Cart" aria-busy={busy}>
       <h2>Cart{cart?.restaurant && <small>{cart.restaurant.name}</small>}</h2>
-      {!cart?.items.length && <p className="quiet">Nothing here yet.</p>}
+      {!cart?.items.length && <p className="quiet">Empty. Ask Genie for something, and it lands here.</p>}
       {!!cart?.items.length && (
         <>
           <ul className="items">
             {cart.items.map((item) => (
               <li key={item.dish_id}>
-                <span>{item.quantity} × {item.name}{item.problem && <em className="refused">{item.problem}</em>}</span>
+                <span>{item.name}{item.problem && <em className="refused">{item.problem}</em>}</span>
                 <b className="figure">{rupees(item.line_total ?? item.unit_price * item.quantity)}</b>
+                <span className="stepper">
+                  <button disabled={busy} aria-label={item.quantity === 1 ? `Remove ${item.name}` : `One ${item.name} less`} onClick={() => setQuantity(item.dish_id, item.quantity - 1)}>−</button>
+                  <output className="figure" aria-label={`Number of ${item.name}`}>{item.quantity}</output>
+                  <button disabled={busy || item.quantity >= MOST_OF_ONE} aria-label={`One ${item.name} more`} onClick={() => setQuantity(item.dish_id, item.quantity + 1)}>+</button>
+                </span>
               </li>
             ))}
           </ul>
           <p className="total"><span>Total{cart.eta_minutes && <small>about {cart.eta_minutes} min</small>}</span><b className="figure">{rupees(cart.total)}</b></p>
         </>
       )}
+      {problem && <p className="problem" role="alert">{problem}</p>}
       {cart?.warnings.map((warning) => <p key={warning} className="note">{warning}</p>)}
       {!!cart?.avoiding_allergens.length && <p className="quiet">Keeping out: {cart.avoiding_allergens.join(", ").replaceAll("_", " ")}</p>}
-      {!!cart?.items.length && <button className="link" onClick={() => request("/api/cart", "DELETE").finally(onChanged)}>Empty the cart</button>}
+      {!!cart?.items.length && <button className="link" disabled={busy} onClick={() => change("DELETE", "/api/cart")}>Empty the cart</button>}
     </section>
   );
 }
@@ -86,24 +106,12 @@ export function OrderPanel({ order }: { order: Order }) {
   );
 }
 
-export function AssistantsPanel() {
-  const [token, setToken] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const run = (action: () => Promise<string | null>) => action().then(setMessage, (error) => setMessage(messageOf(error)));
+export function AssistantsPanel({ onConnect }: { onConnect: () => void }) {
   return (
-    <details className="card">
-      <summary>Other assistants</summary>
-      <p>Connect Claude, Cursor or any other MCP client to <code>/mcp</code> on this site, with a token.</p>
-      {token && <p className="token"><code>{token}</code><small>Shown only once. Whoever has it can order as you.</small></p>}
-      {message && <p role="status">{message}</p>}
-      <div className="buttons">
-        <button onClick={() => run(async () => { setToken((await request<{ token: string }>("/api/tokens", "POST")).token); return null; })}>Create a token</button>
-        <button className="danger" onClick={() => run(async () => {
-          const { revoked } = await request<{ revoked: number }>("/api/tokens", "DELETE");
-          setToken(null);
-          return revoked ? `Disconnected ${revoked}. You are still logged in.` : "Nothing was connected.";
-        })}>Disconnect all</button>
-      </div>
-    </details>
+    <section className="card" aria-label="Other assistants">
+      <h2>Order from Claude too</h2>
+      <p className="quiet">Your cart and rules work in Claude, Cursor and any other MCP assistant.</p>
+      <button onClick={onConnect}>Connect an assistant</button>
+    </section>
   );
 }

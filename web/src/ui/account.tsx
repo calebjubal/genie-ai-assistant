@@ -97,7 +97,9 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   );
 }
 
-const openDialog = (dialog: HTMLDialogElement | null) => dialog?.showModal();
+const openDialog = (dialog: HTMLDialogElement | null) => {
+  if (dialog && !dialog.open) dialog.showModal();
+};
 
 /** A window over the page, because on a phone the panels are far below the chat. */
 export function ProfileDialog({ profile, onSaved, onClose }: { profile: Profile; onSaved: () => void; onClose: () => void }) {

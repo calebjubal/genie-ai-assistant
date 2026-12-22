@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { shownConfirmation } from "@/genie/consent";
 import { namedDishes } from "@/genie/dishes";
 import { describe, rupees } from "@/genie/trace";
-import { textOf, toolCalls, type Dish, type GenieMessage, type Order, type Preview, type ToolCall } from "@/genie/types";
+import { textOf, toolCalls, type Cart, type Dish, type GenieMessage, type Order, type Preview, type ToolCall } from "@/genie/types";
 import { isActive, statusOf } from "./panels";
 import { Scene } from "./scene";
 
@@ -14,6 +14,9 @@ const IDEAS = ["Something spicy under ₹300", "Order my usual", "A light dinner
 const MARKS = { working: "…", done: "✓", refused: "✕", "needs you": "!" };
 /** What the button sends. consent.ts accepts it as a yes, like the same words typed by hand. */
 const YES = "Yes, place the order.";
+// Asks for the summary (preview_order). Only the button on that summary says yes.
+const ORDER_CART = "I want to order what is in my cart. Show me the order summary first.";
+const sameItems = (a: Cart, b: Cart) => JSON.stringify(a.items.map((item) => [item.dish_id, item.quantity]).sort()) === JSON.stringify(b.items.map((item) => [item.dish_id, item.quantity]).sort());
 
 function errorText(error: Error): string {
   try {
@@ -88,9 +91,13 @@ function Dishes({ dishes, onChoose }: { dishes: Dish[]; onChoose?: (text: string
   );
 }
 
-function PreviewCard({ preview, onYes }: { preview: Preview; onYes?: () => void }) {
+function PreviewCard({ preview, cart, onYes, onCheck }: { preview: Preview; cart: Cart | null; onYes?: () => void; onCheck: () => void }) {
   // An old summary must not look like something still to decide.
   if (!onYes) return <p className="closed">{preview.restaurant?.name}, {rupees(preview.total)}<small>no longer open</small></p>;
+  // The API would refuse the order (CART_CHANGED). Better to say so before the click.
+  if (cart && !sameItems(preview, cart)) {
+    return <div className="preview"><p>Your cart changed after this summary.</p>{cart.items.length > 0 && <button className="primary" onClick={onCheck}>Show the new summary</button>}</div>;
+  }
   return (
     <div className="preview">
       <h3>{preview.restaurant?.name}</h3>
@@ -109,9 +116,9 @@ function Facts({ message }: { message: GenieMessage }) {
   return <p className="facts figure">{[model, switched && "took over", seconds && `${seconds}s`, used ? `${used} tool ${used === 1 ? "call" : "calls"}` : false].filter(Boolean).join(" · ")}</p>;
 }
 
-type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; name: string; onToolResult: () => void };
+type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; cart: Cart | null; name: string; onToolResult: () => void };
 
-export function Chat({ conversationId, saved, provider, order, name, onToolResult }: Props) {
+export function Chat({ conversationId, saved, provider, order, cart, name, onToolResult }: Props) {
   const [draft, setDraft] = useState("");
   const chosen = useRef(provider);
   chosen.current = provider;
@@ -149,6 +156,15 @@ export function Chat({ conversationId, saved, provider, order, name, onToolResul
     void sendMessage({ text: text.trim() });
     setDraft("");
   }
+  /**
+   * Says it again after a failure. If some steps already ran, repeating "add a dosa" could add
+   * a second one, so then Genie is asked to go on from what it did.
+   */
+  function retry() {
+    const said = messages.findLast((message) => message.role === "user");
+    const last = messages.at(-1);
+    if (said) send(last?.role === "assistant" && toolCalls(last).length > 0 ? "Please go on." : textOf(said));
+  }
   function onKeyDown(event: KeyboardEvent) {
     // isComposing: Enter also picks a word on Hindi and other keyboards.
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -184,7 +200,7 @@ export function Chat({ conversationId, saved, provider, order, name, onToolResul
               {calls.length > 0 && <Trace calls={calls} working={writing} />}
               {textOf(message) && <p className="text">{textOf(message)}</p>}
               {dishes.length > 0 && <Dishes dishes={dishes} onChoose={last ? send : undefined} />}
-              {preview && !writing && <PreviewCard preview={preview} onYes={open === preview.confirmation_id ? () => send(YES) : undefined} />}
+              {preview && !writing && <PreviewCard preview={preview} cart={cart} onCheck={() => send(ORDER_CART)} onYes={open === preview.confirmation_id ? () => send(YES) : undefined} />}
               {again && open && <button className="primary" onClick={() => send(YES)}>Yes, order for {rupees(again.output!.total as number)}</button>}
               {/* Pushed by the server, so the status changes here without asking Genie (G3). */}
               {order && calls.some((call) => (call.output?.order as Order | undefined)?.order_id === order.order_id) && <p className="live" role="status">{statusOf(order)}</p>}
@@ -193,12 +209,16 @@ export function Chat({ conversationId, saved, provider, order, name, onToolResul
           );
         })}
         {waiting && <p className="thinking" role="status"><img src="/map/lamp.svg" alt="" />Genie is thinking…</p>}
-        {error && <p className="problem" role="alert">{errorText(error)}</p>}
+        {error && <div className="problem" role="alert"><p>{errorText(error)}</p><button onClick={retry}>Try again</button></div>}
         <div ref={end} className="end" />
       </div>
       <div className="dock">
         {/* On a phone the map is below the chat. This says how the order is doing and leads there. */}
         {order && isActive(order) && <a className="on-way" href="#order"><img src="/map/rider.svg" alt="" /><span>{statusOf(order)}</span><b>See map</b></a>}
+        {/* A cart filled by hand or by another assistant can be ordered from here too. An open summary has its own button. */}
+        {!busy && !open && !!cart?.items.length && (
+          <div className="cart-bar"><span>In your cart: {cart.items.reduce((sum, item) => sum + item.quantity, 0)} from {cart.restaurant?.name}</span><b className="figure">{rupees(cart.total)}</b><button className="primary" onClick={() => send(ORDER_CART)}>Order this</button></div>
+        )}
         <form className="composer" onSubmit={(event) => { event.preventDefault(); send(draft); }}>
           <textarea aria-label="Message to Genie" rows={1} maxLength={1000} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} placeholder="Spicy dosa under ₹300" />
           <button className="primary" disabled={busy || !draft.trim()}>Send</button>

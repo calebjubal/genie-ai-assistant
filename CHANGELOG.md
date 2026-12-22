@@ -16,6 +16,9 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 
 ### Changed
 - **Dishes as cards.** Dishes that Genie names appear with price, time, rating, spice level and the veg mark, and a button to choose one. The numbers come from the tools, not from the model.
+- **The cart can be edited by hand**, and ordered from a bar above the message box. A summary made before a change says so and offers a new one.
+- **A window to connect Claude, Cursor and others**, with a token and settings ready to copy.
+- A "Try again" button when no model answers. It never repeats steps that already ran.
 - The profile opens in a window over the page, which also works on a phone.
 - **A clearer page.** The header is one row, and the model, profile and logout are in a menu. Finished tool steps fold into one line. Food on its way comes first, and past orders and old summaries are short. The sign-in page explains how Genie works.
 - The dataset now lives in one git-ignored `data` folder, so a new dataset file cannot be committed by accident. `eeeedba`

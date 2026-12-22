@@ -5,6 +5,7 @@ import { rupees } from "@/genie/trace";
 import type { Cart, GenieMessage, Order, Profile } from "@/genie/types";
 import { ProfileDialog, Welcome } from "./account";
 import { Chat } from "./chat";
+import { ConnectDialog } from "./connect";
 import { AssistantsPanel, CartPanel, isActive, OrderPanel, useLiveOrder } from "./panels";
 import { messageOf, request, RequestError } from "./request";
 
@@ -41,6 +42,7 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
   const [models, setModels] = useState<Model[] | null>(null);
   const [provider, setProvider] = useState<string>();
   const [editing, setEditing] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const order = useLiveOrder(orderId);
 
   const refresh = useCallback(() => {
@@ -90,18 +92,20 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
             </label>
           )}
           <button popoverTarget="menu" onClick={() => setEditing(true)}>Edit profile</button>
+          <button popoverTarget="menu" onClick={() => setConnecting(true)}>Connect an assistant</button>
           <button popoverTarget="menu" onClick={() => request("/api/auth/logout", "POST").finally(reloadProfile)}>Log out</button>
         </div>
       </header>
       {editing && <ProfileDialog profile={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); void reloadProfile(); refresh(); }} />}
-      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} name={profile.name} onToolResult={refresh} /> : <section className="chat" aria-busy />}
+      {connecting && <ConnectDialog onClose={() => setConnecting(false)} />}
+      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} cart={cart} name={profile.name} onToolResult={refresh} /> : <section className="chat" aria-busy />}
       <aside>
         {models?.length === 0 && <p className="problem" role="alert">Genie has no LLM key yet. Add one to web/.env and restart.</p>}
         {/* Food on its way comes first. Afterwards the next cart matters more. */}
         {order && isActive(order) && <OrderPanel key={order.order_id} order={order} />}
         <CartPanel cart={cart} onChanged={refresh} />
         {order && !isActive(order) && <OrderPanel key={order.order_id} order={order} />}
-        <AssistantsPanel />
+        <AssistantsPanel onConnect={() => setConnecting(true)} />
       </aside>
     </div>
   );
