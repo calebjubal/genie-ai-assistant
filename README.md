@@ -12,6 +12,11 @@ Twiggy is a food delivery app in six Indian cities. This project lets a user say
 
 There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Postgres database. Design, diagrams, data model and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
+| Live | Address |
+|---|---|
+| **API documentation**, where you can place an order in a minute | https://commerce-api-mauve.vercel.app/docs |
+| **Web app**, the address to test against. It serves `/api/eval/token` now and `/mcp` later | https://web-ebon-two-32.vercel.app |
+
 > **Current state: the Commerce API works.** Accounts, search, carts, checkout, orders and the guardrails run and are tested, with interactive documentation at `/docs`. The MCP server, the chat and the evals are not built yet. [Feature status](#feature-status) is the source of truth.
 
 - [Setup](#setup)
@@ -85,9 +90,9 @@ A provider without a key is skipped. A guardrail refusal never triggers a switch
 
 ### Deployment
 
-*Not deployed yet.* Both projects come from this repository.
+Both projects are deployed from this repository, at the addresses above. They were uploaded with the Vercel CLI, so a push to GitHub does not update them. To set up your own copy:
 
-1. **Database.** Create a Neon project in Singapore, the region both deployments use. Copy its pooled and direct connection strings.
+1. **Database.** Create a Neon project in Singapore, the region both deployments use. Added through the Vercel Marketplace, it gives the API project its connection strings by itself. Copy the pooled and the direct one.
 2. **Fill it from your computer.** In `commerce-api/.env`, set `DATABASE_URL` and `DATABASE_URL_UNPOOLED`, then run `uv run python -m scripts.setup_db`. The dataset is never uploaded to Vercel or GitHub.
 3. **Create two Vercel projects** and set their variables:
 
@@ -204,7 +209,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 | Architecture and stack choice | Done |
 | LLM provider switch | Planned |
 | Interactive API documentation | Done, at `/docs` |
-| Two public deployments on Vercel | Ready to deploy, not deployed |
+| Two public deployments on Vercel | Done, see the addresses at the top |
 
 ## Eval results
 
