@@ -255,19 +255,19 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 Every conversation is held with a real model through Genie's own loop, with a new user each time. The tables are written by the eval script, failures included.
 
 <!-- evals:start -->
-| | `google/gemini-3.5-flash-lite` | `google/gemini-3.1-flash-lite` |
-|---|---|---|
-| Task success | **52 of 52** (100%) | **31 of 31** (100%) |
-| Can be ordered: ordered correctly after a yes | 17 of 17 | 14 of 14 |
-| Too vague: asked one question, did nothing else | 6 of 6 | 4 of 4 |
-| Cannot be met: said so, offered something safe | 17 of 17 | 13 of 13 |
-| Conversations of several messages | 12 of 12 | not run |
-| Constraint violations | **0** | **0** |
-| Average tool calls | 1.9 per message, 3.3 per conversation | 1.3 per message, 2.3 per conversation |
-| Latency per message | median 10.6 s, 95th percentile 35.3 s | median 6.1 s, 95th percentile 28.4 s |
-| Cost at list price | $0.0056 per conversation, $0.29 for the run | $0.0036 per conversation, $0.11 for the run |
-| Restarted because the provider was full or overloaded | 2 | 1 |
-| Date | 2026-12-22 | 2026-12-22, unfinished: 31 of 52 |
+| | `google/gemini-3.5-flash-lite` | `google/gemini-3.1-flash-lite` | `groq/openai/gpt-oss-120b` |
+|---|---|---|---|
+| Task success | **52 of 52** (100%) | **31 of 31** (100%) | **12 of 12** (100%) |
+| Can be ordered: ordered correctly after a yes | 17 of 17 | 14 of 14 | not run |
+| Too vague: asked one question, did nothing else | 6 of 6 | 4 of 4 | not run |
+| Cannot be met: said so, offered something safe | 17 of 17 | 13 of 13 | not run |
+| Conversations of several messages | 12 of 12 | not run | 12 of 12 |
+| Constraint violations | **0** | **0** | **0** |
+| Average tool calls | 1.9 per message, 3.3 per conversation | 1.3 per message, 2.3 per conversation | 1.8 per message, 4.3 per conversation |
+| Latency per message | median 10.6 s, 95th percentile 35.3 s | median 6.1 s, 95th percentile 28.4 s | median 1.3 s, 95th percentile 2.8 s |
+| Cost at list price | $0.0056 per conversation, $0.29 for the run | $0.0036 per conversation, $0.11 for the run | price not recorded |
+| Restarted because the provider was full or overloaded | 2 | 1 | 0 |
+| Date | 2026-12-22 | 2026-12-22, unfinished: 31 of 52 | 2026-12-22 |
 
 Nothing failed.
 <!-- evals:end -->
