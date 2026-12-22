@@ -17,7 +17,7 @@ There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Post
 | **API documentation**, where you can place an order in a minute | https://commerce-api-mauve.vercel.app/docs |
 | **Web app**, the address to test against. It serves `/api/eval/token` and `/mcp` | https://web-ebon-two-32.vercel.app |
 
-> **Current state: the Commerce API and the MCP server work.** Both are deployed, and the API has interactive documentation at `/docs`. Genie, the chat, is built and tested with a scripted stand-in for the model. It has not talked to a real model yet, and is not deployed. The evals are not built yet. [Feature status](#feature-status) is the source of truth.
+> **Current state: the Commerce API and the MCP server work.** Both are deployed, and the API has interactive documentation at `/docs`. Genie, the chat, works on your own computer, tested in real conversations with Gemini, and is not deployed yet. The evals are not built yet. [Feature status](#feature-status) is the source of truth.
 
 - [Setup](#setup)
 - [Test logins](#test-logins)
@@ -89,6 +89,10 @@ Gemini is the default. Groq and OpenRouter are alternatives, for when a model ha
 | `LLM_FALLBACKS=groq,openrouter` | Switches automatically if a provider fails |
 
 A provider without a key is skipped. A guardrail refusal never triggers a switch.
+
+`GOOGLE_MODEL`, `GROQ_MODEL` and `OPENROUTER_MODEL` can each list several models. The next one answers if the first is overloaded, and a model that failed rests for five minutes.
+
+**Gemini's free tier is small.** On 2026-12-22 Google allowed 20 requests a day for `gemini-3.8-flash` and for `gemini-3-flash-preview`, and one message to Genie takes two to five. After that the lighter models answer. For regular use, add a Groq or OpenRouter key too, or turn on billing at Google.
 
 ### Deployment
 
@@ -211,7 +215,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 | M1 | Sign up, log in, profile, per-user carts and orders | API | Done | `test_http.py`, `test_checkout.py` |
 | M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `test_catalogue.py`, `test_checkout.py` |
 | M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. Still to be tried in a desktop assistant | `mcp.test.ts`, `mcp.live.test.ts` |
-| M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | In progress. Built. The "yes" is enforced in code and tested. Understanding still has to be tested with a real model | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
+| M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Done, not deployed yet. The "yes" is enforced in code. Understanding was tried by hand in ten conversations, mostly on the two Flash-Lite models. The evals will measure it | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
 | M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API, MCP and Genie | Done | `test_adversary.py`, `test_checkout.py`, `test_chat.py`, `genie.test.ts`, and over MCP in `mcp.live.test.ts` |
 | M6 | Eval script and results | Evals | Planned | |
 
@@ -220,7 +224,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 | Id | Feature | Status | Proof |
 |---|---|---|---|
 | G1 | Streaming replies with a readable tool trace | Done, not deployed yet | `genie-route.test.ts` |
-| G2 | "Your usual" from past orders | In progress. The usual is worked out in code. Asking for it has to be tested with a real model | `genie.test.ts` |
+| G2 | "Your usual" from past orders | Done, not deployed yet. Tried by hand with a real model | `genie.test.ts` |
 | G3 | Live order tracking in the chat | Done, not deployed yet. The page was checked by hand | `test_http.py` for the stream |
 
 ### Delivery
@@ -300,3 +304,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Moved the commerce core from Next.js to a separate FastAPI service with its own documentation | Asked for a separate FastAPI server and two deployments, so that each piece can be shown on its own. Kept the dataset out of git | The new version was compared with the old one on 982 recorded answers, with no differences. Porting exposed a bug in the old one: "allergic to peanuts, and milk" lost the milk allergy. Clicking through the docs page showed that its example refused every order; examples are now tested |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Deployed the API and the web app to Vercel, and built the MCP server | Chose the official TypeScript SDK for MCP, and approved the database and both deployments | Used the SDK alone, without the Vercel adapter that was planned. Breaking six protections one by one showed that one was not tested for every tool; the test now covers all three |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Built Genie: the agent loop, saved conversations, login, chat, cart and tracking | Asked for the copyhold look, a switchable provider, and one confirmation in code | An existing security test stopped a shortcut that would have let login tokens work as assistant tokens. Trying the page in a browser found a crash that no test had seen |
+| 2026-12-22 | Claude Code (Claude Opus 5.6) | Tried Genie in real conversations with Gemini and fixed what went wrong | Supplied the Gemini key | A real model added the same dish twice, and cut "make it two" back to one to stay under a price limit. "Sweet Corner 85" was never found, because the search read "sweet" as "dessert". Repeated adds are now stopped in code, and a test looks up all 120 restaurants by name |

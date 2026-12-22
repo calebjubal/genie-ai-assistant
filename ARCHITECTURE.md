@@ -2,7 +2,7 @@
 
 This document says what we are building, how it fits together, and why each choice was made. It was written before the code. When the code has to differ, this file is updated with it.
 
-**Status:** the Commerce API is built, tested and deployed. So is the MCP server. Genie is built, tested with a scripted stand-in for the model, and not deployed yet. The evals are not built yet. See [feature status](README.md#feature-status) for what works today.
+**Status:** the Commerce API is built, tested and deployed. So is the MCP server. Genie is built, tested in real conversations with Gemini, and not deployed yet. The evals are not built yet. See [feature status](README.md#feature-status) for what works today.
 
 - [Goals](#goals)
 - [System overview](#system-overview)
@@ -202,9 +202,11 @@ Otherwise it acts and states its assumption. The model makes this choice, from t
 
 Automatic switching follows three rules:
 
-1. **It switches on provider failures only:** any error from the provider, such as a full quota, no first word within 25 seconds, or two malformed tool calls in a row.
+1. **It switches on provider failures only:** any error from the provider, such as a full quota, no first word within 10 seconds while a backup is waiting, or two malformed tool calls in a row.
 2. **It never switches because a tool said no.** "This dish contains peanuts" is a correct answer, not a failure to retry with another model.
 3. **It continues, it does not restart.** The next model receives the tool results so far, so nothing is added to the cart twice.
+
+One provider can list several models, because a new model is often overloaded while its neighbours are not. A model that failed rests for five minutes. Otherwise every step of every message would wait for it first.
 
 The chat shows which model answered. Automatic switching is off during evals, so each result belongs to one model.
 
@@ -499,6 +501,9 @@ The model is not offered `place_order` at all, unless Genie's **previous** messa
 - **Only that preview counts.** If the model makes a new preview in the same turn, its id is refused, because nobody has seen it.
 - **"Yes, but make it two" is not a yes.** Neither is a yes with a question, a number or a change. When in doubt Genie asks again: one question too many costs a moment, and a wrong order costs money.
 - **Above ₹2,000** the first yes only returns a new id, which needs its own yes in the next message.
+- **A yes that got no answer** because every model was down can be repeated. Any other unanswered message may have asked for a change, so then Genie shows a new preview.
+
+The agent loop also adds a dish only once per message. A real model repeated the call and doubled the food. If the quantity is wrong, the model sets it with `update_cart_item`.
 
 ## Stack
 
