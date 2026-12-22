@@ -15,9 +15,9 @@ There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Post
 | Live | Address |
 |---|---|
 | **API documentation**, where you can place an order in a minute | https://commerce-api-mauve.vercel.app/docs |
-| **Web app**, the address to test against. It serves `/api/eval/token` now and `/mcp` later | https://web-ebon-two-32.vercel.app |
+| **Web app**, the address to test against. It serves `/api/eval/token`. `/mcp` follows with the next deployment | https://web-ebon-two-32.vercel.app |
 
-> **Current state: the Commerce API works.** Accounts, search, carts, checkout, orders and the guardrails run and are tested, with interactive documentation at `/docs`. The MCP server, the chat and the evals are not built yet. [Feature status](#feature-status) is the source of truth.
+> **Current state: the Commerce API and the MCP server work.** The API is deployed, with interactive documentation at `/docs`. The MCP server is built and tested on one computer, and not deployed yet. The chat and the evals are not built yet. [Feature status](#feature-status) is the source of truth.
 
 - [Setup](#setup)
 - [Test logins](#test-logins)
@@ -69,7 +69,9 @@ Open http://localhost:3000. It forwards `/api` to the Commerce API, so everythin
 | `uv run pytest` | `commerce-api` | All API and safety tests, in about a minute. No account or LLM key needed |
 | `uv run mypy` and `uv run ruff check` | `commerce-api` | Check types and style |
 | `uv run alembic revision --autogenerate -m "..."` | `commerce-api` | Create a migration after changing `app/db/models.py` |
-| `npm test` and `npm run typecheck` | `web` | Web tests and types |
+| `npm test` and `npm run typecheck` | `web` | Web tests and types. Needs no running API |
+| `npm run test:live` | `web` | 30 checks over MCP against a running Twiggy, as the hidden tests would. `TWIGGY_URL` picks the address, and the default is http://localhost:3000 |
+| `uv run python -m scripts.export_tool_schemas` | `commerce-api` | Update the MCP tool types after changing `app/schemas.py`. A test fails if this is forgotten |
 
 ### Environment variables
 
@@ -137,14 +139,14 @@ curl -X POST http://localhost:3000/api/eval/token \
 | `city` | `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune` |
 | `budget` | Rupees |
 
-Until the MCP server lands, the token works on the REST API:
+The token works on the REST API:
 
 ```sh
 curl "http://localhost:3000/api/restaurants?query=spicy%20dosa%20under%20300" \
   -H "Authorization: Bearer <token>"
 ```
 
-*Planned:* use it as a bearer token in any client that supports Streamable HTTP:
+And as the bearer token in any MCP client that supports Streamable HTTP:
 
 ```json
 {
@@ -158,11 +160,27 @@ curl "http://localhost:3000/api/restaurants?query=spicy%20dosa%20under%20300" \
 }
 ```
 
-Client configuration formats differ. This section will list the exact steps for each client we have tested. A signed-in user can also create one with `POST /api/tokens`, and `DELETE /api/tokens` disconnects every assistant at once.
+In Claude Code, one command does the same:
+
+```sh
+claude mcp add --transport http twiggy http://localhost:3000/mcp --header "Authorization: Bearer <token>"
+```
+
+To call a tool without any assistant, use MCP Inspector:
+
+```sh
+npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+  --header "Authorization: Bearer <token>" \
+  --method tools/call --tool-name search_restaurants --tool-arg "query=spicy dosa"
+```
+
+Tested with the official TypeScript and Python clients and with MCP Inspector. Not yet tried in a desktop assistant.
+
+A signed-in user can also create one with `POST /api/tokens`, and `DELETE /api/tokens` disconnects every assistant at once.
 
 ## MCP tools
 
-*Planned.*
+Built with the official TypeScript SDK. Every input and result is typed, and the types are exported from the Commerce API.
 
 | Tool | What it does |
 |---|---|
@@ -176,11 +194,13 @@ Client configuration formats differ. This section will list the exact steps for 
 | `track_order` | Shows status and ETA |
 | `cancel_order` | Cancels before preparation starts |
 
+A refused call comes back with `isError` and a JSON text: a stable `code`, a `message` and a `next_step`. A missing or invalid token is a plain HTTP 401.
+
 A `confirmation_id` works once, for one user and one exact cart. Any cart change voids it. The [checkout diagram](ARCHITECTURE.md#checkout) shows the full flow.
 
 ## Feature status
 
-**Planned** means designed but not written. **In progress** means part of it works, as described. **Done** means built, with a passing test named in the last column. The tests are in `commerce-api/tests/`.
+**Planned** means designed but not written. **In progress** means part of it works, as described. **Done** means built, with a passing test named in the last column. Python tests are in `commerce-api/tests/`, TypeScript tests in `web/tests/`.
 
 ### Mandatory
 
@@ -188,9 +208,9 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 |---|---|---|---|---|
 | M1 | Sign up, log in, profile, per-user carts and orders | API | Done. Pages come with Genie | `test_http.py`, `test_checkout.py` |
 | M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `test_catalogue.py`, `test_checkout.py` |
-| M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | In progress. Tokens and confirmation ids work; the server is not built | `test_checkout.py` |
+| M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done, not deployed yet. Still to be tried in a desktop assistant | `mcp.test.ts`, `mcp.live.test.ts` |
 | M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Planned | |
-| M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API and MCP | In progress. Enforced and tested in the Commerce API; still to be tested over MCP | `test_adversary.py`, `test_checkout.py` |
+| M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API and MCP | Done | `test_adversary.py`, `test_checkout.py`, and over MCP in `mcp.live.test.ts` |
 | M6 | Eval script and results | Evals | Planned | |
 
 ### Good to have
@@ -276,3 +296,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Compared FastAPI, Hono and Next.js options and updated the documents | Chose Next.js, the Vercel AI SDK, Vercel hosting and Neon, and asked for a switchable LLM provider | The first design assumed a server that never stops. The simulator, rate limits and status stream were redesigned for Vercel |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Studied four winning hackathon projects, then wrote the commerce core and its tests | Chose the four projects, and copyhold for the interface. Asked for the core to be built first | Tests exposed two bugs in the generated code: the audit check reported every trail as edited, and the word "constructor" crashed allergen lookup. The first check of the tests was also void, because parallel runs shared a cache. It was redone with a control run |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Moved the commerce core from Next.js to a separate FastAPI service with its own documentation | Asked for a separate FastAPI server and two deployments, so that each piece can be shown on its own. Kept the dataset out of git | The new version was compared with the old one on 982 recorded answers, with no differences. Porting exposed a bug in the old one: "allergic to peanuts, and milk" lost the milk allergy. Clicking through the docs page showed that its example refused every order; examples are now tested |
+| 2026-12-22 | Claude Code (Claude Opus 5.6) | Deployed the API and the web app to Vercel, and built the MCP server | Chose the official TypeScript SDK for MCP, and approved the database and both deployments | Used the SDK alone, without the Vercel adapter that was planned. Breaking six protections one by one showed that one was not tested for every tool; the test now covers all three |
