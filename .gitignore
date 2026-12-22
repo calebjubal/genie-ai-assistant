@@ -8,3 +8,8 @@ dist/
 
 # Local PGlite database
 .data/
+
+# Next.js and TypeScript build output
+.next/
+next-env.d.ts
+*.tsbuildinfo
