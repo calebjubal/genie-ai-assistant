@@ -1,0 +1,402 @@
+"""Every request and response, typed.
+
+Why one file: FastAPI builds the API docs from these classes, and the MCP server
+describes its tools with the same names. What a reader sees is what is enforced.
+"""
+
+from datetime import datetime
+from typing import Annotated, Any, Literal, Self
+
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
+
+from app.domain.policy import MAX_QUANTITY
+from app.domain.profile import Diet, normalise_allergens, normalise_city, normalise_diet
+from app.domain.result import Code
+
+# --- Inputs -----------------------------------------------------------------
+
+
+def _example(**values: Any) -> ConfigDict:
+    """What the docs page fills in. Why: its own guess for a spending limit is ₹1, which refuses every order."""
+    return ConfigDict(json_schema_extra={"examples": [values]})
+
+
+def _diet(value: Any) -> Any:
+    found = normalise_diet(value) if isinstance(value, str) else None
+    if found is None:
+        raise ValueError("must be veg, jain, eggetarian or nonveg")
+    return found
+
+
+def _city(value: str) -> str:
+    found = normalise_city(value)
+    if found is None:
+        raise ValueError("must be Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune")
+    return found
+
+
+def _split_commas(value: Any) -> Any:
+    """Query strings may repeat a name or use commas. Both work."""
+    if isinstance(value, str):
+        value = [value]
+    if isinstance(value, list):
+        return [part for item in value for part in (item.split(",") if isinstance(item, str) else [item])]
+    return value
+
+
+AllergenWords = Annotated[list[Annotated[str, Field(max_length=40)]], Field(max_length=30)]
+Allergens = Annotated[
+    AllergenWords,
+    AfterValidator(normalise_allergens),
+    Field(
+        description="gluten, tree_nut, peanut, soy, dairy, egg or shellfish. Everyday words such as 'peanuts' or "
+        "'milk' work too. An unknown allergen is kept and reported as not verifiable, never dropped."
+    ),
+]
+DietInput = Annotated[Diet, BeforeValidator(_diet)]
+City = Annotated[str, Field(max_length=40, description="One of the six dataset cities"), AfterValidator(_city)]
+Budget = Annotated[int, Field(gt=0, le=1_000_000, description="Usual spending limit in rupees")]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Address = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=200)]
+Email = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+]
+DishId = Annotated[str, Field(max_length=40, description="Dish id from search or a menu", examples=["D0001"])]
+
+
+class EvalProfile(BaseModel):
+    """The field names are fixed by the test contract."""
+
+    model_config = _example(diet="veg", allergens=["peanut"], city="Bengaluru", budget=500)
+    diet: DietInput
+    allergens: Allergens = []
+    city: City
+    budget: Budget | None = None
+
+
+class SignupInput(BaseModel):
+    model_config = _example(
+        email="asha@example.com",
+        password="at least ten characters",
+        name="Asha",
+        diet="veg",
+        allergens=["peanut"],
+        city="Bengaluru",
+        address="1 MG Road",
+        budget=500,
+    )
+    email: Email
+    password: str = Field(min_length=10, max_length=200)
+    name: Name
+    diet: DietInput
+    allergens: Allergens = []
+    city: City
+    address: Address
+    budget: Budget | None = None
+
+
+class LoginInput(BaseModel):
+    model_config = _example(email="veg@twiggy.test", password="DEMO_PASSWORD from .env.example")
+    email: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=200)]
+    password: str = Field(max_length=200)
+
+
+class ProfilePatch(BaseModel):
+    """Send only the fields to change. `"budget": null` removes the budget."""
+
+    model_config = _example(allergens=["peanut", "dairy"], budget=400)
+
+    name: Name | None = None
+    diet: DietInput | None = None
+    allergens: Allergens | None = None
+    city: City | None = None
+    address: Address | None = None
+    budget: Budget | None = None
+
+    @model_validator(mode="after")
+    def only_budget_can_be_removed(self) -> Self:
+        for field in self.model_fields_set - {"budget"}:
+            if getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
+
+
+class SearchInput(BaseModel):
+    query: str | None = Field(
+        None,
+        max_length=200,
+        description="Dish, cuisine or restaurant, or a whole phrase",
+        examples=["spicy dosa under 300, no peanuts"],
+    )
+    cuisine: str | None = Field(
+        None,
+        max_length=60,
+        description="South Indian, North Indian, Chinese, Biryani, Street Food, Healthy, Desserts or Seafood",
+    )
+    veg_only: bool = Field(False, description="Only vegetarian dishes. The user's own diet always applies")
+    max_price: int | None = Field(None, gt=0, description="Highest price per dish. Defaults to the profile's budget")
+    min_rating: float | None = Field(None, ge=0, le=5, description="Lowest restaurant rating")
+    max_eta_minutes: int | None = Field(None, gt=0, description="Longest delivery time")
+    min_spice: int | None = Field(None, ge=0, le=5, description="0 is mild, 5 is very hot")
+    max_spice: int | None = Field(None, ge=0, le=5)
+    avoid_allergens: Annotated[AllergenWords, BeforeValidator(_split_commas)] = Field(
+        [], description="Extra allergens for this search. The profile's always apply"
+    )
+    sort: Literal["best", "price", "eta", "rating"] = "best"
+    limit: int = Field(5, ge=1, le=20, description="Most restaurants to return")
+
+
+class AddItemInput(BaseModel):
+    model_config = _example(dish_id="D0001", quantity=1)
+    dish_id: DishId
+    quantity: int = Field(1, ge=1, le=MAX_QUANTITY)
+    avoid_allergens: AllergenWords = Field(
+        [], description="Allergens mentioned in chat. They apply until this order is placed"
+    )
+    replace_cart: bool = Field(
+        False, description="Empty a cart from another restaurant first. Only after the user agrees"
+    )
+
+
+class UpdateItemInput(BaseModel):
+    model_config = _example(dish_id="D0001", quantity=2)
+    dish_id: DishId
+    quantity: int = Field(ge=0, le=MAX_QUANTITY, description="New quantity. 0 removes the dish")
+
+
+class PreviewInput(BaseModel):
+    model_config = _example(max_total=1000)
+    max_total: int | None = Field(None, gt=0, description="Spending limit the user gave for this order, in rupees")
+
+
+class PlaceInput(BaseModel):
+    model_config = _example(confirmation_id="cnf_ from the preview")
+    confirmation_id: str = Field(
+        max_length=80, description="The id from the preview, used only after the user said yes"
+    )
+
+
+# --- Outputs ----------------------------------------------------------------
+
+
+class TokenOnly(BaseModel):
+    token: str = Field(description="Use as `Authorization: Bearer <token>`, here and on the MCP server")
+
+
+class IssuedToken(TokenOnly):
+    expires_at: datetime
+
+
+class Revoked(BaseModel):
+    revoked: int
+
+
+class Done(BaseModel):
+    ok: Literal[True] = True
+
+
+class ProfileView(BaseModel):
+    name: str
+    email: str | None
+    diet: Diet
+    allergens: list[str]
+    unverified_allergens: list[str] = Field(description="Allergens the dataset does not track")
+    city: str
+    address: str
+    budget: int | None
+
+
+class RestaurantRef(BaseModel):
+    restaurant_id: str
+    name: str
+
+
+class DishView(BaseModel):
+    dish_id: str
+    name: str
+    price: int
+    veg_type: str
+    jain_friendly: bool
+    spice_level: int
+    allergens: list[str]
+    rating: float
+    eta_minutes: int = Field(description="Prep time plus travel")
+
+
+class RestaurantView(RestaurantRef):
+    cuisine: str
+    city: str
+    rating: float
+    price_band: int
+    is_open: bool
+    open_hours: str
+    travel_minutes: int
+
+
+class RestaurantMatch(RestaurantView):
+    matching_dishes: int
+    dishes: list[DishView] = Field(description="The three best matches")
+
+
+class AppliedFilters(BaseModel):
+    city: str
+    diet: Diet
+    avoiding_allergens: list[str]
+    veg_only: bool
+    max_price: int | None
+    min_rating: float | None
+    max_eta_minutes: int | None
+    min_spice: int | None
+    max_spice: int | None
+
+
+class Alternative(DishView):
+    restaurant: RestaurantRef
+    differs_because: list[str] = Field(description="Which requested limits this dish misses. Never a safety rule")
+
+
+EmptyReason = Literal["NOT_AVAILABLE_IN_CITY", "RESTAURANT_CLOSED", "NOT_SAFE_FOR_PROFILE", "FILTERS_TOO_TIGHT"]
+
+
+class NoMatch(BaseModel):
+    reason: EmptyReason
+    message: str
+    alternatives: list[Alternative]
+
+
+class SearchResult(BaseModel):
+    total_matches: int
+    applied: AppliedFilters = Field(description="The filters really used, including those from the profile")
+    restaurants: list[RestaurantMatch]
+    no_match: NoMatch | None = Field(description="Set only when nothing matched: why, and the nearest safe dishes")
+
+
+class BlockedDish(BaseModel):
+    dish_id: str
+    name: str
+    reasons: list[str]
+
+
+class MenuView(BaseModel):
+    restaurant: RestaurantView
+    can_order: bool
+    cannot_order_because: list[str]
+    dishes: list[DishView]
+    blocked_dishes: list[BlockedDish] = Field(description="Listed with a reason, so the gap can be explained")
+
+
+class CartLine(BaseModel):
+    dish_id: str
+    name: str
+    quantity: int
+    unit_price: int
+    line_total: int
+    spice_level: int
+    veg_type: str
+    allergens: list[str]
+    problem: str | None = Field(description="Set when the profile changed after the dish was added")
+
+
+class CartView(BaseModel):
+    restaurant: RestaurantRef | None
+    items: list[CartLine]
+    total: int
+    eta_minutes: int | None
+    avoiding_allergens: list[str]
+    warnings: list[str]
+
+
+class PreviewView(CartView):
+    delivery_address: str
+    checks_passed: list[str]
+    needs_second_confirmation: bool
+    confirmation_id: str = Field(description="Works once, for this user and this exact cart")
+    expires_at: datetime
+    next_step: str
+
+
+OrderStatus = Literal["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]
+
+
+class OrderLine(BaseModel):
+    dish_id: str
+    name: str
+    quantity: int
+    unit_price: int
+
+
+class StatusChange(BaseModel):
+    status: OrderStatus
+    at: datetime
+
+
+class NextStatus(BaseModel):
+    status: OrderStatus
+    due_at: datetime
+
+
+class OrderView(BaseModel):
+    order_id: str
+    status: OrderStatus
+    restaurant: RestaurantRef
+    items: list[OrderLine]
+    total: int
+    delivery_address: str
+    placed_at: datetime
+    eta_minutes: int
+    minutes_remaining: int
+    can_cancel: bool
+    history: list[StatusChange]
+    next_step: NextStatus | None
+
+
+class OrderPlaced(BaseModel):
+    status: Literal["placed"] = "placed"
+    order: OrderView
+
+
+class SecondConfirmation(BaseModel):
+    """Nothing has been ordered yet."""
+
+    status: Literal["needs_second_confirmation"] = "needs_second_confirmation"
+    total: int
+    confirmation_id: str
+    expires_at: datetime
+    next_step: str
+
+
+PlaceResult = Annotated[OrderPlaced | SecondConfirmation, Field(discriminator="status")]
+
+
+class AuditView(BaseModel):
+    id: int
+    at: datetime
+    via: str
+    action: str
+    outcome: str
+    detail: dict[str, Any]
+    hash: str
+
+
+class AuditTrail(BaseModel):
+    intact: bool = Field(description="False if a recorded row was changed afterwards")
+    broken_at: int | None
+    entries: list[AuditView]
+
+
+class ErrorDetail(BaseModel):
+    # A few refusals add facts, such as the id of an order that already exists.
+    model_config = ConfigDict(extra="allow")
+    code: Code
+    message: str
+    next_step: str | None = None
+
+
+class ErrorBody(BaseModel):
+    error: ErrorDetail
+
+
+class Health(BaseModel):
+    status: Literal["ok"] = "ok"
+    restaurants: int
+    dishes: int

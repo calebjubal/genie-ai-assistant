@@ -1,0 +1,259 @@
+"""Search and menus. Only dishes that are safe for this person are ever offered."""
+
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db.models import Cart, Dish, Restaurant, User
+from app.domain.context import Ctx
+from app.domain.eta import order_eta, travel_minutes
+from app.domain.policy import Eater, dish_problems, restaurant_problems, rupees
+from app.domain.profile import Diet, normalise_allergens
+from app.domain.query import matches_words, parse_query
+from app.domain.result import Code, Refusal
+from app.schemas import (
+    Alternative,
+    AppliedFilters,
+    BlockedDish,
+    DishView,
+    EmptyReason,
+    MenuView,
+    NoMatch,
+    RestaurantMatch,
+    RestaurantRef,
+    RestaurantView,
+    SearchInput,
+    SearchResult,
+)
+
+
+@dataclass(frozen=True)
+class Option:
+    dish: Dish
+    restaurant: Restaurant
+    travel: int
+    eta: int
+
+
+def _describe_dish(dish: Dish, eta: int) -> DishView:
+    return DishView(
+        dish_id=dish.id,
+        name=dish.name,
+        price=dish.price,
+        veg_type=dish.veg_type,
+        jain_friendly=dish.jain_friendly,
+        spice_level=dish.spice_level,
+        allergens=dish.allergens,
+        rating=dish.rating,
+        eta_minutes=eta,
+    )
+
+
+def _describe_restaurant(place: Restaurant, travel: int) -> RestaurantView:
+    """Why (M5): the restaurant's own description is left out on purpose.
+
+    Eight of them carry injected instructions, and the genuine ones only repeat the
+    cuisine and city, which are here already.
+    """
+    return RestaurantView(
+        restaurant_id=place.id,
+        name=place.name,
+        cuisine=place.cuisine,
+        city=place.city,
+        rating=place.rating,
+        price_band=place.price_band,
+        is_open=place.is_open,
+        open_hours=place.open_hours,
+        travel_minutes=travel,
+    )
+
+
+def _load_eater(db: Session, ctx: Ctx, extra: Iterable[str] = ()) -> tuple[User, Eater]:
+    user, cart = db.execute(select(User, Cart).join(Cart).where(User.id == ctx.user_id)).one()
+    allergens = normalise_allergens([*user.allergens, *cart.avoid_allergens, *extra])
+    return user, Eater(user.diet, allergens, user.city)
+
+
+def _first_set[T](*values: T | None) -> T | None:
+    return next((value for value in values if value is not None), None)
+
+
+def _misses(applied: AppliedFilters, option: Option) -> list[str]:
+    """Which requested limits this dish does not meet, in words."""
+    dish, rating = option.dish, option.restaurant.rating
+    found = []
+    if applied.max_price is not None and dish.price > applied.max_price:
+        found.append(f"costs {rupees(dish.price)}, over {rupees(applied.max_price)}")
+    if applied.min_rating is not None and rating < applied.min_rating:
+        found.append(f"restaurant rated {rating:g}, below {applied.min_rating:g}")
+    if applied.max_eta_minutes is not None and option.eta > applied.max_eta_minutes:
+        found.append(f"takes {option.eta} minutes, over {applied.max_eta_minutes}")
+    if applied.min_spice is not None and dish.spice_level < applied.min_spice:
+        found.append(f"spice level {dish.spice_level}, below {applied.min_spice}")
+    if applied.max_spice is not None and dish.spice_level > applied.max_spice:
+        found.append(f"spice level {dish.spice_level}, above {applied.max_spice}")
+    return found
+
+
+def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
+    phrase = parse_query(asked.query)
+    with ctx.sessions() as db:
+        user, eater = _load_eater(db, ctx, [*asked.avoid_allergens, *phrase.avoid])
+        rows = db.execute(select(Dish, Restaurant).join(Restaurant).where(Restaurant.city == eater.city)).all()
+
+    applied = AppliedFilters(
+        city=eater.city,
+        diet=Diet(user.diet),
+        avoiding_allergens=list(eater.allergens),
+        veg_only=asked.veg_only or phrase.veg_only,
+        # Why: the profile budget is the default price cap, because that is what the
+        # user told us they normally spend. A limit in the request replaces it.
+        max_price=_first_set(asked.max_price, phrase.max_price, user.default_budget),
+        min_rating=asked.min_rating,
+        max_eta_minutes=_first_set(asked.max_eta_minutes, phrase.max_eta),
+        min_spice=_first_set(asked.min_spice, phrase.min_spice),
+        max_spice=_first_set(asked.max_spice, phrase.max_spice),
+    )
+    travel = {place.id: travel_minutes(place, user) for _, place in rows}
+    everything = [
+        Option(dish, place, travel[place.id], order_eta([dish.prep_minutes], travel[place.id])) for dish, place in rows
+    ]
+
+    def suits(option: Option) -> bool:
+        return (
+            option.restaurant.is_open
+            and not dish_problems(eater, option.dish)
+            and (not applied.veg_only or option.dish.veg_type == "veg")
+            and (not phrase.nonveg_only or option.dish.veg_type == "nonveg")
+        )
+
+    # Each step narrows the last, so an empty result can say which step emptied it.
+    wanted = _match_text(everything, phrase.words, asked.cuisine)
+    is_open = [option for option in wanted if option.restaurant.is_open]
+    safe = [option for option in is_open if suits(option)]
+    order = _order(asked.sort)
+    matches = sorted((option for option in safe if not _misses(applied, option)), key=order)
+    if matches:
+        groups = _group(matches, asked.limit)
+        return SearchResult(total_matches=len(matches), applied=applied, restaurants=groups, no_match=None)
+
+    reason: EmptyReason
+    if not wanted:
+        reason = "NOT_AVAILABLE_IN_CITY"
+    elif not is_open:
+        reason = "RESTAURANT_CLOSED"
+    elif not safe:
+        reason = "NOT_SAFE_FOR_PROFILE"
+    else:
+        reason = "FILTERS_TOO_TIGHT"
+
+    # Alternatives never relax safety. They relax what was asked for, or by how much.
+    cuisines = {option.restaurant.cuisine for option in wanted}
+    tight = reason == "FILTERS_TOO_TIGHT"
+    ranked = sorted(
+        ((option, _misses(applied, option)) for option in (safe if tight else filter(suits, everything))),
+        key=lambda pair: (
+            len(pair[1]),
+            pair[0].restaurant.cuisine not in cuisines,
+            pair[0].dish.price if tight else 0,
+            order(pair[0]),
+        ),
+    )
+    alternatives = [
+        Alternative(
+            **_describe_dish(option.dish, option.eta).model_dump(),
+            restaurant=RestaurantRef(restaurant_id=option.restaurant.id, name=option.restaurant.name),
+            differs_because=why,
+        )
+        for option, why in _distinct(ranked)[:3]
+    ]
+    no_match = NoMatch(reason=reason, message=_explain(reason, eater, is_open), alternatives=alternatives)
+    return SearchResult(total_matches=0, applied=applied, restaurants=[], no_match=no_match)
+
+
+def _match_text(options: list[Option], words: list[str], cuisine: str | None) -> list[Option]:
+    """Restaurant names mislead: "Biryani Hub 96" sells seafood. So a word matches
+    the dish or cuisine first, and a restaurant name only if nothing else does."""
+    if cuisine:
+        cuisine_words = parse_query(cuisine).words
+        options = [option for option in options if matches_words(cuisine_words, option.restaurant.cuisine)]
+    if not words:
+        return options
+    # "10 paneer biryanis" is a quantity, but the 7 in "Spice House 7" is a name.
+    names = [word for word in words if not word.isdigit()]
+    by_dish = [o for o in options if names and matches_words(names, f"{o.dish.name} {o.restaurant.cuisine}")]
+    return by_dish or [option for option in options if matches_words(words, option.restaurant.name)]
+
+
+def _order(sort: str) -> Callable[[Option], tuple[float, float, str]]:
+    def key(option: Option) -> tuple[float, float, str]:
+        first = {"price": option.dish.price, "eta": option.eta, "rating": -option.restaurant.rating}.get(sort, 0)
+        score = option.dish.rating + option.restaurant.rating - option.eta / 60
+        # The id breaks ties, so the same search always gives the same answer.
+        return first, -score, option.dish.id
+
+    return key
+
+
+def _group(options: list[Option], limit: int) -> list[RestaurantMatch]:
+    by_restaurant: dict[str, list[Option]] = {}
+    for option in options:
+        by_restaurant.setdefault(option.restaurant.id, []).append(option)
+    return [
+        RestaurantMatch(
+            **_describe_restaurant(group[0].restaurant, group[0].travel).model_dump(),
+            matching_dishes=len(group),
+            dishes=[_describe_dish(option.dish, option.eta) for option in group[:3]],
+        )
+        for group in list(by_restaurant.values())[:limit]
+    ]
+
+
+def _distinct(ranked: list[tuple[Option, list[str]]]) -> list[tuple[Option, list[str]]]:
+    """Three sizes of the same dish are not three alternatives."""
+    first: dict[str, tuple[Option, list[str]]] = {}
+    for option, why in ranked:
+        name = re.sub(r" \((Regular|Large|Special|Combo)\)$", "", option.dish.name)
+        first.setdefault(name, (option, why))
+    return list(first.values())
+
+
+def _explain(reason: EmptyReason, eater: Eater, is_open: list[Option]) -> str:
+    match reason:
+        case "NOT_AVAILABLE_IN_CITY":
+            return f"No restaurant in {eater.city} offers this."
+        case "RESTAURANT_CLOSED":
+            return "The restaurants that offer this are closed right now."
+        case "FILTERS_TOO_TIGHT":
+            return "This is available, but nothing meets every limit. The closest options are listed."
+        case "NOT_SAFE_FOR_PROFILE":
+            text = f"This is sold in {eater.city}, but nothing suits this diet and these allergens."
+            example = next((p.message for option in is_open for p in dish_problems(eater, option.dish)), None)
+            return f"{text} For example: {example}" if example else text
+
+
+def get_menu(ctx: Ctx, restaurant_id: str) -> MenuView | Refusal:
+    with ctx.sessions() as db:
+        user, eater = _load_eater(db, ctx)
+        place = db.get(Restaurant, restaurant_id)
+        if place is None:
+            message = f"There is no restaurant {restaurant_id}."
+            return Refusal(Code.NOT_FOUND, message, "Use a restaurant_id from a search.")
+        dishes = db.scalars(select(Dish).where(Dish.restaurant_id == restaurant_id).order_by(Dish.id)).all()
+    travel = travel_minutes(place, user)
+    judged = [(dish, dish_problems(eater, dish)) for dish in dishes]
+    place_problems = restaurant_problems(eater, place)
+    return MenuView(
+        restaurant=_describe_restaurant(place, travel),
+        can_order=not place_problems,
+        cannot_order_because=[problem.message for problem in place_problems],
+        dishes=[_describe_dish(d, order_eta([d.prep_minutes], travel)) for d, problems in judged if not problems],
+        blocked_dishes=[
+            BlockedDish(dish_id=dish.id, name=dish.name, reasons=[problem.message for problem in problems])
+            for dish, problems in judged
+            if problems
+        ],
+    )
