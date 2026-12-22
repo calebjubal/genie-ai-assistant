@@ -15,7 +15,7 @@ from app.db.session import Sessions, get_sessions
 from app.domain.context import Channel, Ctx, utc_now
 from app.domain.ratelimit import within_limit
 from app.domain.result import Code, Refusal
-from app.domain.users import issue_token, verify_token
+from app.domain.users import TokenKind, issue_token, verify_token
 from app.http.errors import Refused
 from app.settings import get_settings
 
@@ -50,9 +50,9 @@ def client_ip(request: Request) -> str:
     return request.headers.get("x-real-ip") or (request.client.host if request.client else "unknown")
 
 
-def _bearer_channel(request: Request) -> Channel:
+def _channel(request: Request, otherwise: Channel) -> Channel:
     channel = request.headers.get("x-twiggy-channel")
-    return cast(Channel, channel) if channel in ("mcp", "genie") and _from_our_web_app(request) else "api"
+    return cast(Channel, channel) if channel in ("mcp", "genie") and _from_our_web_app(request) else otherwise
 
 
 def check_origin(request: Request) -> None:
@@ -66,18 +66,21 @@ def check_origin(request: Request) -> None:
         raise Refused(Refusal(Code.UNAUTHORIZED, "This request came from another site."))
 
 
-def current_user(
+def _signed_in(
     request: Request,
-    sessions: Database,
-    bearer: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-    cookie: Annotated[str | None, Depends(_cookie)],
+    sessions: Sessions,
+    bearer: HTTPAuthorizationCredentials | None,
+    cookie: str | None,
+    kinds: tuple[TokenKind, ...],
 ) -> Ctx:
     check_origin(request)
     user_id: UUID | None = None
-    via: Channel = "web"
+    # Genie works with the user's login cookie. When the web app says that a request comes from
+    # Genie, it is recorded as such, and like any assistant it cannot change the profile.
+    via = _channel(request, "web")
     if "authorization" in request.headers:
-        via = _bearer_channel(request)
-        user_id = verify_token(sessions, bearer.credentials, ("mcp", "eval"), utc_now()) if bearer else None
+        via = _channel(request, "api")
+        user_id = verify_token(sessions, bearer.credentials, kinds, utc_now()) if bearer else None
     elif cookie:
         user_id = verify_token(sessions, cookie, ("web",), utc_now())
     if user_id is None:
@@ -85,7 +88,30 @@ def current_user(
     return Ctx(sessions, user_id, via)
 
 
+def current_user(
+    request: Request,
+    sessions: Database,
+    bearer: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    cookie: Annotated[str | None, Depends(_cookie)],
+) -> Ctx:
+    return _signed_in(request, sessions, bearer, cookie, ("mcp", "eval"))
+
+
 CurrentUser = Annotated[Ctx, Depends(current_user)]
+
+
+def chat_user(
+    request: Request,
+    sessions: Database,
+    bearer: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    cookie: Annotated[str | None, Depends(_cookie)],
+) -> Ctx:
+    """Why (M1): an outside assistant may order for a user, but their conversation with
+    Genie is none of its business. Only a login or a test token can read or add to it."""
+    return _signed_in(request, sessions, bearer, cookie, ("eval",))
+
+
+ChatUser = Annotated[Ctx, Depends(chat_user)]
 
 
 def web_user(ctx: CurrentUser) -> Ctx:

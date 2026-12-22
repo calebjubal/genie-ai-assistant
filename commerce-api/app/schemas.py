@@ -4,8 +4,10 @@ Why one file: FastAPI builds the API docs from these classes, and the MCP server
 describes its tools with the same names. What a reader sees is what is enforced.
 """
 
+import json
 from datetime import datetime
 from typing import Annotated, Any, Literal, Self
+from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
 
@@ -190,6 +192,23 @@ class PlaceInput(BaseModel):
     confirmation_id: str = Field(
         max_length=80, description="The id from the preview, used only after the user said yes"
     )
+
+
+class ChatInput(BaseModel):
+    conversation_id: UUID = Field(description="Chosen by the web app. A new one starts a new conversation")
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
+def _not_too_large(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if len(json.dumps(parts)) > 500_000:
+        raise ValueError("is too large to save")
+    return parts
+
+
+class ChatReply(BaseModel):
+    conversation_id: UUID
+    model: Annotated[str, Field(max_length=120)] | None
+    parts: Annotated[list[dict[str, Any]], AfterValidator(_not_too_large)]
 
 
 # --- Outputs ----------------------------------------------------------------
@@ -398,6 +417,23 @@ class AuditTrail(BaseModel):
     intact: bool = Field(description="False if a recorded row was changed afterwards")
     broken_at: int | None
     entries: list[AuditView]
+
+
+class ChatMessageView(BaseModel):
+    id: str
+    role: Literal["user", "assistant"]
+    model: str | None
+    parts: list[dict[str, Any]]
+
+
+class Conversation(BaseModel):
+    conversation_id: UUID | None = Field(description="Null if the user has never written to Genie")
+    messages: list[ChatMessageView]
+
+
+class ChatTurn(BaseModel):
+    history: list[ChatMessageView] = Field(description="The latest messages before this one, oldest first")
+    noted_allergens: list[str] = Field(description="Allergens found in this message. They now apply to the cart")
 
 
 class ErrorDetail(BaseModel):

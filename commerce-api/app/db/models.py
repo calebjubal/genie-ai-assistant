@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Text, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, Index, Text, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -15,6 +15,7 @@ class Base(DeclarativeBase):
         datetime: DateTime(timezone=True),
         list[str]: ARRAY(Text),
         dict[str, Any]: JSONB,
+        list[dict[str, Any]]: JSONB,
     }
 
 
@@ -167,3 +168,22 @@ class RateLimit(Base):
     key: Mapped[str] = mapped_column(primary_key=True)
     window_start: Mapped[datetime] = mapped_column(primary_key=True)
     count: Mapped[int]
+
+
+class ChatMessage(Base):
+    """Genie's conversations. Why here and not in the web app: this service owns every table,
+    so "a conversation belongs to one user" is checked in the same place as carts and orders (M1)."""
+
+    __tablename__ = "chat_messages"
+    # A running number, so two messages saved in the same instant keep their order.
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    user_id: Mapped[UUID] = _owner()
+    conversation_id: Mapped[UUID]
+    role: Mapped[str]
+    # Which model answered. Null for the user's own messages.
+    model: Mapped[str | None]
+    # Text and tool calls with their results, in the AI SDK's own format.
+    parts: Mapped[list[dict[str, Any]]]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    __table_args__ = (Index("ix_chat_messages_conversation", "user_id", "conversation_id", "id"),)
