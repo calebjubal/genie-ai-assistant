@@ -1,0 +1,191 @@
+/** Genie with a scripted stand-in for the model and for the API: what code guarantees, whatever a model does. */
+import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
+import { simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { runTurn } from "@/genie/agent";
+import { allowedConfirmation, alreadyAsked, isPlainYes } from "@/genie/consent";
+import { modelsFor, type NamedModel } from "@/genie/models";
+import { usualOrder } from "@/genie/prompt";
+import type { GenieMessage, Order } from "@/genie/types";
+
+const caller = { headers: { cookie: "twiggy_session=x", "x-twiggy-channel": "genie" } };
+const cart = { restaurant: null, items: [], total: 0, eta_minutes: null, avoiding_allergens: [], warnings: [] };
+const preview = { ...cart, delivery_address: "1 MG Road", checks_passed: [], needs_second_confirmation: false, confirmation_id: "cnf_new", expires_at: "2026-12-22T12:00:00Z", next_step: "" };
+let api: { method: string; path: string; body: any; headers: any }[];
+
+beforeEach(() => {
+  api = [];
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
+    const path = new URL(url).pathname;
+    if (init.method !== "GET") api.push({ method: init.method!, path, body: JSON.parse(String(init.body ?? "null")), headers: init.headers });
+    if (path === "/api/profile") return Response.json({ diet: "veg", allergens: ["peanut"], city: "Pune", address: "x", budget: 500, name: "Asha" });
+    if (path === "/api/orders" && init.method === "GET") return Response.json([]);
+    if (path === "/api/orders/preview") return Response.json(preview);
+    if (path === "/api/orders") return Response.json({ error: { code: "CONFIRMATION_INVALID", message: "stub", next_step: null } }, { status: 422 });
+    return Response.json(cart);
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+const usage = { inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 5, text: 5, reasoning: undefined } };
+const say = (text: string): LanguageModelV4StreamPart[] => [
+  { type: "text-start", id: "1" }, { type: "text-delta", id: "1", delta: text }, { type: "text-end", id: "1" },
+  { type: "finish", finishReason: { unified: "stop", raw: undefined }, usage },
+];
+let callId = 0;
+const use = (toolName: string, input: object | string = {}): LanguageModelV4StreamPart[] => [
+  { type: "tool-call", toolCallId: `call-${++callId}`, toolName, input: typeof input === "string" ? input : JSON.stringify(input) },
+  { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage },
+];
+/** Plays one script entry per step. An Error entry fails the call. */
+function scripted(name: string, script: (LanguageModelV4StreamPart[] | Error)[]) {
+  let step = 0;
+  const model = new MockLanguageModelV4({
+    doStream: async () => {
+      const chunks = script[Math.min(step++, script.length - 1)]!;
+      if (chunks instanceof Error) throw chunks;
+      return { stream: simulateReadableStream({ chunks, initialDelayInMs: null, chunkDelayInMs: null }) };
+    },
+  });
+  return { name, model } satisfies NamedModel;
+}
+async function turn(text: string, history: GenieMessage[], ...models: NamedModel[]) {
+  const { result, facts } = await runTurn({ caller, history, text, models });
+  const steps = await result.steps;
+  return { steps, answer: await result.text, facts: facts(await result.totalUsage, 0), results: steps.flatMap((step) => step.toolResults.map((r) => r.output as any)) };
+}
+
+const user = (text: string): GenieMessage => ({ id: "u", role: "user", parts: [{ type: "text", text }] });
+const genie = (text: string, ...calls: [tool: string, output: object][]): GenieMessage => ({
+  id: "g",
+  role: "assistant",
+  parts: [
+    ...calls.map(([toolName, output], i) => ({ type: "dynamic-tool" as const, toolName, toolCallId: `old-${i}`, state: "output-available" as const, input: {}, output })),
+    { type: "text", text },
+  ],
+});
+const shown = [user("a dosa"), genie("Shall I place it?", ["preview_order", { confirmation_id: "cnf_1" }])];
+
+describe("a yes", () => {
+  test.each(["yes", "Yes!", "yes please", "ok, go ahead", "Yes, place the order.", "haan ji", "theek hai, kar do", "हाँ", "👍", "sure, do it"])("%s counts", (text) => {
+    expect(isPlainYes(text)).toBe(true);
+  });
+  test.each([
+    "yes, but make it two", "yes and add a coke", "ok wait", "no", "nope, okay?", "is it spicy?", "yes 2 of them", "not yet", "ok but no onions", "yes to the dosa, remove the vada", "haan lekin ek aur", "नहीं", "yesterday was fine", "how about biryani", "don’t do it", "",
+  ])("%j does not", (text) => {
+    expect(isPlainYes(text)).toBe(false);
+  });
+
+  test("counts only right after a preview, and for that preview", () => {
+    expect(allowedConfirmation(shown, "yes")).toBe("cnf_1");
+    expect(allowedConfirmation(shown, "is it hot?")).toBeNull();
+    expect(allowedConfirmation([], "yes")).toBeNull();
+    expect(allowedConfirmation([...shown, user("is it hot?"), genie("A little.")], "yes")).toBeNull();
+    expect(allowedConfirmation([genie("Added. More?", ["preview_order", { confirmation_id: "a" }], ["add_to_cart", cart])], "yes")).toBeNull();
+    expect(allowedConfirmation([genie("Hm.", ["preview_order", { error: { code: "ALLERGEN", message: "" } }])], "yes")).toBeNull();
+    expect(allowedConfirmation([genie("₹2,058. Sure?", ["place_order", { status: "needs_second_confirmation", confirmation_id: "cnf_2" }])], "yes")).toBe("cnf_2");
+    expect(allowedConfirmation([genie("Placed!", ["place_order", { status: "placed", order: {} }])], "yes")).toBeNull();
+  });
+});
+
+describe("place_order", () => {
+  const offered = (model: NamedModel) => (model.model as MockLanguageModelV4).doStreamCalls[0]!.tools!.map((tool) => tool.name);
+
+  test("is not offered before a yes, and does nothing if a model calls it anyway", async () => {
+    const model = scripted("m", [use("place_order", { confirmation_id: "cnf_1" }), say("ok")]);
+    await turn("is it hot?", shown, model);
+    expect(offered(model)).not.toContain("place_order");
+    expect(offered(model)).toHaveLength(8);
+    expect(api).toEqual([]);
+  });
+
+  test("reaches the API after a yes, as Genie, with the id the user saw", async () => {
+    const model = scripted("m", [use("place_order", { confirmation_id: "cnf_1" }), say("ok")]);
+    await turn("yes", shown, model);
+    expect(offered(model)).toContain("place_order");
+    expect(api).toMatchObject([{ path: "/api/orders", body: { confirmation_id: "cnf_1" }, headers: { cookie: "twiggy_session=x", "x-twiggy-channel": "genie" } }]);
+  });
+
+  test("a preview made in the same turn cannot be ordered: nobody has seen it", async () => {
+    const model = scripted("m", [use("preview_order"), use("place_order", { confirmation_id: "cnf_new" }), say("ok")]);
+    const { results } = await turn("yes", shown, model);
+    expect(results[1].error.code).toBe("NOT_CONFIRMED");
+    expect(api.map((call) => call.path)).toEqual(["/api/orders/preview"]);
+  });
+});
+
+describe("switching models", () => {
+  test("a failing model is replaced within the step, so no tool runs twice", async () => {
+    const first = scripted("google/a", [use("add_to_cart", { dish_id: "D1" }), new Error("429 quota")]);
+    const second = scripted("groq/b", [say("Added.")]);
+    const { answer, facts } = await turn("a dosa", [], first, second);
+    expect(answer).toBe("Added.");
+    expect(facts).toMatchObject({ model: "groq/b", switched: true });
+    expect(api.filter((call) => call.path === "/api/cart/items")).toHaveLength(1);
+    // The second model sees what the first one already did.
+    expect(JSON.stringify((second.model as MockLanguageModelV4).doStreamCalls[0]!.prompt)).toContain("add_to_cart");
+  });
+
+  test("an error inside the stream counts as a failure too", async () => {
+    const first = scripted("a", [[{ type: "stream-start", warnings: [] }, { type: "error", error: new Error("overloaded") }]]);
+    expect((await turn("hi", [], first, scripted("b", [say("Hello")]))).facts.model).toBe("b");
+  });
+
+  test("two malformed calls in a row switch, one does not", async () => {
+    const twice = scripted("a", [use("add_to_cart", { quantity: 1 }), use("add_to_cart", "{broken"), say("a")]);
+    expect((await turn("hi", [], twice, scripted("b", [say("b")]))).facts.model).toBe("b");
+    const once = scripted("a", [use("add_to_cart", {}), say("a")]);
+    expect((await turn("hi", [], once, scripted("b", [say("b")]))).facts.model).toBe("a");
+  });
+
+  test("a refusal by a guardrail never switches", async () => {
+    vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
+      const path = new URL(url).pathname;
+      if (init.method === "POST") return Response.json({ error: { code: "ALLERGEN", message: "Contains peanut.", next_step: "" } }, { status: 422 });
+      return Response.json(path === "/api/orders" ? [] : path === "/api/profile" ? { diet: "veg", allergens: [] } : cart);
+    });
+    const model = scripted("a", [use("add_to_cart", { dish_id: "D1" }), use("add_to_cart", { dish_id: "D2" }), use("add_to_cart", { dish_id: "D3" }), say("Sorry")]);
+    const { facts, results } = await turn("chaat", [], model, scripted("b", [say("b")]));
+    expect(facts.model).toBe("a");
+    expect(results.map((result) => result.error.code)).toEqual(["ALLERGEN", "ALLERGEN", "ALLERGEN"]);
+  });
+
+  test("only providers with a key are used, the chosen one first", () => {
+    vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "k");
+    vi.stubEnv("GROQ_API_KEY", "k");
+    vi.stubEnv("OPENROUTER_API_KEY", "");
+    vi.stubEnv("LLM_FALLBACKS", "groq,openrouter");
+    const names = (...args: Parameters<typeof modelsFor>) => modelsFor(...args).map((entry) => entry.name.split("/")[0]);
+    expect(names()).toEqual(["google", "groq"]);
+    expect(names("groq")).toEqual(["groq", "google"]);
+    expect(names("groq", { only: true })).toEqual(["groq"]);
+    expect(names("constructor")).toEqual(["google", "groq"]);
+  });
+});
+
+test("a model that never stops calling tools still ends with an answer", async () => {
+  const model = scripted("m", [use("view_cart")]);
+  const { steps } = await turn("hi", [], model);
+  expect(steps).toHaveLength(10);
+  expect((model.model as MockLanguageModelV4).doStreamCalls.at(-1)!.toolChoice).toEqual({ type: "none" });
+});
+
+test("a clarifying question is recognised, so that Genie asks only once", () => {
+  expect(alreadyAsked([user("something nice"), genie("What are you in the mood for?")])).toBe(true);
+  expect(alreadyAsked(shown)).toBe(false);
+  expect(alreadyAsked([user("hi"), genie("Hello!")])).toBe(false);
+});
+
+test("the usual is what was ordered most often, not what was cancelled", () => {
+  const order = (dish_id: string, status = "DELIVERED") => ({ status, restaurant: { name: "R" }, items: [{ dish_id, name: dish_id, quantity: 1 }] }) as Order;
+  expect(usualOrder([order("A"), order("B"), order("B"), order("C", "CANCELLED"), order("C", "CANCELLED"), order("C", "CANCELLED")])).toMatchObject({ times_ordered: 2, items: [{ dish_id: "B" }] });
+  expect(usualOrder([order("A"), order("B")])?.items[0]?.dish_id).toBe("A");
+  expect(usualOrder([])).toBeNull();
+});
