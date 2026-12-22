@@ -4,17 +4,15 @@ Order food from any AI assistant, over MCP.
 
 Twiggy is a food delivery app in six Indian cities. This project lets a user say "something spicy under ₹300 in 30 minutes, no peanuts, I'm vegetarian" in any MCP-capable assistant, or in Twiggy's own chat, and get a correct and safe order.
 
-| Piece | What it does | Individual goal |
-|---|---|---|
-| **Commerce API** | Restaurants, menus, carts, orders and an order simulator | Correct data and rules, provable without an LLM |
-| **MCP server** | The same actions as MCP tools at `/mcp`, one bearer token per user | Any MCP client can order safely, even a careless one |
-| **Genie** | Twiggy's own web chat, built on those MCP tools | Understand people, ask only when needed, never order without a "yes" |
+| Piece | What it does | Individual goal | Runs in |
+|---|---|---|---|
+| **Commerce API** | Restaurants, menus, carts, orders, an order simulator and every safety rule | Correct data and rules, provable without an LLM | [commerce-api/](commerce-api), FastAPI |
+| **MCP server** | The same actions as MCP tools at `/mcp`, one bearer token per user | Any MCP client can order safely, even a careless one | [web/](web), Next.js |
+| **Genie** | Twiggy's own web chat, built on those MCP tools | Understand people, ask only when needed, never order without a "yes" | [web/](web), Next.js |
 
-Design, diagrams, data model and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
+There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Postgres database. Design, diagrams, data model and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Built with Next.js, the Vercel AI SDK and Neon Postgres, hosted on Vercel. [Why these](ARCHITECTURE.md#stack).
-
-> **Current state: the commerce core works.** Accounts, search, carts, checkout, orders and the guardrails run and are tested. The MCP server, the chat and the evals are not built yet. Sections marked *planned* describe what will exist. [Feature status](#feature-status) is the source of truth.
+> **Current state: the Commerce API works.** Accounts, search, carts, checkout, orders and the guardrails run and are tested, with interactive documentation at `/docs`. The MCP server, the chat and the evals are not built yet. [Feature status](#feature-status) is the source of truth.
 
 - [Setup](#setup)
 - [Test logins](#test-logins)
@@ -28,33 +26,49 @@ Built with Next.js, the Vercel AI SDK and Neon Postgres, hosted on Vercel. [Why 
 
 ## Setup
 
-You need Node 24, the version used on Vercel. You do not need Docker or a database account: without `DATABASE_URL`, the app runs Postgres inside Node using PGlite.
+You need:
+
+- [uv](https://docs.astral.sh/uv/), which installs Python 3.14 if it is missing
+- Node 24
+- **The dataset.** It is not in this repository. Copy the supplied `restaurants.json`, `dishes.json` and `intents.json` into the project folder, next to this file
+
+You do not need Docker or a database account. Without `DATABASE_URL`, the API runs its own private Postgres server from `commerce-api/.data/`.
+
+**1. The Commerce API**
 
 ```sh
 git clone https://github.com/calebjubal/genie-ai-assistant.git
-cd genie-ai-assistant
-npm install
+cd genie-ai-assistant/commerce-api
 cp .env.example .env
-npm run db:setup
+uv sync
+uv run python -m scripts.setup_db
+uv run uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000/docs. The page walks you through an order in one minute.
+
+**2. The web app**, in a second terminal
+
+```sh
+cd genie-ai-assistant/web
+cp .env.example .env
+npm install
 npm run dev
 ```
 
-The API is then at http://localhost:3000/api. The MCP server will be at http://localhost:3000/mcp (*planned*).
+Open http://localhost:3000. It forwards `/api` to the Commerce API, so everything below works on either address.
 
-Stop `npm run dev` before running `npm run db:setup` again. The built-in database allows one program at a time.
-
-| Command | Purpose |
-|---|---|
-| `npm run db:setup` | Create the tables, load the dataset and create the demo users |
-| `npm run dev` | Run everything locally |
-| `npm test` | All tests, in about 20 seconds. No database or LLM key needed |
-| `npm run typecheck` | Check types |
-| `npm run db:generate` | Create a migration after changing `src/db/schema.ts` |
-| `npm run eval` | *Planned.* Run the sample intents end to end. Needs an LLM key |
+| Command | Folder | Purpose |
+|---|---|---|
+| `uv run python -m scripts.setup_db` | `commerce-api` | Create the tables, load the dataset and create the demo users. Safe to repeat |
+| `uv run pytest` | `commerce-api` | All API and safety tests, in about a minute. No account or LLM key needed |
+| `uv run mypy` and `uv run ruff check` | `commerce-api` | Check types and style |
+| `uv run alembic revision --autogenerate -m "..."` | `commerce-api` | Create a migration after changing `app/db/models.py` |
+| `npm test` and `npm run typecheck` | `web` | Web tests and types |
 
 ### Environment variables
 
-Copy [.env.example](.env.example) to `.env`. It explains every variable. Only an LLM key is needed to use the chat; the API, the MCP server and the tests run without one. Never commit `.env`.
+Each deployment has its own file, which explains every variable: [commerce-api/.env.example](commerce-api/.env.example) and [web/.env.example](web/.env.example). Both work unchanged on your own computer. Never commit `.env`.
 
 ### Switching the LLM provider
 
@@ -71,13 +85,24 @@ A provider without a key is skipped. A guardrail refusal never triggers a switch
 
 ### Deployment
 
-*Planned.* Import the repository into Vercel, connect a Neon database, add the variables from `.env.example`, then run `npm run db:setup` once against that database.
+*Not deployed yet.* Both projects come from this repository.
+
+1. **Database.** Create a Neon project in Singapore, the region both deployments use. Copy its pooled and direct connection strings.
+2. **Fill it from your computer.** In `commerce-api/.env`, set `DATABASE_URL` and `DATABASE_URL_UNPOOLED`, then run `uv run python -m scripts.setup_db`. The dataset is never uploaded to Vercel or GitHub.
+3. **Create two Vercel projects** and set their variables:
+
+| Vercel project | Root directory | Variables |
+|---|---|---|
+| Commerce API | `commerce-api` | `DATABASE_URL`, `PROXY_SECRET`, and `WEB_ORIGINS` with the address of the web project |
+| Web app | `web` | `COMMERCE_API_URL` with the address of the API project, and the same `PROXY_SECRET` |
+
+4. **Check.** `/api/health` on the web address should report 120 restaurants and 3,000 dishes. That proves both deployments and the database work together.
 
 ## Test logins
 
-`npm run db:setup` creates these. All use the password in `DEMO_PASSWORD` in [.env.example](.env.example). Changing it later does not change accounts that already exist.
+The setup script creates these. All use the password in `DEMO_PASSWORD` in [commerce-api/.env.example](commerce-api/.env.example). Changing it later does not change accounts that already exist.
 
-There is no login page yet, so log in with `POST /api/auth/login`.
+There is no login page yet, so log in with `POST /api/auth/login` on the docs page.
 
 | Email | Diet | Allergens | City | Useful for |
 |---|---|---|---|---|
@@ -150,17 +175,17 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 
 ## Feature status
 
-**Planned** means designed but not written. **In progress** means part of it works, as described. **Done** means built, with a passing test named in the last column.
+**Planned** means designed but not written. **In progress** means part of it works, as described. **Done** means built, with a passing test named in the last column. The tests are in `commerce-api/tests/`.
 
 ### Mandatory
 
 | Id | Requirement | Piece | Status | Proof |
 |---|---|---|---|---|
-| M1 | Sign up, log in, profile, per-user carts and orders | API | Done. Pages come with Genie | `tests/http.test.ts`, `tests/checkout.test.ts` |
-| M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `tests/catalogue.test.ts`, `tests/checkout.test.ts` |
-| M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | In progress. Tokens and confirmation ids work; the server is not built | `tests/checkout.test.ts` |
+| M1 | Sign up, log in, profile, per-user carts and orders | API | Done. Pages come with Genie | `test_http.py`, `test_checkout.py` |
+| M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `test_catalogue.py`, `test_checkout.py` |
+| M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | In progress. Tokens and confirmation ids work; the server is not built | `test_checkout.py` |
 | M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Planned | |
-| M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API and MCP | In progress. Enforced and tested in the shared rules; still to be tested over MCP | `tests/adversary.test.ts`, `tests/checkout.test.ts` |
+| M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API and MCP | In progress. Enforced and tested in the Commerce API; still to be tested over MCP | `test_adversary.py`, `test_checkout.py` |
 | M6 | Eval script and results | Evals | Planned | |
 
 ### Good to have
@@ -169,16 +194,17 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 |---|---|---|---|
 | G1 | Streaming replies with a readable tool trace | Planned | |
 | G2 | "Your usual" from past orders | Planned | |
-| G3 | Live order tracking in the chat | In progress. The status stream works; the chat is not built | `tests/http.test.ts` |
+| G3 | Live order tracking in the chat | In progress. The status stream works; the chat is not built | `test_http.py` |
 
 ### Delivery
 
 | Item | Status |
 |---|---|
-| Dataset | Added, unmodified |
+| Dataset | Used unmodified, kept out of the repository |
 | Architecture and stack choice | Done |
 | LLM provider switch | Planned |
-| Public deployment on Vercel | Planned |
+| Interactive API documentation | Done, at `/docs` |
+| Two public deployments on Vercel | Ready to deploy, not deployed |
 
 ## Eval results
 
@@ -219,9 +245,9 @@ Someone reading only the code or only the history should be able to tell why eac
 
 **Code.** A comment gives the reason and the goal id, not a restatement of the line below it:
 
-```ts
-// Why (M5): re-check allergens here even though add_to_cart already did.
-// The user may have added an allergy to their profile after filling the cart.
+```python
+# Why (M5): re-check allergens here even though add_to_cart already did.
+# The user may have added an allergy to their profile after filling the cart.
 ```
 
 **Commits.** One purpose each, in this form:
@@ -231,7 +257,7 @@ feat(checkout): void the confirmation when the cart changes
 
 Why: a "yes" to one cart must not authorise a different one.
 Goal: M3, M5
-Verified: tests/checkout.test.ts
+Verified: test_checkout.py
 ```
 
 ## AI usage log
@@ -244,3 +270,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Compared stack options against current documentation. Wrote ARCHITECTURE.md, this README and `.env.example` | Chose the documents and their contents, asked for reasons to be recorded in code and commits, and kept the dataset untouched | The first plan had two extra cart tools, now reduced to one. A polling simulator was dropped after checking the database's free-tier limits |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Compared FastAPI, Hono and Next.js options and updated the documents | Chose Next.js, the Vercel AI SDK, Vercel hosting and Neon, and asked for a switchable LLM provider | The first design assumed a server that never stops. The simulator, rate limits and status stream were redesigned for Vercel |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Studied four winning hackathon projects, then wrote the commerce core and its tests | Chose the four projects, and copyhold for the interface. Asked for the core to be built first | Tests exposed two bugs in the generated code: the audit check reported every trail as edited, and the word "constructor" crashed allergen lookup. The first check of the tests was also void, because parallel runs shared a cache. It was redone with a control run |
+| 2026-12-22 | Claude Code (Claude Opus 5.6) | Moved the commerce core from Next.js to a separate FastAPI service with its own documentation | Asked for a separate FastAPI server and two deployments, so that each piece can be shown on its own. Kept the dataset out of git | The new version was compared with the old one on 982 recorded answers, with no differences. Porting exposed a bug in the old one: "allergic to peanuts, and milk" lost the milk allergy. Clicking through the docs page showed that its example refused every order; examples are now tested |

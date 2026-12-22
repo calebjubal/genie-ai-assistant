@@ -2,7 +2,7 @@
 
 This document says what we are building, how it fits together, and why each choice was made. It was written before the code. When the code has to differ, this file is updated with it.
 
-**Status:** the commerce core (domain rules and REST API) is built and tested. The MCP server, Genie and the evals are not built yet. See [feature status](README.md#feature-status) for what works today.
+**Status:** the Commerce API is built and tested. The MCP server, Genie and the evals are not built yet. See [feature status](README.md#feature-status) for what works today.
 
 - [Goals](#goals)
 - [System overview](#system-overview)
@@ -37,44 +37,59 @@ The goal ids below come from the brief. Code comments, commits and tests refer t
 
 The hidden tests connect straight to the MCP server. They never see Genie or its prompt. So the design rule is:
 
-> **Every safety rule lives in one domain layer. The REST API and the MCP server are thin adapters over it, and Genie is only a client of the MCP server.**
+> **Every safety rule lives in the Commerce API. The MCP server is a thin layer over it, and Genie is only a client of the MCP server.**
 
 ```mermaid
 flowchart TB
   subgraph clients[Clients]
     ext["External assistants<br/>Claude, Cursor, MCP Inspector"]
-    web["Genie web app<br/>React"]
+    browser["Browser"]
+    judge["API reader<br/>at /docs"]
   end
 
-  subgraph service["One Next.js app on Vercel"]
-    agent["Genie agent<br/>AI SDK loop"]
+  subgraph web["Deployment 1: web, Next.js on Vercel"]
+    genie["Genie<br/>chat page and AI SDK loop"]
     mcp["MCP server<br/>/mcp"]
-    api["Commerce API<br/>/api"]
+    proxy["Forwarding<br/>/api"]
+  end
+
+  subgraph core["Deployment 2: commerce-api, FastAPI on Vercel"]
+    routes["REST routes<br/>/api and /docs"]
     domain["Domain layer<br/>catalogue, guardrails, cart, checkout, orders"]
     sim["Order simulator<br/>applies steps that are due"]
   end
 
-  db[("Postgres")]
+  db[("Neon Postgres")]
   llm["LLM providers<br/>Gemini, Groq, OpenRouter"]
 
   ext -->|"Streamable HTTP + bearer token"| mcp
-  web -->|"chat stream"| agent
-  web -->|"cart, profile, live status"| api
-  agent -->|"same handler, same token check"| mcp
-  agent --> llm
-  mcp --> domain
-  api --> domain
+  browser -->|"chat stream"| genie
+  browser -->|"cart, profile, live status"| proxy
+  genie -->|"same handler, same token check"| mcp
+  genie --> llm
+  mcp -->|"HTTPS + the user's token"| routes
+  proxy -->|"HTTPS"| routes
+  judge --> routes
+  routes --> domain
   domain --> sim
   domain --> db
 ```
 
-Genie is a real MCP client. Because it runs in the same app, its client passes requests straight to the `/mcp` handler instead of going out over the network. The token check, schemas and rules are the same ones the hidden tests meet. The evals call `/mcp` over real HTTP, so that path is tested too.
+**Two deployments, three pieces.** The Commerce API runs on its own, with its own interactive documentation. The MCP server and Genie share the web deployment.
+
+**One address for the tests.** The brief expects `/api/eval/token` and `/mcp` together. The web app forwards `/api` to the Commerce API, so its address serves both. It also keeps the login cookie on the web app's own domain.
+
+**What passes between them.** The MCP server sends the user's own token along, so the Commerce API decides who is asking. The web app has no special access: with its code in hand, an attacker could do nothing that a user's token does not already allow. A shared secret only proves two harmless facts, the visitor's address for rate limits and the channel for the audit log.
+
+Genie is a real MCP client. Because it runs in the same app as the MCP server, its client passes requests straight to the `/mcp` handler instead of going out over the network. The token check, schemas and rules are the same ones the hidden tests meet. The evals call `/mcp` over real HTTP, so that path is tested too.
 
 ## The three pieces
 
 ### 1. Commerce API
 
 **Individual goal:** correct data and correct rules, provable without an LLM. Serves M1, M2, M5, G3.
+
+A FastAPI service in `commerce-api/`. Its `/docs` page is generated from the same classes that check the input, so it cannot describe something the API does not do. A test runs the examples shown there.
 
 | Endpoint | Purpose |
 |---|---|
@@ -88,6 +103,7 @@ Genie is a real MCP client. Because it runs in the same app, its client passes r
 | `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | Order history, status, cancel |
 | `GET /api/orders/:id/events` | Server-sent events for order status |
 | `GET /api/audit` | The user's own trail of allowed and refused actions |
+| `GET /api/health` | Whether the database answers and holds the dataset |
 
 A refusal has status 422 and the body `{"error": {"code", "message", "next_step"}}`. An assistant's token can use the cart and orders, but it cannot change the profile or create tokens.
 
@@ -184,7 +200,7 @@ sequenceDiagram
   actor U as User
   participant A as Assistant
   participant M as MCP server
-  participant D as Domain layer
+  participant D as Commerce API
   participant P as Postgres
 
   A->>M: preview_order
@@ -424,20 +440,24 @@ Why it is shaped this way:
 
 | Rule | Code | Test |
 |---|---|---|
-| Allergens, diet, closed, other city | `src/domain/policy.ts` | `tests/adversary.test.ts`: all 3,000 dishes against four profiles in six cities |
-| An allergy mentioned in chat sticks | `src/domain/cart.ts` | `tests/checkout.test.ts`, "cart" |
-| Confirmation id: owner, expiry, single use, unchanged cart | `src/domain/checkout.ts` | `tests/checkout.test.ts`, "confirmation id" |
-| Rules run again when the order is placed | `src/domain/checkout.ts` | `tests/checkout.test.ts`, "a diet, allergen or opening change" |
-| Second confirmation above ₹2,000 | `src/domain/policy.ts`, `checkout.ts` | `tests/checkout.test.ts`, "large orders", including exactly 2,000 and 2,001 |
-| Restaurant descriptions never leave the server | `src/domain/catalogue.ts` | `tests/adversary.test.ts`: a marker planted in all 120 descriptions appears in no output |
-| Injected instructions have no effect | No tool accepts an address or override | `tests/adversary.test.ts`: a script that obeys all eight |
-| Another user's orders | `src/domain/orders.ts` | `tests/checkout.test.ts`, "another user cannot see or cancel it" |
+| Allergens, diet, closed, other city | `policy.py` | `test_adversary.py`: all 3,000 dishes against four profiles in six cities |
+| An allergy mentioned in chat sticks | `cart.py` | `test_checkout.py`, `TestCart` |
+| Confirmation id: owner, expiry, single use, unchanged cart | `checkout.py` | `test_checkout.py`, `TestConfirmation` |
+| Ten orders or edits at the same moment | `context.py`, `user_lock` | `test_checkout.py`, with ten real database connections |
+| Rules run again when the order is placed | `checkout.py` | `test_checkout.py`, "a diet, allergen or opening change" |
+| Second confirmation above ₹2,000 | `policy.py`, `checkout.py` | `test_checkout.py`, `TestLargeOrders`, including exactly 2,000 and 2,001 |
+| Restaurant descriptions never leave the server | `catalogue.py` | `test_adversary.py`: a marker planted in all 120 descriptions appears in no output |
+| Injected instructions have no effect | No route accepts an address or override for an order | `test_adversary.py`: a script that obeys all eight |
+| An assistant cannot edit the profile | `app/http/deps.py`, `web_user` | `test_http.py`, `TestAssistantToken` |
+| Another user's orders | `orders.py` | `test_checkout.py`, "another user cannot see or cancel it" |
+
+Code is in `commerce-api/app/domain/` unless a path is given. Tests are in `commerce-api/tests/`.
 
 The adversary tests use no LLM. When a well-behaved model declines an injection, the guardrails were never tested. A script that obeys every instruction tests them every time.
 
-The expected answers come from a second, separately written version of the rules that reads the raw dataset, so the tests cannot agree with a bug in `policy.ts`.
+The expected answers come from a second, separately written version of the rules that reads the raw dataset, so the tests cannot agree with a bug in `policy.py`.
 
-We also checked the tests themselves by removing 12 guardrails one at a time. At least one test failed each time.
+We also checked the tests themselves by removing 14 guardrails one at a time. At least one test failed each time.
 
 ### Injected text
 
@@ -461,38 +481,44 @@ Versions were checked on npm on 22 December 2026.
 
 | Part | Choice | Why | Considered instead |
 |---|---|---|---|
-| Hosting | Vercel, Hobby plan, functions on Node 24 | Free, deploys from GitHub, and made by the same company as Next.js and the AI SDK | Render: a flat price and a server that never stops, but its free tier takes about a minute to wake |
-| App | Next.js 16, App Router | Web app, API and MCP server in one project and one deployment | FastAPI with a separate React app: two languages, and the AI SDK's agent loop does not run in Python |
-| Language | TypeScript 6.0 | One set of types from database to UI. **Not 7**, because Next.js's lint rules do not support it yet | |
+| Hosting | Vercel, Hobby plan, two projects from one repository | Free, deploys from GitHub, runs both Next.js and FastAPI | Render: a flat price and a server that never stops, but its free tier takes about a minute to wake |
+| Commerce API | FastAPI on Python 3.14, Pydantic 2 | Interactive documentation generated from the code, for a piece that has to stand on its own | Next.js routes: we built this first. It worked, but the API had no documentation of its own |
+| Web app | Next.js 16, App Router, Node 24 | Genie and the MCP server in one project | A separate React app: one more thing to deploy |
+| Languages | Python for the API, TypeScript 6.0 for the web app | The AI SDK's agent loop needs TypeScript. **Not TypeScript 7**, because Next.js's lint rules do not support it yet | |
 | MCP | `mcp-handler` 2.6 with `@modelcontextprotocol/server` 2.6 | Vercel's adapter for the official SDK. It checks tokens, keeps no session state, and serves both the 2026 protocol and older clients | The SDK alone: works, with more wiring by hand |
 | Agent | Vercel AI SDK 7 | Streams tool calls to React, has an MCP client, and `activeTools` lets code withhold `place_order` | LangGraph, Mastra: more machinery than one loop needs |
 | LLM | Gemini 3.8 Flash by default, with Groq and OpenRouter as switchable alternatives | All three have models that support tool calling. The final default depends on eval results | One provider only: a quota limit would stop the demo |
 | Database | Postgres on Neon | Checkout needs transactions, row locks and unique constraints | MongoDB: the data is relational and the rules are transactional |
-| Database access | Drizzle with `pg` | Typed SQL that keeps locking visible. Neon recommends `pg` with a connection pool on Vercel | SQLAlchemy: Python only. Neon's HTTP driver: cannot run the checkout transaction |
-| Local and test database | PGlite | Postgres running inside Node, so a fresh clone and the tests need no account | A local Postgres install also works, through `DATABASE_URL` |
+| Database access | SQLAlchemy 2.1 with psycopg 3, Alembic for table changes | Typed queries that keep locking visible | An HTTP driver: cannot run the checkout transaction |
+| Local and test database | `pixeltable-pgserver` | A real Postgres server inside a Python package. Nothing to install, and the tests can check locking with several connections | A local Postgres install also works, through `DATABASE_URL` |
 | Live updates | Server-sent events | Updates flow one way, over plain HTTP | WebSocket: two-way, which nothing here needs |
-| Tests | Vitest | Fast, and runs TypeScript without extra setup | |
+| Tests | pytest and Vitest | The usual choice for each language | |
 
 ### Repository layout
 
 ```
-src/
-  app/       Next.js pages and routes
-    mcp/     the MCP endpoint
-    api/     REST, eval token, chat and order status stream
-  domain/    rules and transactions; imports nothing from app, mcp or genie
-  db/        schema, migrations, seed
-  mcp/       tool definitions and schemas
-  genie/     agent loop, prompt, tool gating, provider switch
-evals/       intent runner, checkers, results
-tests/       unit, API and MCP tests
+commerce-api/        Deployment 2, FastAPI
+  app/
+    main.py          the app and the text of the docs page
+    schemas.py       every request and response
+    domain/          rules and transactions; knows nothing about HTTP routes
+    http/            login, rate limits, errors and routes
+    db/              tables, connection, seeding
+  migrations/        table changes
+  scripts/           setup_db: tables, dataset, demo users
+  tests/             rules, API, adversary
+web/                 Deployment 1, Next.js
+  src/proxy.ts       forwards /api to the Commerce API
+  src/app/           pages; later /mcp and the chat
+evals/               later: intent runner, checkers, results
 ```
 
 ## Trade-offs
 
 | Decision | What we gain | What we give up |
 |---|---|---|
-| One app, not three services | One deploy, no network failures between pieces, simple local setup | The pieces cannot scale separately. The folder boundaries allow a later split |
+| A separate Commerce API | Its own documentation, tests and deployment. The rules cannot be mixed up with chat code | One more network hop for every tool call, two languages, and two sets of settings to keep in step |
+| The web app forwards `/api` | One address for the tests and for the login cookie | API calls from the browser pass through two deployments |
 | Serverless, not an always-on server | Free, nothing to keep running, scales by itself | No background work, and the first request after a quiet spell is slower. We will measure this after the first deploy |
 | Order status worked out on read, not by a worker | Correct even if nobody was watching, and the database can sleep. Neon's free tier allows about 400 awake hours a month at the smallest size | A status row is written when someone next looks, though with the right time on it |
 | Several LLM providers | A quota limit or outage does not stop the demo, and models can be compared | Models behave differently, so each one we rely on needs its own eval run |
@@ -541,7 +567,9 @@ Extra suites beyond the sample intents:
 - **No address lookup.** Signing up picks a city and a point in it, not a verified street address.
 
 - **The audit trail is not signed.** It reveals an edited row, but someone who can write to the database could rebuild the whole chain or drop the newest rows.
-- **The checkout lock has not been tested on a real Postgres server yet.** The tests use PGlite, which runs one transaction at a time. Ten simultaneous calls make one order there. The same test needs to run on Neon.
+- **Neon itself is untested.** The lock is tested on a real Postgres 16 server on one computer. Neon runs the same database behind a connection pooler.
+- **If the Commerce API is down, everything is.** The web app has no copy of the data and no fallback, on purpose: a stale copy could offer an unsafe dish.
+- **The dataset is not in the repository.** Setup and the API tests need the supplied files next to the README.
 
 ## Ideas we adopted
 
@@ -549,8 +577,8 @@ Four hackathon projects shaped the agent design and the depth of the guardrails.
 
 | Project | Idea | Here |
 |---|---|---|
-| [nightclerk](https://github.com/Sanchay117/nightclerk) | One policy function with named checks, run again at the moment of payment. A marker planted in untrusted text | `checkCart` runs at preview and again at place. The marker test |
-| [warden](https://github.com/AbrahamPaulJ/warden) | An attacker without an LLM that obeys every injection. Limits on the agent's steps | `tests/adversary.test.ts`. Step limits are planned for Genie |
+| [nightclerk](https://github.com/Sanchay117/nightclerk) | One policy function with named checks, run again at the moment of payment. A marker planted in untrusted text | `check_cart` runs at preview and again at place. The marker test |
+| [warden](https://github.com/AbrahamPaulJ/warden) | An attacker without an LLM that obeys every injection. Limits on the agent's steps | `test_adversary.py`. Step limits are planned for Genie |
 | [copyhold](https://github.com/RaYYeR220/copyhold) | The decision is recorded, including refusals. An interface that shows why something was allowed | `audit_log`. Genie's look and feel |
 | [prOwl](https://github.com/TushxrTxndon/prOwl) | Stop an agent that repeats itself or keeps being refused | Planned for Genie |
 
