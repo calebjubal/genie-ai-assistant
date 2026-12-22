@@ -194,14 +194,17 @@ export function PinMap({ home, pinned, onPick }: { home: Point; pinned: boolean;
   const findAddress = async (form: HTMLFormElement | null) => {
     const typed = new FormData(form ?? undefined);
     try {
-      const { Geocoder } = (await google.maps.importLibrary("geocoding")) as google.maps.GeocodingLibrary;
-      const { results } = await new Geocoder().geocode({ address: `${typed.get("address")}, ${typed.get("city")}, India` });
-      map.current?.setCenter(results[0]!.geometry.location);
+      // Place search and not the Geocoder, which refuses Google's free Demo Key.
+      const { Place } = (await google.maps.importLibrary("places")) as google.maps.PlacesLibrary;
+      const { places } = await Place.searchByText({ textQuery: `${typed.get("address")}, ${typed.get("city")}, India`, fields: ["location"], maxResultCount: 1 });
+      const spot = places[0]?.location;
+      if (!spot) return setFound("That address was not found. Find it on the map by hand.");
+      map.current?.setCenter(spot);
       map.current?.setZoom(16);
       setFound("Now click your building.");
     } catch (error) {
       console.warn(error);
-      setFound("That address was not found. Find it on the map by hand.");
+      setFound("The address search is not available. Find your home on the map by hand.");
     }
   };
   if (failed) return null;

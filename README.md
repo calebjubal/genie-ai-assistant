@@ -238,7 +238,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 | G1 | Streaming replies with a readable tool trace | Done, not deployed yet | `genie-route.test.ts` |
 | G2 | "Your usual" from past orders | Done, not deployed yet. Tried by hand with a real model | `genie.test.ts` |
 | G3 | Live order tracking in the chat | Done, not deployed yet. The page was checked by hand | `test_http.py` for the stream |
-| G3 | Simulated rider on a map, with an optional home pin | Done with the built-in sketch, not deployed yet. The Google street map and live traffic are written, but not yet tried with a real key | `test_trip.py`, `trip.test.ts` |
+| G3 | Simulated rider on a map, with an optional home pin | Done, not deployed yet. The Google map, traffic, address search and pin were checked by hand with a free Demo Key. A live site needs a regular key | `test_trip.py`, `trip.test.ts` |
 
 ### Delivery
 
