@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     sim_seconds_per_minute: float = Field(default=5, gt=0)
     eval_tokens_per_minute: int = Field(default=60, gt=0)
     demo_password: str | None = None
-    dataset_dir: str = ".."
+    dataset_dir: str = "../data"
     # Set by Vercel itself.
     vercel: bool = False
 

@@ -89,7 +89,7 @@ def code(result: object) -> str:
 def _read(name: str) -> list[dict[str, Any]]:
     path = DATASET / name
     if not path.exists():
-        pytest.exit(f"{path.resolve()} is missing. Copy the supplied dataset files next to README.md.", returncode=2)
+        pytest.exit(f"{path.resolve()} is missing. Copy the supplied dataset files into the data folder.", returncode=2)
     return json.loads(path.read_text("utf-8"))
 
 

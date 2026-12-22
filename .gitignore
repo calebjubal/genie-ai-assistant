@@ -21,8 +21,4 @@ __pycache__/
 .vercel/
 
 # The supplied dataset stays out of the repository
-/dishes.csv
-/dishes.json
-/intents.json
-/restaurants.csv
-/restaurants.json
+/data/
