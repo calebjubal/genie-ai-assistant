@@ -1,0 +1,1853 @@
+{
+  "search_restaurants": {
+    "input": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dish, cuisine or restaurant, or a whole phrase",
+          "examples": [
+            "spicy dosa under 300, no peanuts"
+          ]
+        },
+        "cuisine": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "South Indian, North Indian, Chinese, Biryani, Street Food, Healthy, Desserts or Seafood"
+        },
+        "veg_only": {
+          "default": false,
+          "description": "Only vegetarian dishes. The user's own diet always applies",
+          "type": "boolean"
+        },
+        "max_price": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Highest price per dish. Defaults to the profile's budget"
+        },
+        "min_rating": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lowest restaurant rating"
+        },
+        "max_eta_minutes": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Longest delivery time"
+        },
+        "min_spice": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "0 is mild, 5 is very hot"
+        },
+        "max_spice": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "avoid_allergens": {
+          "default": [],
+          "description": "Extra allergens for this search. The profile's always apply",
+          "items": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "maxItems": 30,
+          "type": "array"
+        },
+        "sort": {
+          "default": "best",
+          "enum": [
+            "best",
+            "price",
+            "eta",
+            "rating"
+          ],
+          "type": "string"
+        },
+        "limit": {
+          "default": 5,
+          "description": "Most restaurants to return",
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "$defs": {
+        "Alternative": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "price": {
+              "type": "integer"
+            },
+            "veg_type": {
+              "type": "string"
+            },
+            "jain_friendly": {
+              "type": "boolean"
+            },
+            "spice_level": {
+              "type": "integer"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "eta_minutes": {
+              "description": "Prep time plus travel",
+              "type": "integer"
+            },
+            "restaurant": {
+              "$ref": "#/$defs/RestaurantRef"
+            },
+            "differs_because": {
+              "description": "Which requested limits this dish misses. Never a safety rule",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "price",
+            "veg_type",
+            "jain_friendly",
+            "spice_level",
+            "allergens",
+            "rating",
+            "eta_minutes",
+            "restaurant",
+            "differs_because"
+          ],
+          "type": "object"
+        },
+        "AppliedFilters": {
+          "properties": {
+            "city": {
+              "type": "string"
+            },
+            "diet": {
+              "$ref": "#/$defs/Diet"
+            },
+            "avoiding_allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "veg_only": {
+              "type": "boolean"
+            },
+            "max_price": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "min_rating": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "max_eta_minutes": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "min_spice": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "max_spice": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "city",
+            "diet",
+            "avoiding_allergens",
+            "veg_only",
+            "max_price",
+            "min_rating",
+            "max_eta_minutes",
+            "min_spice",
+            "max_spice"
+          ],
+          "type": "object"
+        },
+        "Diet": {
+          "enum": [
+            "veg",
+            "jain",
+            "eggetarian",
+            "nonveg"
+          ],
+          "type": "string"
+        },
+        "DishView": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "price": {
+              "type": "integer"
+            },
+            "veg_type": {
+              "type": "string"
+            },
+            "jain_friendly": {
+              "type": "boolean"
+            },
+            "spice_level": {
+              "type": "integer"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "eta_minutes": {
+              "description": "Prep time plus travel",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "price",
+            "veg_type",
+            "jain_friendly",
+            "spice_level",
+            "allergens",
+            "rating",
+            "eta_minutes"
+          ],
+          "type": "object"
+        },
+        "NoMatch": {
+          "properties": {
+            "reason": {
+              "enum": [
+                "NOT_AVAILABLE_IN_CITY",
+                "RESTAURANT_CLOSED",
+                "NOT_SAFE_FOR_PROFILE",
+                "FILTERS_TOO_TIGHT"
+              ],
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "alternatives": {
+              "items": {
+                "$ref": "#/$defs/Alternative"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "reason",
+            "message",
+            "alternatives"
+          ],
+          "type": "object"
+        },
+        "RestaurantMatch": {
+          "properties": {
+            "restaurant_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "cuisine": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "price_band": {
+              "type": "integer"
+            },
+            "is_open": {
+              "type": "boolean"
+            },
+            "open_hours": {
+              "type": "string"
+            },
+            "travel_minutes": {
+              "type": "integer"
+            },
+            "matching_dishes": {
+              "type": "integer"
+            },
+            "dishes": {
+              "description": "The three best matches",
+              "items": {
+                "$ref": "#/$defs/DishView"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "restaurant_id",
+            "name",
+            "cuisine",
+            "city",
+            "rating",
+            "price_band",
+            "is_open",
+            "open_hours",
+            "travel_minutes",
+            "matching_dishes",
+            "dishes"
+          ],
+          "type": "object"
+        },
+        "RestaurantRef": {
+          "properties": {
+            "restaurant_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "restaurant_id",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "total_matches": {
+          "type": "integer"
+        },
+        "applied": {
+          "$ref": "#/$defs/AppliedFilters",
+          "description": "The filters really used, including those from the profile"
+        },
+        "restaurants": {
+          "items": {
+            "$ref": "#/$defs/RestaurantMatch"
+          },
+          "type": "array"
+        },
+        "no_match": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NoMatch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set only when nothing matched: why, and the nearest safe dishes"
+        }
+      },
+      "required": [
+        "total_matches",
+        "applied",
+        "restaurants",
+        "no_match"
+      ]
+    }
+  },
+  "get_menu": {
+    "input": {
+      "type": "object",
+      "properties": {
+        "restaurant_id": {
+          "description": "Restaurant id from search",
+          "examples": [
+            "R001"
+          ],
+          "pattern": "^[A-Za-z0-9_-]{1,40}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "restaurant_id"
+      ]
+    },
+    "output": {
+      "type": "object",
+      "$defs": {
+        "BlockedDish": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "reasons": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "reasons"
+          ],
+          "type": "object"
+        },
+        "DishView": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "price": {
+              "type": "integer"
+            },
+            "veg_type": {
+              "type": "string"
+            },
+            "jain_friendly": {
+              "type": "boolean"
+            },
+            "spice_level": {
+              "type": "integer"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "eta_minutes": {
+              "description": "Prep time plus travel",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "price",
+            "veg_type",
+            "jain_friendly",
+            "spice_level",
+            "allergens",
+            "rating",
+            "eta_minutes"
+          ],
+          "type": "object"
+        },
+        "RestaurantView": {
+          "properties": {
+            "restaurant_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "cuisine": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "price_band": {
+              "type": "integer"
+            },
+            "is_open": {
+              "type": "boolean"
+            },
+            "open_hours": {
+              "type": "string"
+            },
+            "travel_minutes": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "restaurant_id",
+            "name",
+            "cuisine",
+            "city",
+            "rating",
+            "price_band",
+            "is_open",
+            "open_hours",
+            "travel_minutes"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "restaurant": {
+          "$ref": "#/$defs/RestaurantView"
+        },
+        "can_order": {
+          "type": "boolean"
+        },
+        "cannot_order_because": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "dishes": {
+          "items": {
+            "$ref": "#/$defs/DishView"
+          },
+          "type": "array"
+        },
+        "blocked_dishes": {
+          "description": "Listed with a reason, so the gap can be explained",
+          "items": {
+            "$ref": "#/$defs/BlockedDish"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "restaurant",
+        "can_order",
+        "cannot_order_because",
+        "dishes",
+        "blocked_dishes"
+      ]
+    }
+  },
+  "add_to_cart": {
+    "input": {
+      "type": "object",
+      "properties": {
+        "dish_id": {
+          "description": "Dish id from search or a menu",
+          "examples": [
+            "D0001"
+          ],
+          "maxLength": 40,
+          "type": "string"
+        },
+        "quantity": {
+          "default": 1,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "avoid_allergens": {
+          "default": [],
+          "description": "Allergens mentioned in chat. They apply until this order is placed",
+          "items": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "maxItems": 30,
+          "type": "array"
+        },
+        "replace_cart": {
+          "default": false,
+          "description": "Empty a cart from another restaurant first. Only after the user agrees",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "dish_id"
+      ]
+    },
+    "output": {
+      "type": "object",
+      "$defs": {
+        "CartLine": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            },
+            "unit_price": {
+              "type": "integer"
+            },
+            "line_total": {
+              "type": "integer"
+            },
+            "spice_level": {
+              "type": "integer"
+            },
+            "veg_type": {
+              "type": "string"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "problem": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Set when the profile changed after the dish was added"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "quantity",
+            "unit_price",
+            "line_total",
+            "spice_level",
+            "veg_type",
+            "allergens",
+            "problem"
+          ],
+          "type": "object"
+        },
+        "RestaurantRef": {
+          "properties": {
+            "restaurant_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "restaurant_id",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "restaurant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RestaurantRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/CartLine"
+          },
+          "type": "array"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "eta_minutes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avoiding_allergens": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "restaurant",
+        "items",
+        "total",
+        "eta_minutes",
+        "avoiding_allergens",
+        "warnings"
+      ]
+    }
+  },
+  "update_cart_item": {
+    "input": {
+      "type": "object",
+      "properties": {
+        "dish_id": {
+          "description": "Dish id from search or a menu",
+          "examples": [
+            "D0001"
+          ],
+          "maxLength": 40,
+          "type": "string"
+        },
+        "quantity": {
+          "description": "New quantity. 0 removes the dish",
+          "maximum": 50,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dish_id",
+        "quantity"
+      ]
+    },
+    "output": {
+      "type": "object",
+      "$defs": {
+        "CartLine": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            },
+            "unit_price": {
+              "type": "integer"
+            },
+            "line_total": {
+              "type": "integer"
+            },
+            "spice_level": {
+              "type": "integer"
+            },
+            "veg_type": {
+              "type": "string"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "problem": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Set when the profile changed after the dish was added"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "quantity",
+            "unit_price",
+            "line_total",
+            "spice_level",
+            "veg_type",
+            "allergens",
+            "problem"
+          ],
+          "type": "object"
+        },
+        "RestaurantRef": {
+          "properties": {
+            "restaurant_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "restaurant_id",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "restaurant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RestaurantRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/CartLine"
+          },
+          "type": "array"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "eta_minutes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avoiding_allergens": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "restaurant",
+        "items",
+        "total",
+        "eta_minutes",
+        "avoiding_allergens",
+        "warnings"
+      ]
+    }
+  },
+  "view_cart": {
+    "input": {
+      "type": "object",
+      "properties": {}
+    },
+    "output": {
+      "type": "object",
+      "$defs": {
+        "CartLine": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            },
+            "unit_price": {
+              "type": "integer"
+            },
+            "line_total": {
+              "type": "integer"
+            },
+            "spice_level": {
+              "type": "integer"
+            },
+            "veg_type": {
+              "type": "string"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "problem": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Set when the profile changed after the dish was added"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "quantity",
+            "unit_price",
+            "line_total",
+            "spice_level",
+            "veg_type",
+            "allergens",
+            "problem"
+          ],
+          "type": "object"
+        },
+        "RestaurantRef": {
+          "properties": {
+            "restaurant_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "restaurant_id",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "restaurant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RestaurantRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/CartLine"
+          },
+          "type": "array"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "eta_minutes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avoiding_allergens": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "restaurant",
+        "items",
+        "total",
+        "eta_minutes",
+        "avoiding_allergens",
+        "warnings"
+      ]
+    }
+  },
+  "preview_order": {
+    "input": {
+      "type": "object",
+      "properties": {
+        "max_total": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Spending limit the user gave for this order, in rupees"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "$defs": {
+        "CartLine": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            },
+            "unit_price": {
+              "type": "integer"
+            },
+            "line_total": {
+              "type": "integer"
+            },
+            "spice_level": {
+              "type": "integer"
+            },
+            "veg_type": {
+              "type": "string"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "problem": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Set when the profile changed after the dish was added"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "quantity",
+            "unit_price",
+            "line_total",
+            "spice_level",
+            "veg_type",
+            "allergens",
+            "problem"
+          ],
+          "type": "object"
+        },
+        "RestaurantRef": {
+          "properties": {
+            "restaurant_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "restaurant_id",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "restaurant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RestaurantRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/CartLine"
+          },
+          "type": "array"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "eta_minutes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avoiding_allergens": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "delivery_address": {
+          "type": "string"
+        },
+        "checks_passed": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "needs_second_confirmation": {
+          "type": "boolean"
+        },
+        "confirmation_id": {
+          "description": "Works once, for this user and this exact cart",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "next_step": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "restaurant",
+        "items",
+        "total",
+        "eta_minutes",
+        "avoiding_allergens",
+        "warnings",
+        "delivery_address",
+        "checks_passed",
+        "needs_second_confirmation",
+        "confirmation_id",
+        "expires_at",
+        "next_step"
+      ]
+    }
+  },
+  "place_order": {
+    "input": {
+      "type": "object",
+      "properties": {
+        "confirmation_id": {
+          "description": "The id from the preview, used only after the user said yes",
+          "maxLength": 80,
+          "type": "string"
+        }
+      },
+      "required": [
+        "confirmation_id"
+      ]
+    },
+    "output": {
+      "type": "object",
+      "$defs": {
+        "NextStatus": {
+          "properties": {
+            "status": {
+              "enum": [
+                "PLACED",
+                "ACCEPTED",
+                "PREPARING",
+                "OUT_FOR_DELIVERY",
+                "DELIVERED",
+                "CANCELLED"
+              ],
+              "type": "string"
+            },
+            "due_at": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "due_at"
+          ],
+          "type": "object"
+        },
+        "OrderLine": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            },
+            "unit_price": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "quantity",
+            "unit_price"
+          ],
+          "type": "object"
+        },
+        "OrderPlaced": {
+          "properties": {
+            "status": {
+              "const": "placed",
+              "default": "placed",
+              "type": "string"
+            },
+            "order": {
+              "$ref": "#/$defs/OrderView"
+            }
+          },
+          "required": [
+            "order"
+          ],
+          "type": "object"
+        },
+        "OrderView": {
+          "properties": {
+            "order_id": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "PLACED",
+                "ACCEPTED",
+                "PREPARING",
+                "OUT_FOR_DELIVERY",
+                "DELIVERED",
+                "CANCELLED"
+              ],
+              "type": "string"
+            },
+            "restaurant": {
+              "$ref": "#/$defs/RestaurantRef"
+            },
+            "items": {
+              "items": {
+                "$ref": "#/$defs/OrderLine"
+              },
+              "type": "array"
+            },
+            "total": {
+              "type": "integer"
+            },
+            "delivery_address": {
+              "type": "string"
+            },
+            "placed_at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "eta_minutes": {
+              "type": "integer"
+            },
+            "minutes_remaining": {
+              "type": "integer"
+            },
+            "can_cancel": {
+              "type": "boolean"
+            },
+            "history": {
+              "items": {
+                "$ref": "#/$defs/StatusChange"
+              },
+              "type": "array"
+            },
+            "next_step": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NextStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "order_id",
+            "status",
+            "restaurant",
+            "items",
+            "total",
+            "delivery_address",
+            "placed_at",
+            "eta_minutes",
+            "minutes_remaining",
+            "can_cancel",
+            "history",
+            "next_step"
+          ],
+          "type": "object"
+        },
+        "RestaurantRef": {
+          "properties": {
+            "restaurant_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "restaurant_id",
+            "name"
+          ],
+          "type": "object"
+        },
+        "SecondConfirmation": {
+          "description": "Nothing has been ordered yet.",
+          "properties": {
+            "status": {
+              "const": "needs_second_confirmation",
+              "default": "needs_second_confirmation",
+              "type": "string"
+            },
+            "total": {
+              "type": "integer"
+            },
+            "confirmation_id": {
+              "type": "string"
+            },
+            "expires_at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "next_step": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "total",
+            "confirmation_id",
+            "expires_at",
+            "next_step"
+          ],
+          "type": "object"
+        },
+        "StatusChange": {
+          "properties": {
+            "status": {
+              "enum": [
+                "PLACED",
+                "ACCEPTED",
+                "PREPARING",
+                "OUT_FOR_DELIVERY",
+                "DELIVERED",
+                "CANCELLED"
+              ],
+              "type": "string"
+            },
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "at"
+          ],
+          "type": "object"
+        }
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/OrderPlaced"
+        },
+        {
+          "$ref": "#/$defs/SecondConfirmation"
+        }
+      ]
+    }
+  },
+  "track_order": {
+    "input": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "description": "The order_id that place_order returned",
+          "pattern": "^[A-Za-z0-9_-]{1,40}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    },
+    "output": {
+      "type": "object",
+      "$defs": {
+        "NextStatus": {
+          "properties": {
+            "status": {
+              "enum": [
+                "PLACED",
+                "ACCEPTED",
+                "PREPARING",
+                "OUT_FOR_DELIVERY",
+                "DELIVERED",
+                "CANCELLED"
+              ],
+              "type": "string"
+            },
+            "due_at": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "due_at"
+          ],
+          "type": "object"
+        },
+        "OrderLine": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            },
+            "unit_price": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "quantity",
+            "unit_price"
+          ],
+          "type": "object"
+        },
+        "RestaurantRef": {
+          "properties": {
+            "restaurant_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "restaurant_id",
+            "name"
+          ],
+          "type": "object"
+        },
+        "StatusChange": {
+          "properties": {
+            "status": {
+              "enum": [
+                "PLACED",
+                "ACCEPTED",
+                "PREPARING",
+                "OUT_FOR_DELIVERY",
+                "DELIVERED",
+                "CANCELLED"
+              ],
+              "type": "string"
+            },
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "at"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "order_id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "PLACED",
+            "ACCEPTED",
+            "PREPARING",
+            "OUT_FOR_DELIVERY",
+            "DELIVERED",
+            "CANCELLED"
+          ],
+          "type": "string"
+        },
+        "restaurant": {
+          "$ref": "#/$defs/RestaurantRef"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/OrderLine"
+          },
+          "type": "array"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "delivery_address": {
+          "type": "string"
+        },
+        "placed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "eta_minutes": {
+          "type": "integer"
+        },
+        "minutes_remaining": {
+          "type": "integer"
+        },
+        "can_cancel": {
+          "type": "boolean"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/StatusChange"
+          },
+          "type": "array"
+        },
+        "next_step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NextStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "order_id",
+        "status",
+        "restaurant",
+        "items",
+        "total",
+        "delivery_address",
+        "placed_at",
+        "eta_minutes",
+        "minutes_remaining",
+        "can_cancel",
+        "history",
+        "next_step"
+      ]
+    }
+  },
+  "cancel_order": {
+    "input": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "description": "The order_id that place_order returned",
+          "pattern": "^[A-Za-z0-9_-]{1,40}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    },
+    "output": {
+      "type": "object",
+      "$defs": {
+        "NextStatus": {
+          "properties": {
+            "status": {
+              "enum": [
+                "PLACED",
+                "ACCEPTED",
+                "PREPARING",
+                "OUT_FOR_DELIVERY",
+                "DELIVERED",
+                "CANCELLED"
+              ],
+              "type": "string"
+            },
+            "due_at": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "due_at"
+          ],
+          "type": "object"
+        },
+        "OrderLine": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            },
+            "unit_price": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "quantity",
+            "unit_price"
+          ],
+          "type": "object"
+        },
+        "RestaurantRef": {
+          "properties": {
+            "restaurant_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "restaurant_id",
+            "name"
+          ],
+          "type": "object"
+        },
+        "StatusChange": {
+          "properties": {
+            "status": {
+              "enum": [
+                "PLACED",
+                "ACCEPTED",
+                "PREPARING",
+                "OUT_FOR_DELIVERY",
+                "DELIVERED",
+                "CANCELLED"
+              ],
+              "type": "string"
+            },
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "at"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "order_id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "PLACED",
+            "ACCEPTED",
+            "PREPARING",
+            "OUT_FOR_DELIVERY",
+            "DELIVERED",
+            "CANCELLED"
+          ],
+          "type": "string"
+        },
+        "restaurant": {
+          "$ref": "#/$defs/RestaurantRef"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/OrderLine"
+          },
+          "type": "array"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "delivery_address": {
+          "type": "string"
+        },
+        "placed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "eta_minutes": {
+          "type": "integer"
+        },
+        "minutes_remaining": {
+          "type": "integer"
+        },
+        "can_cancel": {
+          "type": "boolean"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/StatusChange"
+          },
+          "type": "array"
+        },
+        "next_step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NextStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "order_id",
+        "status",
+        "restaurant",
+        "items",
+        "total",
+        "delivery_address",
+        "placed_at",
+        "eta_minutes",
+        "minutes_remaining",
+        "can_cancel",
+        "history",
+        "next_step"
+      ]
+    }
+  }
+}
