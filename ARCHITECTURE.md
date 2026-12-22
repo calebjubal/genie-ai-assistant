@@ -138,7 +138,9 @@ Each call creates a new user and returns `{"token": "..."}`. It can never return
 
 The API only returns places and times. The page works out the position from the clock, so nothing runs on the server while the rider moves, and a reload shows the same place.
 
-**Traffic** comes from Google and only in the browser. It is shown beside our ETA and never replaces it: the ETA rule is fixed by M2, and Google's terms do not allow its travel times to be stored. Without a key, or if Google refuses, the page draws a sketch with straight lines.
+**Traffic** comes from Google and only in the browser. It is shown beside our ETA and never replaces it: the ETA rule is fixed by M2, and Google's terms do not allow its travel times to be stored. Without a key, or if Google refuses, the page draws a sketch.
+
+**The lines** show what is known. Until pickup there are only dotted curves, because nobody is riding to the user yet. After pickup the road route appears, and its dark part shrinks as the rider gets closer. Both maps draw the same view, which `web/src/ui/trip.ts` works out and `trip.test.ts` checks.
 
 ### 2. MCP server
 

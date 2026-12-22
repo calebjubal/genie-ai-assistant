@@ -5,6 +5,7 @@ import { rupees, STATUS_WORDS } from "@/genie/trace";
 import type { Cart, Order } from "@/genie/types";
 import { TripMap, useTrip } from "./map";
 import { messageOf, request } from "./request";
+import { minutesLeft } from "./trip";
 
 export function CartPanel({ cart, onChanged }: { cart: Cart | null; onChanged: () => void }) {
   return (
@@ -67,7 +68,7 @@ export function OrderPanel({ order }: { order: Order }) {
   return (
     <section className="card" aria-label="Latest order">
       <h2>Your order<small>{order.restaurant.name}</small></h2>
-      <p>{statusOf(order)}</p>
+      <p>{statusOf(live && order.minutes_remaining > 0 ? { ...order, minutes_remaining: minutesLeft(live.trip, live.now) } : order)}</p>
       {live && order.status !== "CANCELLED" && <TripMap trip={live.trip} now={live.now} />}
       <ol className="timeline">
         {rows.map(({ words, at, now }) => (

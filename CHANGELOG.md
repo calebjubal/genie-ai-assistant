@@ -7,7 +7,7 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 ## Unreleased
 
 ### Added
-- **A simulated rider on a map (G3).** "Rider assigned" is now a step between "Being prepared" and "Out for delivery". The rider goes to the restaurant, picks up the food and brings it. The API still has the five statuses of the brief. The map is a sketch, or a Google street map with live traffic when a key is set. If Google refuses the key, the sketch takes over; this was tried with a wrong key. A real Demo Key works too.
+- **A simulated rider on a map (G3).** "Rider assigned" is now a step between "Being prepared" and "Out for delivery". The rider goes to the restaurant, picks up the food and brings it. The API still has the five statuses of the brief. A dotted curve links the restaurant and the home until pickup. Then the road appears, and its dark part shrinks as the rider gets closer. The rider and both pins are our own drawings. The map is a sketch, or a Google street map with live traffic when a key is set. If Google refuses the key, the sketch takes over; this was tried with a wrong key. A real Demo Key works too.
 - **A pin for your home (M1).** With a Google key, the profile can find your typed address and lets you mark your home there. Delivery times use the pin. Moving the pin after a preview voids that preview.
 - **Evals (M6).** `npm run eval` plays the 40 sample intents and 12 longer conversations against Genie, with a real model and the real tools. It counts success, broken rules, tool calls, time and cost. Code decides whether a conversation passed, not another model. The results are in the [README](README.md#eval-results).
 - **Automatic checks.** A GitHub workflow runs tests, types, lint and the build on every push. The API tests are left out, because they need the dataset, which is not in this repository.
@@ -18,6 +18,7 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - The dataset now lives in one git-ignored `data` folder, so a new dataset file cannot be committed by accident. `eeeedba`
 
 ### Fixed
+- The minutes left on an order now count down during the ride, not only when the status changes.
 - A space before or after a dish id is ignored. A real model sent one, and the dish was reported as unknown.
 - **Three habits the first eval run showed (M4).** When a request cannot be met, Genie now names one or two dishes with their prices. It shows the order right after adding a dish instead of asking whether to. It replies in the language of the latest message.
 

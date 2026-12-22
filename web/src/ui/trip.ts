@@ -12,18 +12,65 @@ export function riderAt(trip: Trip, now: number): Rider {
   return { stage: "arrived", share: 1, words: "The rider has arrived." };
 }
 
+/** Counts down between status changes. The ride home tells how long one simulated minute lasts. */
+export function minutesLeft(trip: Trip, now: number): number {
+  const [picksUp, delivers] = [Date.parse(trip.picks_up_at), Date.parse(trip.delivers_at)];
+  return Math.max(0, Math.ceil(((delivers - now) / (delivers - picksUp)) * trip.travel_minutes));
+}
+
 const metres = (a: Point, b: Point) => Math.hypot(b.lat - a.lat, (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180)) * 111_000;
 
-/** The point at a share of a path's length, so the speed is even however the bends are spaced. */
-export function along(path: Point[], share: number): Point {
+/**
+ * What is left of a path after a share of its length, starting at the exact point reached.
+ * By length and not by number of points, so the speed is even however the bends are spaced.
+ */
+export function ahead(path: Point[], share: number): Point[] {
   const lengths = path.slice(1).map((point, i) => metres(path[i]!, point));
   let left = lengths.reduce((a, b) => a + b, 0) * Math.min(1, Math.max(0, share));
   for (const [i, length] of lengths.entries()) {
     if (left <= length && length > 0) {
       const [from, to, part] = [path[i]!, path[i + 1]!, left / length];
-      return { lat: from.lat + (to.lat - from.lat) * part, lng: from.lng + (to.lng - from.lng) * part };
+      return [{ lat: from.lat + (to.lat - from.lat) * part, lng: from.lng + (to.lng - from.lng) * part }, ...path.slice(i + 1)];
     }
     left -= length;
   }
-  return path.at(-1)!;
+  return path.slice(-1);
+}
+
+/** A curve between two places. It says "from here to there" without claiming to be a road. */
+export function arc(from: Point, to: Point, bend = 0.3): Point[] {
+  const squeeze = Math.cos((from.lat * Math.PI) / 180);
+  const [north, east] = [to.lat - from.lat, (to.lng - from.lng) * squeeze];
+  // Always bends towards the north, so it looks like a throw and not like a sagging rope.
+  const side = east < 0 ? -1 : 1;
+  const top = { lat: (from.lat + to.lat) / 2 + side * east * 2 * bend, lng: (from.lng + to.lng) / 2 - (side * north * 2 * bend) / squeeze };
+  return Array.from({ length: 41 }, (_, i) => {
+    const [a, b, c] = [(1 - i / 40) ** 2, 2 * (1 - i / 40) * (i / 40), (i / 40) ** 2];
+    return { lat: a * from.lat + b * top.lat + c * to.lat, lng: a * from.lng + b * top.lng + c * to.lng };
+  });
+}
+
+/** What the map shows at one moment. Both maps draw exactly this. */
+export type View = {
+  rider: Point | null;
+  facesEast: boolean;
+  /** Before pickup: curves that show who goes where. */
+  dotted: Point[][];
+  /** After pickup: the whole way home, pale, and the part still ahead, dark. */
+  way: Point[];
+  left: Point[];
+};
+
+export function viewAt(trip: Trip, road: Point[] | null, now: number): View {
+  const { stage, share } = riderAt(trip, now);
+  const promise = arc(trip.restaurant, trip.home);
+  if (stage === "none") return { rider: null, facesEast: true, dotted: [promise], way: [], left: [] };
+  const path = stage === "fetching" ? arc(trip.rider_starts, trip.restaurant) : (road ?? promise);
+  const left = ahead(path, share);
+  // Looks a little further along, so one small bend does not turn the scooter around.
+  const from = Math.min(share, 0.85);
+  const facesEast = ahead(path, from + 0.15)[0]!.lng >= ahead(path, from)[0]!.lng;
+  return stage === "fetching"
+    ? { rider: left[0]!, facesEast, dotted: [promise, left], way: [], left: [] }
+    : { rider: left[0]!, facesEast, dotted: [], way: path, left };
 }
