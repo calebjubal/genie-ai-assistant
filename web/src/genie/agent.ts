@@ -1,0 +1,116 @@
+/**
+ * Genie's loop (M4): read the message, call Twiggy's MCP tools, answer.
+ *
+ * Why a real MCP client, although the tools live in this app: Genie then gets exactly what
+ * any outside assistant gets. It has no private way around a rule.
+ */
+import { createMCPClient } from "@ai-sdk/mcp";
+import { convertToModelMessages, dynamicTool, isStepCount, streamText, type ToolSet } from "ai";
+import { callApi, type Caller } from "../mcp/api";
+import { serveMcp } from "../mcp/server";
+import { allowedConfirmation, alreadyAsked } from "./consent";
+import { modelChain, type NamedModel } from "./models";
+import { instructionsFor } from "./prompt";
+import type { AnswerFacts, Cart, GenieMessage, Order, Profile } from "./types";
+
+const MAX_STEPS = 10;
+type McpResult = { isError?: boolean; structuredContent?: unknown; content?: { text?: string }[] };
+
+/** Turns an MCP result into plain data. Why: it holds everything twice, and the model would pay for both. */
+function plain(result: McpResult): { output: unknown; malformed: boolean } {
+  const text = result.content?.map((part) => part.text ?? "").join("\n") ?? "";
+  if (!result.isError) return { output: result.structuredContent ?? { text }, malformed: false };
+  try {
+    return { output: JSON.parse(text), malformed: false };
+  } catch {
+    // Only the MCP server's own input check answers in plain text.
+    return { output: { error: { code: "INVALID_INPUT", message: text } }, malformed: true };
+  }
+}
+
+async function read<T>(caller: Caller, path: string): Promise<T> {
+  const answer = await callApi(caller, { method: "GET", path });
+  if (!answer.ok) throw new Error(`${path}: ${answer.error.message}`);
+  return answer.data as T;
+}
+
+export type Turn = { caller: Caller; history: GenieMessage[]; text: string; models: NamedModel[] };
+
+export async function runTurn({ caller, history, text, models }: Turn) {
+  const startedAt = Date.now();
+  const chain = modelChain(models);
+  const client = await createMCPClient({
+    transport: { type: "http", url: "http://genie.internal/mcp", fetch: (url, init) => serveMcp(new Request(url, init), caller) },
+  });
+  const [mcpTools, profile, cart, orders] = await Promise.all([
+    client.tools(),
+    read<Profile>(caller, "/api/profile"),
+    read<Cart>(caller, "/api/cart"),
+    read<Order[]>(caller, "/api/orders"),
+  ]);
+
+  const confirmation = allowedConfirmation(history, text);
+  const malformed = new Set<string>();
+  const tools: ToolSet = Object.fromEntries(
+    Object.entries(mcpTools).map(([name, tool]) => [
+      name,
+      dynamicTool({
+        description: tool.description,
+        inputSchema: tool.inputSchema,
+        execute: async (args, options) => {
+          const input = args as Record<string, unknown>;
+          // Checked here as well as withheld below, so a model that guesses the name gets nowhere.
+          // Only the id the user saw counts: a new preview made in this turn was never shown to them.
+          if (name === "place_order" && (!confirmation || input.confirmation_id !== confirmation)) {
+            return {
+              error: {
+                code: "NOT_CONFIRMED",
+                message: "The user has not said yes to this exact order.",
+                next_step: "Call preview_order, show the user the result and ask. Place the order only after they answer.",
+              },
+            };
+          }
+          const { output, malformed: bad } = plain((await tool.execute!(input, options)) as McpResult);
+          if (bad) malformed.add(options.toolCallId);
+          return output;
+        },
+      }),
+    ]),
+  );
+  const allowed = Object.keys(tools).filter((name) => name !== "place_order" || confirmation);
+
+  const messages = await convertToModelMessages(
+    [...history, { id: "now", role: "user" as const, parts: [{ type: "text" as const, text }] }],
+    { tools, ignoreIncompleteToolCalls: true },
+  );
+  let checkedUpTo = 0;
+  const result = streamText({
+    model: chain.model,
+    instructions: instructionsFor({ profile, cart, orders, mayPlace: confirmation !== null, alreadyAsked: alreadyAsked(history) }),
+    messages,
+    tools,
+    activeTools: allowed,
+    stopWhen: isStepCount(MAX_STEPS),
+    prepareStep: ({ steps }) => {
+      const lastTwo = steps.slice(checkedUpTo).slice(-2);
+      const bad = lastTwo.filter((step) => step.toolCalls.some((call) => call.invalid || malformed.has(call.toolCallId)));
+      if (bad.length === 2) {
+        chain.moveOn("two malformed tool calls in a row");
+        checkedUpTo = steps.length;
+      }
+      // The last step must be an answer, or the user would see tool calls and then silence.
+      return steps.length === MAX_STEPS - 1 ? { toolChoice: "none" as const } : {};
+    },
+    onError: ({ error }) => console.error("Genie:", error),
+  });
+
+  const facts = (usage: { inputTokens?: number; outputTokens?: number }, toolCallCount: number): AnswerFacts => ({
+    model: chain.answeredBy(),
+    switched: chain.switched(),
+    seconds: Math.round((Date.now() - startedAt) / 100) / 10,
+    toolCalls: toolCallCount,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+  });
+  return { result, facts, model: chain.answeredBy, close: () => client.close() };
+}

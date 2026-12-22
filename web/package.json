@@ -15,10 +15,17 @@
     "test:live": "vitest run"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.148",
+    "@ai-sdk/groq": "^4.0.101",
+    "@ai-sdk/mcp": "^2.0.121",
+    "@ai-sdk/react": "^4.0.213",
     "@modelcontextprotocol/server": "^2.6.0",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
+    "ai": "^7.1.17",
     "next": "^16.5.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.6.0",

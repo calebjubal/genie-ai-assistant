@@ -1,7 +1,8 @@
 /** How a tool call reaches the Commerce API. The API decides everything; this only carries it. */
 import { commerceUrl, vouchFor } from "../commerce";
 
-export type Caller = { token: string; headers: Record<string, string> };
+/** Who is calling, as the headers that prove it to the API. */
+export type Caller = { headers: Record<string, string> };
 export type ApiCall = {
   method: "GET" | "POST" | "PATCH";
   path: string;
@@ -17,11 +18,8 @@ const TIMEOUT_MS = 20_000;
 export function callerOf(request: Request): Caller | null {
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
   if (!token) return null;
-  return {
-    token,
-    // The channel goes into the user's audit log.
-    headers: { authorization: `Bearer ${token}`, ...vouchFor(request), "x-twiggy-channel": "mcp" },
-  };
+  // The channel goes into the user's audit log.
+  return { headers: { authorization: `Bearer ${token}`, ...vouchFor(request), "x-twiggy-channel": "mcp" } };
 }
 
 function send(caller: Caller, { method, path, query = {}, body }: ApiCall): Promise<Response> {

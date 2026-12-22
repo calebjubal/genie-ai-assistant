@@ -1,0 +1,54 @@
+/** The parts of the API's answers that Genie and the chat page read. The full types are in the API's /docs. */
+import type { UIMessage } from "ai";
+
+export type Refusal = { code: string; message: string; next_step?: string | null };
+export type Item = { dish_id: string; name: string; quantity: number; unit_price: number; line_total?: number; problem?: string | null };
+export type Cart = {
+  restaurant: { restaurant_id: string; name: string } | null;
+  items: Item[];
+  total: number;
+  eta_minutes: number | null;
+  avoiding_allergens: string[];
+  warnings: string[];
+};
+export type Preview = Cart & {
+  delivery_address: string;
+  checks_passed: string[];
+  needs_second_confirmation: boolean;
+  confirmation_id: string;
+  expires_at: string;
+};
+export type Order = {
+  order_id: string;
+  status: "PLACED" | "ACCEPTED" | "PREPARING" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
+  restaurant: { restaurant_id: string; name: string };
+  items: Item[];
+  total: number;
+  delivery_address: string;
+  placed_at: string;
+  minutes_remaining: number;
+  can_cancel: boolean;
+  history: { status: Order["status"]; at: string }[];
+};
+export type Profile = { name: string; diet: string; allergens: string[]; city: string; address: string; budget: number | null };
+
+/** What the page shows under each answer, and what the evals add up. */
+export type AnswerFacts = { model?: string; switched?: boolean; seconds?: number; toolCalls?: number; inputTokens?: number; outputTokens?: number };
+export type GenieMessage = UIMessage<AnswerFacts>;
+type ToolOutput = Record<string, unknown> & { error?: Refusal };
+export type ToolCall = { id: string; tool: string; input: Record<string, unknown>; output?: ToolOutput };
+
+/** The tool calls in a message, in order. A call that never got an answer has no output. */
+export function toolCalls(message: Pick<GenieMessage, "parts">): ToolCall[] {
+  return message.parts.flatMap((part) => {
+    if (part.type !== "dynamic-tool") return [];
+    const input = (part.input ?? {}) as Record<string, unknown>;
+    const failed = { error: { code: "INVALID_INPUT", message: part.errorText ?? "The call was not valid." } };
+    const output = part.state === "output-available" ? (part.output as ToolOutput) : part.state === "output-error" ? failed : undefined;
+    return [{ id: part.toolCallId, tool: part.toolName, input, output }];
+  });
+}
+
+export function textOf(message: Pick<GenieMessage, "parts">): string {
+  return message.parts.map((part) => (part.type === "text" ? part.text : "")).join("").trim();
+}

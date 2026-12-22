@@ -61,11 +61,16 @@ function unauthorized(message: string): Response {
   );
 }
 
-const handler = createMcpHandler(({ requestInfo }) => {
-  const caller = requestInfo && callerOf(requestInfo);
-  if (!caller) throw new Error("handleMcp lets no request through without a token");
-  return buildServer(caller);
-});
+/**
+ * Answers one MCP request for a caller who is already known.
+ *
+ * Why it is separate: Genie runs in this same app and calls it directly, as a real MCP
+ * client but without the network. The caller is an argument and never a header, so
+ * nobody outside can claim to be Genie.
+ */
+export function serveMcp(request: Request, caller: Caller): Promise<Response> {
+  return createMcpHandler(() => buildServer(caller)).fetch(request);
+}
 
 export async function handleMcp(request: Request): Promise<Response> {
   const caller = callerOf(request);
@@ -74,6 +79,6 @@ export async function handleMcp(request: Request): Promise<Response> {
   }
   // Why both at once: checking first would make every call slower. It is safe, because the
   // API checks the token again for each tool and does nothing for one that is not valid.
-  const [rejected, response] = await Promise.all([isRejected(caller), handler.fetch(request)]);
+  const [rejected, response] = await Promise.all([isRejected(caller), serveMcp(request, caller)]);
   return rejected ? unauthorized("This token is not valid. It may have expired or been disconnected.") : response;
 }
