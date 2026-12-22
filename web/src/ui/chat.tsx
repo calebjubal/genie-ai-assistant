@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { shownConfirmation } from "@/genie/consent";
 import { describe, rupees } from "@/genie/trace";
 import { textOf, toolCalls, type GenieMessage, type Order, type Preview, type ToolCall } from "@/genie/types";
-import { statusOf } from "./panels";
+import { isActive, statusOf } from "./panels";
+import { Scene } from "./scene";
 
 const IDEAS = ["Something spicy under ₹300", "Order my usual", "A light dinner that arrives fast", "Where is my order?"];
 const MARKS = { working: "…", done: "✓", refused: "✕", "needs you": "!" };
@@ -33,7 +34,27 @@ function TraceLine({ call }: { call: ToolCall }) {
   );
 }
 
+/**
+ * What Genie did (G1). Open while it works. Afterwards more than two steps fold into the
+ * last one, so the answer stays in view. A refusal is counted there and never hidden.
+ */
+function Trace({ calls, working }: { calls: ToolCall[]; working: boolean }) {
+  const list = <ul className="trace">{calls.map((call) => <TraceLine key={call.id} call={call} />)}</ul>;
+  if (working || calls.length < 3) return list;
+  const steps = calls.map(describe);
+  const last = steps.at(-1)!;
+  const refused = steps.filter(({ verdict }) => verdict === "refused").length;
+  return (
+    <details className="steps">
+      <summary><span>{last.text}</span><small>{calls.length} steps{refused > 0 && <b className="refused">, {refused} refused</b>}</small></summary>
+      {list}
+    </details>
+  );
+}
+
 function PreviewCard({ preview, onYes }: { preview: Preview; onYes?: () => void }) {
+  // An old summary must not look like something still to decide.
+  if (!onYes) return <p className="closed">{preview.restaurant?.name}, {rupees(preview.total)}<small>no longer open</small></p>;
   return (
     <div className="preview">
       <h3>{preview.restaurant?.name}</h3>
@@ -41,7 +62,7 @@ function PreviewCard({ preview, onYes }: { preview: Preview; onYes?: () => void 
       <p className="total"><span>Total<small>about {preview.eta_minutes} min</small></span><b className="figure">{rupees(preview.total)}</b></p>
       <p>To {preview.delivery_address}</p>
       {preview.warnings.map((warning) => <p key={warning} className="note">{warning}</p>)}
-      {onYes ? <button className="primary" onClick={onYes}>Yes, place the order</button> : <p className="quiet">This summary is no longer open.</p>}
+      <button className="primary" onClick={onYes}>Yes, place the order</button>
     </div>
   );
 }
@@ -52,9 +73,9 @@ function Facts({ message }: { message: GenieMessage }) {
   return <p className="facts figure">{[model, switched && "took over", seconds && `${seconds}s`, used ? `${used} tool ${used === 1 ? "call" : "calls"}` : false].filter(Boolean).join(" · ")}</p>;
 }
 
-type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; onToolResult: () => void };
+type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; name: string; onToolResult: () => void };
 
-export function Chat({ conversationId, saved, provider, order, onToolResult }: Props) {
+export function Chat({ conversationId, saved, provider, order, name, onToolResult }: Props) {
   const [draft, setDraft] = useState("");
   const chosen = useRef(provider);
   chosen.current = provider;
@@ -105,17 +126,19 @@ export function Chat({ conversationId, saved, provider, order, onToolResult }: P
       <div className="messages" role="log" aria-live="polite" aria-busy={busy}>
         {messages.length === 0 && (
           <div className="empty">
-            <h2>What do you feel like eating?</h2>
-            <div className="buttons">{IDEAS.map((idea) => <button key={idea} onClick={() => send(idea)}>{idea}</button>)}</div>
+            <Scene />
+            <h2>What do you feel like eating, {name}?</h2>
+            <p className="quiet">Genie keeps to your diet and allergies, and orders only after your yes.</p>
+            <div className="ideas">{IDEAS.map((idea) => <button key={idea} onClick={() => send(idea)}>{idea}</button>)}</div>
           </div>
         )}
-        {messages.map((message) => {
+        {messages.map((message, index) => {
           const calls = toolCalls(message);
           const preview = calls.findLast((call) => call.tool === "preview_order" && call.output && !call.output.error)?.output as unknown as Preview | undefined;
           const again = calls.find((call) => call.output?.confirmation_id === open && call.tool === "place_order");
           return (
             <article key={message.id} className={message.role} aria-label={message.role === "user" ? "You" : "Genie"}>
-              {calls.length > 0 && <ul className="trace">{calls.map((call) => <TraceLine key={call.id} call={call} />)}</ul>}
+              {calls.length > 0 && <Trace calls={calls} working={busy && index === messages.length - 1} />}
               {textOf(message) && <p className="text">{textOf(message)}</p>}
               {preview && <PreviewCard preview={preview} onYes={open === preview.confirmation_id ? () => send(YES) : undefined} />}
               {again && open && <button className="primary" onClick={() => send(YES)}>Yes, order for {rupees(again.output!.total as number)}</button>}
@@ -129,10 +152,14 @@ export function Chat({ conversationId, saved, provider, order, onToolResult }: P
         {error && <p className="problem" role="alert">{errorText(error)}</p>}
         <div ref={end} className="end" />
       </div>
-      <form className="composer" onSubmit={(event) => { event.preventDefault(); send(draft); }}>
-        <textarea aria-label="Message to Genie" rows={1} maxLength={1000} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} placeholder="A spicy dosa under ₹300, no peanuts" />
-        <button className="primary" disabled={busy || !draft.trim()}>Send</button>
-      </form>
+      <div className="dock">
+        {/* On a phone the map is below the chat. This says how the order is doing and leads there. */}
+        {order && isActive(order) && <a className="on-way" href="#order"><img src="/map/rider.svg" alt="" /><span>{statusOf(order)}</span><b>See map</b></a>}
+        <form className="composer" onSubmit={(event) => { event.preventDefault(); send(draft); }}>
+          <textarea aria-label="Message to Genie" rows={1} maxLength={1000} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} placeholder="Spicy dosa under ₹300" />
+          <button className="primary" disabled={busy || !draft.trim()}>Send</button>
+        </form>
+      </div>
     </section>
   );
 }

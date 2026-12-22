@@ -31,8 +31,20 @@ button { cursor: pointer; } button:hover:not(:disabled) { border-color: var(--in
 
 details.card { display: block; } details.card > * + * { margin-top: .75rem; }
 
-.welcome { max-width: 27rem; margin: 0 auto; padding: 3rem 1rem; display: grid; gap: 1rem; }
-.welcome h1 { font-size: 2.2rem; }
+h1 { display: flex; align-items: center; gap: .6rem; } h1 img { width: 2rem; height: 2rem; }
+.welcome { min-height: 100dvh; max-width: 64rem; margin: 0 auto; padding: 2.5rem 1.25rem; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 25rem); gap: 2.5rem 4rem; align-content: center; align-items: center; }
+.welcome > section { display: grid; gap: 1.25rem; } .promise { font: 600 clamp(2rem, 4.6vw, 3.1rem)/1.08 Georgia, "Iowan Old Style", serif; text-wrap: balance; }
+.welcome form { padding: 1.5rem; }
+.notice { min-height: 100dvh; display: grid; gap: 1rem; place-content: center; padding: 1.25rem; }
+.how { counter-reset: step; display: grid; gap: .6rem; color: var(--soft); } .how b { color: var(--ink); }
+.how li { counter-increment: step; padding-left: 1.75rem; position: relative; }
+.how li::before { content: counter(step); position: absolute; left: 0; font: 600 .9rem/1.65 var(--mono); color: var(--blue); }
+
+.scene { display: block; width: 100%; max-width: 32rem; overflow: visible; } .ride { offset-rotate: 0deg; offset-distance: 62%; }
+@media (prefers-reduced-motion: no-preference) {
+  .ride { animation: ride 3.2s cubic-bezier(.3, .1, .2, 1) both; }
+  @keyframes ride { from { offset-distance: 0%; } }
+}
 form { display: grid; gap: .75rem; }
 .field { display: grid; gap: .25rem; } .field > span, legend { font-size: .9rem; font-weight: 600; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
@@ -41,8 +53,10 @@ fieldset { border: 0; padding: 0; display: grid; gap: .5rem; min-width: 0; }
 .checks input { min-height: 0; width: 1.1rem; height: 1.1rem; accent-color: var(--blue); }
 
 .page { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 22rem; }
-header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center; padding: .75rem 1.25rem; border-bottom: 1px solid var(--line); }
-header p { flex: 1; color: var(--soft); }
+header { grid-column: 1 / -1; display: flex; gap: .5rem 1.25rem; align-items: center; padding: .6rem 1.25rem; border-bottom: 1px solid var(--line); }
+.rules { flex: 1; display: flex; flex-wrap: wrap; gap: .35rem; font-size: .85rem; color: var(--soft); }
+.rules li { border: 1px solid var(--line); border-radius: 999px; padding: .1rem .65rem; white-space: nowrap; } .rules .ok { color: var(--green); } .rules .refused { color: var(--red); }
+#menu { position: fixed; inset: 3.9rem 1.25rem auto auto; width: 17rem; background: var(--card); color: inherit; border: 1px solid var(--ink); border-radius: 10px; padding: .75rem; gap: .6rem; } #menu:popover-open { display: grid; }
 aside { overflow-y: auto; padding: 1rem; display: grid; gap: 1rem; align-content: start; border-left: 1px solid var(--line); }
 .items { display: grid; gap: .4rem; } .items li, .total { display: flex; justify-content: space-between; gap: 1rem; }
 .items em { display: block; font-size: .85rem; } .total { border-top: 1px solid var(--line); padding-top: .5rem; font-weight: 600; }
@@ -61,26 +75,34 @@ aside { overflow-y: auto; padding: 1rem; display: grid; gap: 1rem; align-content
 
 .chat { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
 .messages { overflow-y: auto; padding: 1.5rem max(1.25rem, calc((100% - 44rem) / 2)); display: flex; flex-direction: column; gap: 1.25rem; }
-.empty { margin: auto 0; display: grid; gap: 1rem; } .empty h2 { font-size: 1.7rem; }
+.empty { margin: auto 0; display: grid; gap: 1rem; } .empty h2 { font-size: 1.9rem; text-wrap: balance; }
+.ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .6rem; } .ideas button { text-align: left; padding: .8rem 1rem; }
 article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } article .primary { justify-self: start; }
 .user { justify-self: end; align-self: flex-end; max-width: 80%; background: #efe7d6; border-radius: 10px; padding: .5rem .9rem; }
 .trace { border-left: 2px solid var(--line); padding-left: .75rem; font-size: .9rem; color: var(--soft); }
 .trace summary { list-style: none; display: flex; gap: .5rem; padding: .15rem 0; } .trace summary::-webkit-details-marker { display: none; }
 .trace i { font-style: normal; font-weight: 700; width: 1rem; text-align: center; flex: none; } .trace b { margin-left: auto; white-space: nowrap; }
 .trace .done i { color: var(--green); } .trace .refused { color: var(--red); } .trace .needs-you { color: var(--amber); }
+.steps { font-size: .9rem; color: var(--soft); } .steps > summary small { font-size: inherit; margin-left: .6rem; white-space: nowrap; } .steps > .trace { margin-top: .4rem; font-size: inherit; }
+.steps > summary:hover { color: var(--ink); } .steps b { font-weight: 600; } .steps .refused { color: var(--red); }
 .trace pre { font: .75rem/1.45 var(--mono); color: var(--ink); white-space: pre-wrap; max-height: 18rem; overflow: auto; background: #f3ecdd; border-radius: 6px; padding: .6rem; margin: .3rem 0; }
 .preview { background: var(--card); border: 1px solid var(--ink); border-radius: 10px; padding: 1rem; display: grid; gap: .6rem; max-width: 26rem; }
+.closed { border: 1px dashed #a99f8c; border-radius: 8px; padding: .4rem .8rem; justify-self: start; font-size: .9rem; } .closed small { margin-left: .6rem; color: var(--soft); font-size: inherit; }
 .facts { color: var(--soft); font-size: .75rem; }
+.on-way { display: none; }
 .composer { display: flex; gap: .5rem; padding: .75rem max(1.25rem, calc((100% - 44rem) / 2)) 1rem; border-top: 1px solid var(--line); }
 .composer textarea { flex: 1; resize: none; field-sizing: content; max-height: 9rem; }
 
 @media (max-width: 860px) {
   .page { height: auto; min-height: 100dvh; grid-template: auto auto auto / minmax(0, 1fr); }
   /* The chat comes first: it shows the summary and the live status too. */
-  header p { order: 3; flex-basis: 100%; }
+  header { flex-wrap: wrap; } header .buttons { margin-left: auto; }
+  .rules { order: 3; flex: 0 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -1.25rem; padding-inline: 1.25rem; width: calc(100% + 2.5rem); flex-basis: calc(100% + 2.5rem); }
+  .welcome { grid-template-columns: minmax(0, 1fr); padding-block: 1.5rem; align-content: start; } .how { display: none; }
+  .on-way { display: flex; align-items: center; gap: .6rem; padding: .3rem 1.25rem; border-top: 1px solid var(--line); color: inherit; text-decoration: none; font-size: .9rem; } .on-way img { width: 2rem; height: 2rem; } .on-way b { margin-left: auto; color: var(--blue); }
   aside { border-left: 0; border-top: 1px solid var(--line); padding: 1rem 1.25rem; }
   .chat { min-height: calc(100dvh - 9rem); } .messages { overflow: visible; }
   /* The message box floats above the page, so the newest line stops above it. */
   .end { scroll-margin-bottom: 7rem; }
-  .composer { position: sticky; bottom: 0; background: var(--paper); }
+  .dock { position: sticky; bottom: 0; background: var(--paper); z-index: 2; }
 }

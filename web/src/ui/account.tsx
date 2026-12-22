@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import type { Point, Profile } from "@/genie/types";
 import { hasMapKey, PinMap } from "./map";
 import { messageOf, request } from "./request";
+import { Scene } from "./scene";
 
 const DIETS = [["veg", "Vegetarian"], ["jain", "Jain"], ["eggetarian", "Eggetarian"], ["nonveg", "Everything"]] as const;
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
@@ -73,8 +74,16 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   });
   return (
     <main className="welcome">
-      <h1>Twiggy Genie</h1>
-      <p>Say what you feel like eating. Genie finds it, checks it against your diet and allergies, and orders only after your yes.</p>
+      <section>
+        <h1><img src="/map/lamp.svg" alt="" />Twiggy Genie</h1>
+        <p className="promise">Say what you feel like eating.</p>
+        <Scene />
+        <ol className="how">
+          <li><b>You ask</b> in your own words, like “spicy dosa under ₹300”.</li>
+          <li><b>Genie checks</b> every dish against your diet and allergies.</li>
+          <li><b>You say yes</b> to the items and the total. Only then is it ordered.</li>
+        </ol>
+      </section>
       <form onSubmit={submit} className="card">
         <h2>{isNew ? "Create an account" : "Log in"}</h2>
         <Field label="Email"><input name="email" type="email" required autoComplete="email" /></Field>

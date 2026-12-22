@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <title>Twiggy Genie</title>
+  <rect width="48" height="48" rx="12" fill="#2347c5"/>
+  <!-- A genie's lamp. The steam rising from its spout is a twig with one leaf. -->
+  <path d="M38 22 C40 17 35 15 37 9" fill="none" stroke="#fffdf8" stroke-width="2.400" stroke-linecap="round"/>
+  <path d="M36.600 15 C31.500 15.500 29.500 12.500 30 8.500 C34.500 8.700 37 11 36.600 15 Z" fill="#7fc79a"/>
+  <path d="M13 24 C7 21 5 29 12 31" fill="none" stroke="#f2a516" stroke-width="3" stroke-linecap="round"/>
+  <path d="M11 24 H29 C33 24 35 23 38.500 22 C39.500 27 34 34 25 34 H20 C14 34 11 29 11 24 Z" fill="#f2a516"/>
+  <path d="M15 24 C15 19 25 19 25 24 Z" fill="#c97f06"/><circle cx="20" cy="18.500" r="1.900" fill="#c97f06"/>
+  <path d="M19 34 H26 L29 39 H16 Z" fill="#c97f06"/>
+</svg>

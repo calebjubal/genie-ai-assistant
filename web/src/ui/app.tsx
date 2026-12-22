@@ -5,7 +5,7 @@ import { rupees } from "@/genie/trace";
 import type { Cart, GenieMessage, Order, Profile } from "@/genie/types";
 import { ProfileForm, Welcome } from "./account";
 import { Chat } from "./chat";
-import { AssistantsPanel, CartPanel, OrderPanel, useLiveOrder } from "./panels";
+import { AssistantsPanel, CartPanel, isActive, OrderPanel, useLiveOrder } from "./panels";
 import { messageOf, request, RequestError } from "./request";
 
 type SavedMessage = Pick<GenieMessage, "id" | "role" | "parts"> & { model: string | null };
@@ -27,8 +27,8 @@ export function App() {
   }, []);
   useEffect(() => void loadProfile(), [loadProfile]);
 
-  if (problem) return <main className="welcome"><p className="problem" role="alert">{problem}</p><button onClick={loadProfile}>Try again</button></main>;
-  if (profile === "loading") return <main className="welcome"><p className="quiet" role="status">Loading…</p></main>;
+  if (problem) return <main className="notice"><p className="problem" role="alert">{problem}</p><button onClick={loadProfile}>Try again</button></main>;
+  if (profile === "loading") return <main className="notice"><p className="quiet" role="status">Loading…</p></main>;
   if (!profile) return <Welcome onDone={loadProfile} />;
   return <Table profile={profile} reloadProfile={loadProfile} />;
 }
@@ -68,28 +68,39 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
   return (
     <div className="page">
       <header>
-        <h1>Twiggy Genie</h1>
-        <p className="figure">
-          {profile.city} · {profile.diet}{profile.allergens.length > 0 && ` · no ${profile.allergens.join(", ").replaceAll("_", " ")}`}{profile.budget && ` · ${rupees(profile.budget)} budget`}
-          {intact !== null && <span className={intact ? "ok" : "refused"}> · {intact ? "✓ record intact" : "✕ record changed"}</span>}
-        </p>
+        <h1><img src="/map/lamp.svg" alt="" />Twiggy Genie</h1>
+        <ul className="rules" aria-label="What Genie keeps to">
+          <li>{profile.city}</li>
+          <li>{profile.diet}</li>
+          {profile.allergens.map((allergen) => <li key={allergen}>no {allergen.replaceAll("_", " ")}</li>)}
+          {profile.budget && <li>{rupees(profile.budget)} budget</li>}
+          {intact !== null && <li className={intact ? "ok" : "refused"} title="Every action is written to a log that shows if it was changed later">{intact ? "✓ record intact" : "✕ record changed"}</li>}
+        </ul>
         <div className="buttons">
-          {models && models.length > 1 && (
-            <select aria-label="Model" value={provider ?? models[0]!.provider} onChange={(event) => setProvider(event.target.value)}>
-              {models.map((model) => <option key={model.provider} value={model.provider}>{model.label}</option>)}
-            </select>
-          )}
           <button onClick={() => setTalk(newTalk())}>New chat</button>
-          <button aria-expanded={editing} onClick={() => setEditing(!editing)}>Profile</button>
-          <button onClick={() => request("/api/auth/logout", "POST").finally(reloadProfile)}>Log out</button>
+          <button popoverTarget="menu">Menu</button>
+        </div>
+        {/* A native popover: Escape and a click outside close it, with no code of ours. */}
+        <div id="menu" popover="auto">
+          {models && models.length > 1 && (
+            <label className="field"><span>Model that answers</span>
+              <select value={provider ?? models[0]!.provider} onChange={(event) => setProvider(event.target.value)}>
+                {models.map((model) => <option key={model.provider} value={model.provider}>{model.label}</option>)}
+              </select>
+            </label>
+          )}
+          <button popoverTarget="menu" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "Close profile" : "Edit profile"}</button>
+          <button popoverTarget="menu" onClick={() => request("/api/auth/logout", "POST").finally(reloadProfile)}>Log out</button>
         </div>
       </header>
-      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} onToolResult={refresh} /> : <section className="chat" aria-busy />}
+      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} name={profile.name} onToolResult={refresh} /> : <section className="chat" aria-busy />}
       <aside>
         {models?.length === 0 && <p className="problem" role="alert">Genie has no LLM key yet. Add one to web/.env and restart.</p>}
         {editing && <section className="card" aria-label="Profile"><h2>Profile</h2><ProfileForm profile={profile} onSaved={() => { setEditing(false); void reloadProfile(); refresh(); }} /></section>}
+        {/* Food on its way comes first. Afterwards the next cart matters more. */}
+        {order && isActive(order) && <OrderPanel key={order.order_id} order={order} />}
         <CartPanel cart={cart} onChanged={refresh} />
-        {order && <OrderPanel key={order.order_id} order={order} />}
+        {order && !isActive(order) && <OrderPanel key={order.order_id} order={order} />}
         <AssistantsPanel />
       </aside>
     </div>

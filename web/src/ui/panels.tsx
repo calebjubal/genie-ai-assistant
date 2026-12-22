@@ -34,6 +34,7 @@ export function CartPanel({ cart, onChanged }: { cart: Cart | null; onChanged: (
 
 const STEPS: Order["status"][] = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 export const statusOf = (order: Order) => STATUS_WORDS[order.status] + (order.minutes_remaining > 0 ? `, about ${order.minutes_remaining} min left` : "");
+export const isActive = (order: Order) => order.status !== "DELIVERED" && order.status !== "CANCELLED";
 const clock = (at: string) => new Date(at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 /** The server pushes every change. The browser reconnects by itself if the connection drops. */
@@ -65,18 +66,21 @@ export function OrderPanel({ order }: { order: Order }) {
     if (now) rows[before - 1]!.now = false;
     rows.splice(before, 0, { words: "Rider assigned", at: assigned ? live.trip.assigned_at : undefined, now });
   }
+  const timeline = (
+    <ol className="timeline">
+      {rows.map(({ words, at, now }) => (
+        <li key={words} className={now ? "now" : at ? "past" : ""} aria-current={now ? "step" : undefined}>
+          <span>{words}</span>{at && <time className="figure">{clock(at)}</time>}
+        </li>
+      ))}
+    </ol>
+  );
   return (
-    <section className="card" aria-label="Latest order">
-      <h2>Your order<small>{order.restaurant.name}</small></h2>
-      <p>{statusOf(live && order.minutes_remaining > 0 ? { ...order, minutes_remaining: minutesLeft(live.trip, live.now) } : order)}</p>
+    <section className="card" id="order" aria-label="Latest order">
+      <h2>{isActive(order) ? "Your order" : "Last order"}<small>{order.restaurant.name}</small></h2>
+      <p>{statusOf(live && order.minutes_remaining > 0 ? { ...order, minutes_remaining: minutesLeft(live.trip, live.now) } : order)}{!isActive(order) && `, ${clock(order.history.at(-1)!.at)}`}</p>
       {live && order.status !== "CANCELLED" && <TripMap trip={live.trip} now={live.now} />}
-      <ol className="timeline">
-        {rows.map(({ words, at, now }) => (
-          <li key={words} className={now ? "now" : at ? "past" : ""} aria-current={now ? "step" : undefined}>
-            <span>{words}</span>{at && <time className="figure">{clock(at)}</time>}
-          </li>
-        ))}
-      </ol>
+      {isActive(order) ? timeline : <details><summary>Every step</summary>{timeline}</details>}
       <p className="quiet">{order.items.map((item) => `${item.quantity} × ${item.name}`).join(", ")}. {rupees(order.total)}</p>
     </section>
   );
