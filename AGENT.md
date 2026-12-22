@@ -1,0 +1,76 @@
+# The agent
+
+How Genie works inside: the loop, the tools, the models and the limits. Its place in the whole system is in [ARCHITECTURE.md](ARCHITECTURE.md), and the rules it cannot break are in [SAFETY.md](SAFETY.md). Serves M4, G1 and G2.
+
+## One turn
+
+1. The API saves the message, limits how often a user can write, and notes any allergy in it.
+2. Genie reads the profile, cart and past orders, and works out in code whether the message is a plain "yes" to the preview shown just before.
+3. The model calls tools through a real MCP client, up to ten steps. It gets what any outside assistant gets.
+4. The answer and its tool calls are saved before the stream ends, so a quick "yes" always finds its preview.
+
+| File in `web/src/genie/` | Its one job |
+|---|---|
+| `agent.ts` | The loop: tools, steps, and what is refused before it reaches a tool |
+| `consent.ts` | Whether this message is a "yes", and to which order |
+| `prompt.ts` | What the model is told. No safety rule depends on it |
+| `models.ts` | Which model answers, and what happens when it cannot |
+| `trace.ts` | The readable line for each tool call |
+| `types.ts` | The shapes shared with the page |
+
+## Ask or act
+
+Genie asks one question when either is true:
+
+1. The message refers to something that does not exist, such as "make it two" with an empty cart.
+2. It gives nothing to search on: no dish, cuisine, taste, meal or price ("something nice").
+
+Otherwise it acts and states its assumption. The model makes this choice, from the rule above and the real cart. It asks at most once per request: code notices when its last message was only a question, and tells it to act this time. If the answer is still vague, it proposes something and lets the user correct it.
+
+## Tools
+
+Genie has the nine MCP tools and nothing else. It has no database access, no web access and no private way around a rule.
+
+| Tool | Effect | What it cannot do |
+|---|---|---|
+| `search_restaurants`, `get_menu`, `view_cart`, `track_order` | Reads | Show an unsafe dish as orderable, or return a restaurant's raw description |
+| `add_to_cart`, `update_cart_item` | Changes the cart, can be undone | Add a dish that breaks diet, allergens, city or opening. Genie may add a dish only once per message |
+| `preview_order` | Issues a confirmation id | Order anything |
+| `place_order` | Final | Run without a "yes" to the preview the user saw. The model is not even offered it otherwise |
+| `cancel_order` | Final | Cancel once the restaurant is preparing the order |
+
+## Models
+
+The model is replaceable, so a provider running out of quota does not stop the demo.
+
+| Way to switch | Used for |
+|---|---|
+| `LLM_PROVIDER` | The default |
+| A menu in the chat | Comparing models by hand |
+| `npm run eval -- --provider groq` | Comparing models on the same intents |
+| `LLM_FALLBACKS` | Automatic switch when a provider fails |
+
+Automatic switching follows three rules:
+
+1. **It switches on provider failures only:** any error from the provider, such as a full quota, no first word within 10 seconds while a backup is waiting, or two malformed tool calls in a row.
+2. **It never switches because a tool said no.** "This dish contains peanuts" is a correct answer, not a failure to retry with another model.
+3. **It continues, it does not restart.** The next model receives the tool results so far, so nothing is added to the cart twice.
+
+One provider can list several models, because a new model is often overloaded while its neighbours are not. A model that failed rests for five minutes. Otherwise every step of every message would wait for it first.
+
+The chat shows which model answered. Automatic switching is off during evals, so each result belongs to one model.
+
+## Limits
+
+| Limit | Value | Why |
+|---|---|---|
+| Steps per message | 10, and the last must be an answer | A model that loops still ends with a sentence |
+| Messages | 20 a minute for each user | One user cannot use up the model quota |
+| Waiting for the first word | 10 seconds with a backup, 30 without | A stuck provider should cost seconds, not the conversation |
+| History | The last 20 messages | Enough for "swap the paneer", without paying for old ones |
+
+## Memory
+
+Conversations are stored through the Commerce API, in the same database, and the browser sends only its new message. Two reasons: one service owns every table, and Genie decides whether it may order from what it really showed before, so a browser must not be able to supply that history. Assistants connected from outside cannot read these conversations.
+
+"My usual" is worked out in code from past orders. The model does not guess it.

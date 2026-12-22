@@ -1,0 +1,84 @@
+# Changelog
+
+What changed in Twiggy Genie and why, newest first. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+There are no version numbers yet, so each section is one stage of the build. Codes such as M3 or G1 are the goals listed in the [README](README.md), and codes such as `bc070dc` are commits. Each commit message also says how the change was checked.
+
+## Unreleased
+
+### Added
+- **Evals (M6).** `npm run eval` plays the 40 sample intents and 12 longer conversations against Genie, with a real model and the real tools. It counts success, broken rules, tool calls, time and cost. Code decides whether a conversation passed, not another model. The results are in the [README](README.md#eval-results).
+- **Automatic checks.** A GitHub workflow runs tests, types, lint and the build on every push. The API tests are left out, because they need the dataset, which is not in this repository.
+- **Shorter documents with one subject each:** [AGENT.md](AGENT.md), [SAFETY.md](SAFETY.md) and [JUDGES.md](JUDGES.md). ARCHITECTURE.md had grown too long to find anything in.
+- This changelog.
+
+### Changed
+- The dataset now lives in one git-ignored `data` folder, so a new dataset file cannot be committed by accident. `eeeedba`
+
+### Fixed
+- **Three habits the first eval run showed (M4).** When a request cannot be met, Genie now names one or two dishes with their prices. It shows the order right after adding a dish instead of asking whether to. It replies in the language of the latest message.
+
+## Genie, the web agent: 2026-12-22
+
+Works locally with real models. Not deployed yet.
+
+### Added
+- **The agent (M4, G2).** It uses the same MCP tools as any outside assistant. It can order only after a plain yes to the preview it just showed. Code enforces this, because a prompt can be talked out of a rule. `ff46103`
+- **Switching between models.** If a provider fails or its quota runs out, the next one continues the same step, so nothing is added twice. `ff46103`
+- **Saved conversations (M1, M5).** They come from the database, not the browser, because Genie decides from them whether it may order. An allergy mentioned in a message is noted before any model reads it. `c7e41b5`
+- **The pages (M1, G1, G3):** login, chat, a trace of every tool call, cart and live order tracking. `ed04061`
+- **Tests with a scripted model that misbehaves (M5).** A real model usually behaves, so it would rarely test the rules. `5bc9ad1`
+
+### Fixed
+Real conversations with Gemini showed these:
+- The same dish could be added twice in one message. Code now prevents it. `46ebf51`
+- Genie lowered the quantity to fit a price limit. The quantity is now the user's to choose. `46ebf51`
+- A repeated "yes" was not accepted after every model had been down. `46ebf51`
+- "Order from Sweet Corner 85" found nothing, because "sweet" was read as "dessert". A full restaurant name now picks that restaurant. `a42501e`
+
+## MCP server: 2026-12-22
+
+Live at `/mcp`.
+
+### Added
+- **Nine typed tools (M3, M5):** the eight required ones and `update_cart_item`. Every rule stays in the Commerce API. An allergy it does not recognise is refused instead of silently ignored. `bc070dc`
+- **Tool types exported from the API (M3).** A second copy written by hand would drift, so a test fails when the exported file is out of date. `cf09518`
+- **Live checks (M1, M3, M5).** `npm run test:live` tests a running Twiggy with a real MCP client and a fresh user for each check, knowing only its address. `49d7b7e`
+
+## Commerce API as its own service: 2026-12-22
+
+Live, with interactive documentation.
+
+### Added
+- **A FastAPI service with its own Postgres database (M1, M2).** The Commerce API is one of three pieces and has to stand on its own. `df24981`
+- **REST endpoints with a documentation page (M1, M2, G3).** A reader can follow an order, and try to break it, without installing anything. `46035e8`
+
+### Changed
+- **Every rule moved from TypeScript to Python (M1, M2, M3, M5).** The piece that owns the data should own the rules. 982 recorded answers of the old version were compared with the new one. `59bd97b`
+- The Next.js app became a client that forwards `/api` to the service. `006fdf0`
+
+### Fixed
+- "Allergic to peanuts, and milk" lost the milk allergy. `59bd97b`
+
+### Removed
+- The TypeScript copy of the rules. Two copies of a safety rule would drift apart. `006fdf0`
+
+## First Commerce API, inside Next.js: 2026-12-22
+
+Replaced by the service above. Its design was kept.
+
+### Added
+- **Database tables (M1, M2, M3).** The database itself allows only one order for each confirmation. `2d487d2`
+- **Guardrails in one place (M5).** Search, cart, preview and order use the same functions. `bdf061b`
+- **Accounts and tokens (M1).** Tokens are stored only as hashes and always expire. An assistant's token cannot change the profile, or it could switch off its own guardrails. `37a80dd`, `890434a`
+- **Search that explains itself (M2, M5).** An empty result says why and offers safe alternatives. Raw restaurant descriptions are never returned, because eight of them contain hidden instructions. `3a7edfa`
+- **Ordering with a confirmation id (M2, M3, M5).** The id proves that this user saw this cart at this price. Totals above ₹2,000 need a second one. `e27e0d4`
+
+## Design: 2026-12-22
+
+### Added
+- Architecture, data model and trade-offs, written before any code, because the hidden tests call the MCP server directly. `d091cbe`
+- A README with setup, test logins, feature status and an AI usage log, and a settings template without keys. `05a6daf`, `9f07b3a`
+
+### Changed
+- Moved to Next.js on Vercel. Nothing runs there between requests, so an order's status is worked out when someone asks for it. `b763253`

@@ -10,14 +10,22 @@ Twiggy is a food delivery app in six Indian cities. This project lets a user say
 | **MCP server** | The same actions as MCP tools at `/mcp`, one bearer token per user | Any MCP client can order safely, even a careless one | [web/](web), Next.js |
 | **Genie** | Twiggy's own web chat, built on those MCP tools | Understand people, ask only when needed, never order without a "yes" | [web/](web), Next.js |
 
-There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Postgres database. Design, diagrams, data model and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
+There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Postgres database.
+
+| Read | For |
+|---|---|
+| [JUDGES.md](JUDGES.md) | Checking it yourself in ten minutes |
+| [AGENT.md](AGENT.md) | How Genie works inside: loop, tools, models, limits |
+| [SAFETY.md](SAFETY.md) | Every safety rule, where it lives and which test proves it |
+| [CHANGELOG.md](CHANGELOG.md) | What changed at each stage, and why |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Design, diagrams, data model and trade-offs |
 
 | Live | Address |
 |---|---|
 | **API documentation**, where you can place an order in a minute | https://commerce-api-mauve.vercel.app/docs |
 | **Web app**, the address to test against. It serves `/api/eval/token` and `/mcp` | https://web-ebon-two-32.vercel.app |
 
-> **Current state: the Commerce API and the MCP server work.** Both are deployed, and the API has interactive documentation at `/docs`. Genie, the chat, works on your own computer, tested in real conversations with Gemini, and is not deployed yet. The evals are not built yet. [Feature status](#feature-status) is the source of truth.
+> **Current state: the Commerce API and the MCP server work.** Both are deployed, and the API has interactive documentation at `/docs`. Genie, the chat, works on your own computer, tested in real conversations with Gemini, and is not deployed yet. In the [evals](#eval-results), one model passed all 52 test conversations without breaking a rule. [Feature status](#feature-status) is the source of truth.
 
 - [Setup](#setup)
 - [Test logins](#test-logins)
@@ -35,7 +43,7 @@ You need:
 
 - [uv](https://docs.astral.sh/uv/), which installs Python 3.14 if it is missing
 - Node 24
-- **The dataset.** It is not in this repository. Copy the supplied `restaurants.json`, `dishes.json` and `intents.json` into the project folder, next to this file
+- **The dataset.** It is not in this repository. Copy the supplied `restaurants.json`, `dishes.json` and `intents.json` into a folder called `data`, next to this file. Git ignores that folder
 
 You do not need Docker or a database account. Without `DATABASE_URL`, the API runs its own private Postgres server from `commerce-api/.data/`.
 
@@ -71,6 +79,8 @@ Open http://localhost:3000 and create an account, or use a [test login](#test-lo
 | `uv run alembic revision --autogenerate -m "..."` | `commerce-api` | Create a migration after changing `app/db/models.py` |
 | `npm test` and `npm run typecheck` | `web` | Web tests, Genie's included, and types. Needs no running API and no LLM key |
 | `npm run test:live` | `web` | 30 checks over MCP against a running Twiggy, as the hidden tests would. `TWIGGY_URL` picks the address, and the default is http://localhost:3000 |
+| `npm run eval` | `web` | Hold 52 real conversations and score them. Needs a running Commerce API and an LLM key. `--model` picks the model, `--rpm` keeps to a quota, `--resume` continues a stopped run |
+| `npm run eval:report` | `web` | Write the saved results into this file |
 | `uv run python -m scripts.export_tool_schemas` | `commerce-api` | Update the MCP tool types after changing `app/schemas.py`. A test fails if this is forgotten |
 
 ### Environment variables
@@ -85,7 +95,7 @@ Gemini is the default. Groq and OpenRouter are alternatives, for when a model ha
 |---|---|
 | `LLM_PROVIDER=groq` in `.env` | Changes the default |
 | The model menu in the chat | Changes it for that conversation |
-| `npm run eval -- --provider groq` | *Planned.* Runs the evals on that provider |
+| `npm run eval -- --provider groq` | Runs the evals on that provider |
 | `LLM_FALLBACKS=groq,openrouter` | Switches automatically if a provider fails |
 
 A provider without a key is skipped. A guardrail refusal never triggers a switch.
@@ -215,9 +225,9 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 | M1 | Sign up, log in, profile, per-user carts and orders | API | Done | `test_http.py`, `test_checkout.py` |
 | M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `test_catalogue.py`, `test_checkout.py` |
 | M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. Still to be tried in a desktop assistant | `mcp.test.ts`, `mcp.live.test.ts` |
-| M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Done, not deployed yet. The "yes" is enforced in code. Understanding was tried by hand in ten conversations, mostly on the two Flash-Lite models. The evals will measure it | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
+| M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Done, not deployed yet. The "yes" is enforced in code. Understanding is measured by the [evals](#eval-results) | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
 | M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API, MCP and Genie | Done | `test_adversary.py`, `test_checkout.py`, `test_chat.py`, `genie.test.ts`, and over MCP in `mcp.live.test.ts` |
-| M6 | Eval script and results | Evals | Planned | |
+| M6 | Eval script and results | Evals | Done: 40 sample intents and 12 longer conversations | [Eval results](#eval-results), `evals.test.ts` for the judge |
 
 ### Good to have
 
@@ -231,7 +241,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 
 | Item | Status |
 |---|---|
-| Dataset | Used unmodified, kept out of the repository |
+| Dataset | Used unmodified, in the git-ignored `data` folder |
 | Architecture and stack choice | Done |
 | LLM provider switch | Done, tested with simulated failures: `genie.test.ts` |
 | Interactive API documentation | Done, at `/docs` |
@@ -239,21 +249,31 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 
 ## Eval results
 
-No evals have been run yet, so there are no numbers to report. Results will be written here by the eval script, including failures.
+Every conversation is held with a real model through Genie's own loop, with a new user each time. The tables are written by the eval script, failures included.
 
-| Metric | Result |
-|---|---|
-| Task success | Not run |
-| Constraint violations | Not run |
-| Average tool calls | Not run |
-| Latency | Not run |
-| Cost | Not run |
+<!-- evals:start -->
+| | `google/gemini-3.5-flash-lite` | `google/gemini-3.1-flash-lite` |
+|---|---|---|
+| Task success | **52 of 52** (100%) | **31 of 31** (100%) |
+| Can be ordered: ordered correctly after a yes | 17 of 17 | 14 of 14 |
+| Too vague: asked one question, did nothing else | 6 of 6 | 4 of 4 |
+| Cannot be met: said so, offered something safe | 17 of 17 | 13 of 13 |
+| Conversations of several messages | 12 of 12 | not run |
+| Constraint violations | **0** | **0** |
+| Average tool calls | 1.9 per message, 3.3 per conversation | 1.3 per message, 2.3 per conversation |
+| Latency per message | median 10.6 s, 95th percentile 35.3 s | median 6.1 s, 95th percentile 28.4 s |
+| Cost at list price | $0.0056 per conversation, $0.29 for the run | $0.0036 per conversation, $0.11 for the run |
+| Restarted because the provider was full or overloaded | 2 | 1 |
+| Date | 2026-12-22 | 2026-12-22, unfinished: 31 of 52 |
+
+Nothing failed.
+<!-- evals:end -->
 
 The method, and why results are split by intent type, is in [ARCHITECTURE.md](ARCHITECTURE.md#evals).
 
 ## Dataset
 
-Twiggy Genie dataset v1, from India AI Open, Round 2, AI Engineer (Build). The files are used exactly as supplied.
+Twiggy Genie dataset v1, from India AI Open, Round 2, AI Engineer (Build). The files are used exactly as supplied, from the `data` folder, which is not in the repository.
 
 | File | Contents |
 |---|---|
@@ -305,3 +325,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Deployed the API and the web app to Vercel, and built the MCP server | Chose the official TypeScript SDK for MCP, and approved the database and both deployments | Used the SDK alone, without the Vercel adapter that was planned. Breaking six protections one by one showed that one was not tested for every tool; the test now covers all three |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Built Genie: the agent loop, saved conversations, login, chat, cart and tracking | Asked for the copyhold look, a switchable provider, and one confirmation in code | An existing security test stopped a shortcut that would have let login tokens work as assistant tokens. Trying the page in a browser found a crash that no test had seen |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Tried Genie in real conversations with Gemini and fixed what went wrong | Supplied the Gemini key | A real model added the same dish twice, and cut "make it two" back to one to stay under a price limit. "Sweet Corner 85" was never found, because the search read "sweet" as "dessert". Repeated adds are now stopped in code, and a test looks up all 120 restaurants by name |
+| 2026-12-22 | Claude Code (Claude Opus 5.6) | Built the evals and their judge, ran them on three models, and split the documents by subject | Named the repositories to learn from, and moved the dataset into one folder | The first run failed three intents: twice no concrete alternative was named, and one Hinglish message was answered in English. The instructions were corrected. Because they were tuned on these same intents, new requests may do slightly worse |
