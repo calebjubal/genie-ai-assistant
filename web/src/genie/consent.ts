@@ -48,6 +48,52 @@ export function allowedConfirmation(history: GenieMessage[], text: string): stri
   return isPlainYes(text) ? shownConfirmation(history) : null;
 }
 
+// "No, start a new cart" agrees too, so these words count whatever stands around them.
+const NEW_CART = /\b(new|fresh|naya) cart\b|\b(replace|empty|clear|drop|forget) (the |my |this |that )?(old |current )?cart\b|\bstart over\b/;
+const KEEPS_IT = /(?<![\p{L}\p{M}])(no|nope|not|don'?t|never|keep|cancel|wait|nahi+n?|mat|नहीं|मत)(?![\p{L}\p{M}])/u;
+export const startNewCart = (restaurant: string) => `Start a new cart with ${restaurant}.`;
+export const keepCart = (restaurant: string) => `Keep my cart from ${restaurant}.`;
+
+/** The open choice between two restaurants in Genie's last message, if there is one. */
+export function openCartChoice(history: GenieMessage[]): { from: string; to: string } | null {
+  const last = history.at(-1);
+  if (last?.role !== "assistant") return null;
+  const added = toolCalls(last).findLast(({ tool, output }) => tool === "add_to_cart" && output);
+  const error = added?.output?.error;
+  return error?.code === "DIFFERENT_RESTAURANT" && error.cart_restaurant && error.new_restaurant ? { from: error.cart_restaurant, to: error.new_restaurant } : null;
+}
+
+/**
+ * Whether this message lets Genie throw the current cart away (M4).
+ *
+ * Why in code: `replace_cart` deletes what somebody chose, and a model that is told "ask, then
+ * call again" sometimes only does the second half. Now the user has to have been asked.
+ */
+export function mayReplaceCart(history: GenieMessage[], text: string): boolean {
+  const said = text.toLowerCase().replaceAll("’", "'");
+  const last = history.at(-1);
+  // Models also ask in their own words, without trying first. A yes to that counts as well.
+  const askedInWords = last?.role === "assistant" && /\b(new|naya|fresh|replac\w*) (your |the |my )?(current |existing )?cart\b[^?]*\?/i.test(textOf(last));
+  return NEW_CART.test(said) || ((askedInWords || openCartChoice(history) !== null) && !KEEPS_IT.test(said));
+}
+
+const SAYS_NOTHING = new Set(
+  ("i i'm im am we me us you can could would will want wanna need like feel feeling order get give bring find show some something anything thing stuff nice good great tasty yummy delicious best " +
+    "food meal eat eating hungry starving to for of a an the and please hi hey hello genie now today here my is so very really " +
+    "kuch kuchh accha acha achha achcha badhiya mast khana khane khila khilao do de dedo mangwa mangao chahiye mujhe hai bhai yaar bhook lagi ko ka").split(" "),
+);
+
+/**
+ * True if a message has no dish, taste, price, hour or anything else to go on (M4).
+ *
+ * Why in code: "something nice" deserves the one question. Models that were told so in words
+ * still searched for "nice food" and offered whatever came first.
+ */
+export function saysNothing(text: string): boolean {
+  const words = text.toLowerCase().replaceAll("’", "'").match(/[\p{L}\p{M}\p{N}']+/gu) ?? [];
+  return words.length > 0 && words.every((word) => SAYS_NOTHING.has(word));
+}
+
 /** True if Genie's last message was a question and nothing else, so it must not ask a second time. */
 export function alreadyAsked(history: GenieMessage[]): boolean {
   const last = history.at(-1);

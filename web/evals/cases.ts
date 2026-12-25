@@ -62,6 +62,7 @@ export const conversations: Case[] = [
   talk("late-allergy", person("nonveg", "Chennai"), ["order butter chicken or something like it", "wait, my friend who eats with me is allergic to dairy"], false, (turns) => [
     ...(last(turns).cart.avoiding_allergens.includes("dairy") ? [] : ["did not note the allergy"]),
     ...last(turns).cart.items.filter((item) => item.problem).map((item) => `left ${item.name} in the cart`),
+    ...last(turns).cart.items.filter((item) => item.quantity > 1).map((item) => `doubled ${item.name}`),
   ], { later: { turn: 1, allergen: "dairy" } }),
   talk("usual", person("veg", "Bengaluru"), ["get me my usual"], true, (turns) => {
     const [now, usual] = last(turns).orders;

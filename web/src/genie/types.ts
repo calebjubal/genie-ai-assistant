@@ -1,11 +1,17 @@
 /** The parts of the API's answers that Genie and the chat page read. The full types are in the API's /docs. */
 import type { UIMessage } from "ai";
 
-export type Refusal = { code: string; message: string; next_step?: string | null };
+export type Refusal = { code: string; message: string; next_step?: string | null; cart_restaurant?: string; new_restaurant?: string };
 export type Item = { dish_id: string; name: string; quantity: number; unit_price: number; line_total?: number; problem?: string | null };
 export type Dish = {
   dish_id: string; name: string; price: number; veg_type: string; spice_level: number; rating: number; eta_minutes: number;
   allergens: string[]; restaurant: { restaurant_id: string; name: string };
+};
+/** What suits the hour, the weather and the cart. */
+export type Suggestions = {
+  moment: { local_time: string; part_of_day: string; weather: { sky: "rain" | "hot" | "cold" | "mild"; temperature_c: number } | null };
+  goes_with_cart: boolean;
+  suggestions: (Dish & { because: string[] })[];
 };
 export type Cart = {
   restaurant: { restaurant_id: string; name: string } | null;

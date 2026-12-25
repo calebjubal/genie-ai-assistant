@@ -8,10 +8,10 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import { convertToModelMessages, dynamicTool, isStepCount, streamText, type ToolSet } from "ai";
 import { callApi, type Caller } from "../mcp/api";
 import { serveMcp } from "../mcp/server";
-import { allowedConfirmation, alreadyAsked, ORDER_CART } from "./consent";
+import { allowedConfirmation, alreadyAsked, mayReplaceCart, ORDER_CART, saysNothing } from "./consent";
 import { modelChain, type NamedModel } from "./models";
 import { instructionsFor } from "./prompt";
-import type { AnswerFacts, Cart, GenieMessage, Order, Profile } from "./types";
+import type { AnswerFacts, Cart, GenieMessage, Order, Profile, Refusal } from "./types";
 
 const MAX_STEPS = 10;
 type McpResult = { isError?: boolean; structuredContent?: unknown; content?: { text?: string }[] };
@@ -50,8 +50,20 @@ export async function runTurn({ caller, history, text, models }: Turn) {
   ]);
 
   const confirmation = allowedConfirmation(history, text);
+  const asked = alreadyAsked(history);
+  // With a filled cart, "order please" does mean something.
+  const mustAsk = !asked && cart.items.length === 0 && saysNothing(text);
+  const mayReplace = mayReplaceCart(history, text);
   const malformed = new Set<string>();
   const added = new Set<unknown>();
+  // Why one after another: a model may ask for "add", "preview" and "suggest" in the same breath.
+  // Run together, the later ones would look at the cart before the dish is in it.
+  let before: Promise<unknown> = Promise.resolve();
+  const inOrder = <T>(call: () => Promise<T>): Promise<T> => {
+    const mine = before.then(call);
+    before = mine.catch(() => {});
+    return mine;
+  };
   const tools: ToolSet = Object.fromEntries(
     Object.entries(mcpTools).map(([name, tool]) => [
       name,
@@ -83,10 +95,16 @@ export async function runTurn({ caller, history, text, models }: Turn) {
             };
           }
           if (name === "add_to_cart") added.add(input.dish_id);
-          const { output, malformed: bad } = plain((await tool.execute!(input, options)) as McpResult);
+          const allowedInput = input.replace_cart && !mayReplace ? { ...input, replace_cart: false } : input;
+          const { output, malformed: bad } = plain((await inOrder(async () => tool.execute!(allowedInput, options))) as McpResult);
+          const refusal = (output as { error?: Refusal }).error;
+          // The API's advice is to ask and call again. Here "again" has to wait for the user's answer.
+          if (refusal?.code === "DIFFERENT_RESTAURANT" && !mayReplace) {
+            refusal.next_step = "The user has not agreed to lose the current cart. Do not call add_to_cart again now. Ask in one sentence whether to start a new cart or keep the current one; the page shows both as buttons.";
+          }
           if (bad) malformed.add(options.toolCallId);
           // A refused add may be tried again, for example with replace_cart after the user agreed.
-          if ((output as { error?: unknown }).error) added.delete(input.dish_id);
+          if (refusal) added.delete(input.dish_id);
           return output;
         },
       }),
@@ -101,7 +119,7 @@ export async function runTurn({ caller, history, text, models }: Turn) {
   let checkedUpTo = 0;
   const result = streamText({
     model: chain.model,
-    instructions: instructionsFor({ profile, cart, orders, mayPlace: confirmation !== null, alreadyAsked: alreadyAsked(history) }),
+    instructions: instructionsFor({ profile, cart, orders, mayPlace: confirmation !== null, alreadyAsked: asked, mustAsk }),
     messages,
     tools,
     activeTools: allowed,
@@ -109,6 +127,7 @@ export async function runTurn({ caller, history, text, models }: Turn) {
     prepareStep: ({ steps }) => {
       // A button asked for the summary, so there is nothing to decide: check the cart as it is now.
       if (steps.length === 0 && text.trim() === ORDER_CART) return { toolChoice: { type: "tool" as const, toolName: "preview_order" } };
+      if (mustAsk) return { toolChoice: "none" as const };
       const lastTwo = steps.slice(checkedUpTo).slice(-2);
       const bad = lastTwo.filter((step) => step.toolCalls.some((call) => call.invalid || malformed.has(call.toolCallId)));
       if (bad.length === 2) {

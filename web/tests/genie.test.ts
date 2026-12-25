@@ -4,7 +4,7 @@ import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { runTurn } from "@/genie/agent";
-import { allowedConfirmation, alreadyAsked, isPlainYes, ORDER_CART } from "@/genie/consent";
+import { allowedConfirmation, alreadyAsked, isPlainYes, keepCart, mayReplaceCart, ORDER_CART, saysNothing, startNewCart } from "@/genie/consent";
 import { modelsFor, type NamedModel } from "@/genie/models";
 import { usualOrder } from "@/genie/prompt";
 import type { GenieMessage, Order } from "@/genie/types";
@@ -105,7 +105,7 @@ describe("place_order", () => {
     const model = scripted("m", [use("place_order", { confirmation_id: "cnf_1" }), say("ok")]);
     await turn("is it hot?", shown, model);
     expect(offered(model)).not.toContain("place_order");
-    expect(offered(model)).toHaveLength(8);
+    expect(offered(model)).toHaveLength(9);
     expect(api).toEqual([]);
   });
 
@@ -122,6 +122,61 @@ describe("place_order", () => {
     expect(results[1].error.code).toBe("NOT_CONFIRMED");
     expect(api.map((call) => call.path)).toEqual(["/api/orders/preview"]);
   });
+});
+
+describe("another restaurant's cart", () => {
+  const conflict = { error: { code: "DIFFERENT_RESTAURANT", message: "The cart already has dishes from A.", next_step: "Ask, then call again.", cart_restaurant: "A", new_restaurant: "B" } };
+  const asked = [user("idli from B"), genie("Start a new cart?", ["add_to_cart", conflict])];
+
+  test.each([
+    ["yes", true], [startNewCart("B"), true], ["no, start a new cart", true], ["haan", true], ["B please", true],
+    [keepCart("A"), false], ["no", false], ["nahi", false], ["don't", false],
+  ])("after the question, %j gives %s", (text, may) => expect(mayReplaceCart(asked, text)).toBe(may));
+  test("without the question only clear words count", () => {
+    expect(mayReplaceCart([], "idli from B")).toBe(false);
+    expect(mayReplaceCart([], "empty my cart and get idli from B")).toBe(true);
+    // Real words of a model that asked without trying the add first.
+    const inWords = [genie("Adding Gulab Jamun would mean starting a new cart, as it's a different restaurant. Would you like me to do that, or keep your Masala Dosa?")];
+    expect(mayReplaceCart(inWords, "yes")).toBe(true);
+    expect(mayReplaceCart(inWords, "keep it")).toBe(false);
+    expect(mayReplaceCart([genie("It is in your current cart. Shall I place the order?")], "idli from B")).toBe(false);
+    // Settled in the same answer, so nothing is open any more.
+    expect(mayReplaceCart([genie("Done.", ["add_to_cart", conflict], ["add_to_cart", cart])], "yes")).toBe(false);
+  });
+  test("a model that does not ask cannot replace the cart", async () => {
+    const add = use("add_to_cart", { dish_id: "D1", replace_cart: true });
+    await turn("idli from B", [], scripted("m", [add, say("ok")]));
+    await turn("yes", asked, scripted("m", [use("add_to_cart", { dish_id: "D1", replace_cart: true }), say("ok")]));
+    expect(api.map((call) => call.body.replace_cart)).toEqual([false, true]);
+  });
+});
+
+describe("a message with nothing to go on", () => {
+  test.each(["something nice", "I’m hungry!", "Get me some good food please", "bhai kuch accha khila do"])("%j says nothing", (text) => expect(saysNothing(text)).toBe(true));
+  test.each(["", "👍", "something spicy", "a masala dosa", "something nice under 300", "you choose", "good for this rain?", "kuch teekha khila do", "make it two"])("%j says something", (text) => expect(saysNothing(text)).toBe(false));
+  const choices = (model: NamedModel) => (model.model as MockLanguageModelV4).doStreamCalls.map((call) => call.toolChoice?.type);
+  test("gets a question, whatever the model would rather do, and only once", async () => {
+    const first = scripted("m", [say("Spicy or light?")]);
+    await turn("something nice", [], first);
+    expect(choices(first)).toEqual(["none"]);
+    const second = scripted("m", [say("ok")]);
+    await turn("something nice", [user("something nice"), genie("Spicy or light?")], second);
+    expect(choices(second)).toEqual(["auto"]);
+  });
+});
+
+test("calls made in the same breath run in the order they were made", async () => {
+  const events: string[] = [];
+  const answer = fetch;
+  vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
+    const name = new URL(url).pathname.split("/").at(-1)!;
+    if (name === "items") await new Promise((done) => setTimeout(done, 30));
+    events.push(name);
+    return answer(url, init);
+  });
+  const [add] = use("add_to_cart", { dish_id: "D1" });
+  await turn("a dosa", [], scripted("m", [[add!, ...use("preview_order")], say("ok")]));
+  expect(events.filter((name) => name === "items" || name === "preview")).toEqual(["items", "preview"]);
 });
 
 describe("switching models", () => {
@@ -175,7 +230,7 @@ describe("switching models", () => {
 
 test("a model that never stops calling tools still ends with an answer", async () => {
   const model = scripted("m", [use("view_cart")]);
-  const { steps } = await turn("hi", [], model);
+  const { steps } = await turn("a dosa", [], model);
   expect(steps).toHaveLength(10);
   expect((model.model as MockLanguageModelV4).doStreamCalls.at(-1)!.toolChoice).toEqual({ type: "none" });
 });

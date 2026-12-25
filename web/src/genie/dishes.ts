@@ -11,7 +11,7 @@ const MOST = 4;
 const withoutSize = (name: string) => name.replace(/\s*\([^)]*\)$/, "");
 const prefer = <T>(list: T[], wanted: (one: T) => boolean) => (list.some(wanted) ? list.filter(wanted) : list);
 
-const looksOnly = ({ tool }: ToolCall) => tool === "search_restaurants" || tool === "get_menu";
+const looksOnly = ({ tool }: ToolCall) => ["search_restaurants", "get_menu", "get_suggestions"].includes(tool);
 
 /** The dishes named in the last of these messages. */
 export function namedDishes(messages: Pick<GenieMessage, "parts">[]): Dish[] {
@@ -25,9 +25,10 @@ export function namedDishes(messages: Pick<GenieMessage, "parts">[]): Dish[] {
   const found = new Map<string, Dish>();
   for (const { output } of calls) {
     if (!output || output.error) continue;
-    const { restaurants = [], no_match: none, restaurant, dishes = [] } = output as any;
+    const { restaurants = [], no_match: none, restaurant, dishes = [], suggestions = [] } = output as any;
     for (const place of restaurants) for (const dish of place.dishes) found.set(dish.dish_id, { ...dish, restaurant: place });
     for (const dish of none?.alternatives ?? []) found.set(dish.dish_id, dish);
+    for (const dish of suggestions) found.set(dish.dish_id, dish);
     for (const dish of dishes) found.set(dish.dish_id, { ...dish, restaurant });
   }
 
