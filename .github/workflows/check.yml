@@ -1,6 +1,7 @@
 # Everything that can be checked without the dataset and without an LLM key.
 # The API's 164 tests read the dataset, which is not in the repository, so they run
 # locally: `uv run pytest`. Goal: engineering.
+# checkout is v7 because this repository has SHA-256 commit ids, which v4 cannot download.
 name: check
 
 on:
@@ -17,7 +18,7 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version-file: web/.node-version
@@ -34,7 +35,7 @@ jobs:
       run:
         working-directory: commerce-api
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked
       - run: uv run ruff check
