@@ -3,10 +3,11 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { ORDER_CART, shownConfirmation } from "@/genie/consent";
+import { keepCart, openCartChoice, ORDER_CART, shownConfirmation, startNewCart } from "@/genie/consent";
 import { namedDishes } from "@/genie/dishes";
 import { describe, rupees } from "@/genie/trace";
 import { textOf, toolCalls, type Cart, type Dish, type GenieMessage, type Order, type Preview, type ToolCall } from "@/genie/types";
+import { decide, type Written } from "./outbox";
 import { isActive, statusOf } from "./panels";
 import { Scene } from "./scene";
 
@@ -31,7 +32,7 @@ function TraceLine({ call, past }: { call: ToolCall; past: boolean }) {
   return (
     <li className={verdict.replace(" ", "-")}>
       <details>
-        <summary><i aria-hidden>{MARKS[verdict]}</i><span>{text}</span>{verdict !== "done" && verdict !== "working" && <b>{verdict}</b>}</summary>
+        <summary><i aria-hidden>{MARKS[verdict]}</i><span>{text} <code>{call.tool}</code></span>{verdict !== "done" && verdict !== "working" && <b>{verdict}</b>}</summary>
         <pre>{call.tool}({JSON.stringify(call.input, null, 1)}){"\n→ "}{JSON.stringify(call.output, null, 1)}</pre>
       </details>
     </li>
@@ -50,7 +51,7 @@ function Trace({ calls, working, past }: { calls: ToolCall[]; working: boolean; 
   const refused = steps.filter(({ verdict }) => verdict === "refused").length;
   return (
     <details className="steps">
-      <summary><span>{last.text}</span><small>{calls.length} steps{refused > 0 && <b className="refused">, {refused} refused</b>}</small></summary>
+      <summary><span>{last.text}</span><small>{calls.length} steps{refused > 0 && <b className="refused">, {refused} refused</b>}</small><code>{calls.map((call) => call.tool).join(" → ")}</code></summary>
       {list}
     </details>
   );
@@ -91,7 +92,7 @@ function Dishes({ dishes, onChoose }: { dishes: Dish[]; onChoose?: (text: string
   );
 }
 
-function PreviewCard({ preview, cart, onYes, onCheck }: { preview: Preview; cart: Cart | null; onYes?: () => void; onCheck: () => void }) {
+function PreviewCard({ preview, cart, held, onYes, onCheck }: { preview: Preview; cart: Cart | null; held: boolean; onYes?: () => void; onCheck: () => void }) {
   // An old summary must not look like something still to decide.
   if (!onYes) return <p className="closed">{preview.restaurant?.name}, {rupees(preview.total)}<small>no longer open</small></p>;
   // The API would refuse the order (CART_CHANGED). Better to say so before the click.
@@ -106,7 +107,7 @@ function PreviewCard({ preview, cart, onYes, onCheck }: { preview: Preview; cart
       <p className="total"><span>Total<small>about {preview.eta_minutes} min</small></span><b className="figure">{rupees(preview.total)}</b></p>
       <p>To {preview.delivery_address}</p>
       {preview.warnings.map((warning) => <p key={warning} className="note">{warning}</p>)}
-      <button className="primary" onClick={onYes}>Yes, place the order</button>
+      <button className="primary" disabled={held} onClick={onYes}>Yes, place the order</button>
     </div>
   );
 }
@@ -134,6 +135,7 @@ export function Chat({ conversationId, saved, provider, order, cart, name, onToo
   const { messages, sendMessage, status, error, clearError } = useChat<GenieMessage>({ id: conversationId, messages: saved, transport });
   const busy = status === "submitted" || status === "streaming";
   const box = useRef<HTMLDivElement>(null);
+  const [written, setWritten] = useState<Written[]>([]);
 
   const results = messages.flatMap(toolCalls).filter((call) => call.output).length;
   const seen = useRef(results);
@@ -145,15 +147,53 @@ export function Chat({ conversationId, saved, provider, order, cart, name, onToo
   useEffect(() => {
     // Zero is the very end here, see ".talk" in the style sheet. From there the browser follows a growing answer.
     if (box.current) box.current.scrollTop = 0;
-  }, [messages.length, error]);
+  }, [messages.length, error, written.length]);
 
-  function send(text: string) {
-    if (!text.trim() || busy) return;
+  const typedAt = useRef(0);
+  const [now, setNow] = useState(0);
+  const open = busy ? null : shownConfirmation(messages);
+
+  function post(text: string) {
     clearError();
-    void sendMessage({ text: text.trim() });
-    setDraft("");
+    void sendMessage({ text });
     onSend();
   }
+  /** A button says something complete, so it needs no pause. What was still waiting goes along. */
+  function send(text: string) {
+    if (busy) return;
+    post([...written.map((piece) => piece.text), text].join("\n"));
+    setWritten([]);
+  }
+  /** Everything typed, and every yes, waits a moment first. See outbox.ts. */
+  function write(text: string) {
+    if (!text.trim()) return;
+    const at = Date.now();
+    setNow(at);
+    setWritten((pieces) => [...pieces, { text: text.trim(), at, early: busy }]);
+  }
+  function submit() {
+    write(draft);
+    setDraft("");
+  }
+  const decision = busy ? null : decide(written, { draft, typedAt: typedAt.current, asked: open !== null, now: Date.now() });
+  const ordering = decision?.do === "wait" && decision.ordering ? decision : null;
+  useEffect(() => {
+    if (busy || written.length === 0) return;
+    const check = () => {
+      const next = decide(written, { draft, typedAt: typedAt.current, asked: open !== null, now: Date.now() });
+      if (next?.do === "send") {
+        setWritten(written.slice(next.count));
+        post(next.text);
+      } else if (next?.do === "give back") {
+        setWritten([]);
+        setDraft((text) => [next.text, text].filter(Boolean).join("\n"));
+      } else setNow(Date.now());
+    };
+    check();
+    const timer = setInterval(check, 200);
+    return () => clearInterval(timer);
+    // "post" only passes the text on, so a newer copy of it changes nothing.
+  }, [busy, written, draft, open]);
   /**
    * Says it again after a failure. If some steps already ran, repeating "add a dosa" could add
    * a second one, so then Genie is asked to go on from what it did.
@@ -167,17 +207,17 @@ export function Chat({ conversationId, saved, provider, order, cart, name, onToo
     // isComposing: Enter also picks a word on Hindi and other keyboards.
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
-    send(draft);
+    submit();
   }
 
   // Also between two tool calls, when nothing else on the page moves.
   const latest = messages.at(-1);
   const waiting = busy && (latest?.role !== "assistant" || !textOf(latest));
-  const open = busy ? null : shownConfirmation(messages);
+  const choice = busy ? null : openCartChoice(messages);
   return (
     <main className="chat" aria-label="Chat with Genie">
       <div ref={box} className="messages" role="log" aria-live="polite" aria-busy={busy}><div className="talk">
-        {messages.length === 0 && (
+        {messages.length === 0 && written.length === 0 && (
           <div className="empty">
             <Scene />
             <h2>What do you feel like eating, {name}?</h2>
@@ -198,8 +238,14 @@ export function Chat({ conversationId, saved, provider, order, cart, name, onToo
               {calls.length > 0 && <Trace calls={calls} working={writing} past={!last} />}
               {textOf(message) && <p className="text">{textOf(message)}</p>}
               {dishes.length > 0 && <Dishes dishes={dishes} onChoose={last ? send : undefined} />}
-              {preview && !writing && <PreviewCard preview={preview} cart={cart} onCheck={() => send(ORDER_CART)} onYes={open === preview.confirmation_id ? () => send(YES) : undefined} />}
-              {again && open && <button className="primary" onClick={() => send(YES)}>Yes, order for {rupees(again.output!.total as number)}</button>}
+              {preview && !writing && <PreviewCard preview={preview} cart={cart} onCheck={() => send(ORDER_CART)} onYes={open === preview.confirmation_id ? () => write(YES) : undefined} held={!!ordering} />}
+              {again && open && <button className="primary" disabled={!!ordering} onClick={() => write(YES)}>Yes, order for {rupees(again.output!.total as number)}</button>}
+              {last && choice && (
+                <div className="buttons">
+                  <button onClick={() => send(startNewCart(choice.to))}>Start a new cart with {choice.to}</button>
+                  <button onClick={() => send(keepCart(choice.from))}>Keep my cart from {choice.from}</button>
+                </div>
+              )}
               {/* Pushed by the server, so the status changes here without asking Genie (G3). */}
               {order && calls.some((call) => (call.output?.order as Order | undefined)?.order_id === order.order_id) && <p className="live" role="status">{statusOf(order)}</p>}
               {/* Under every answer it was noise. */}
@@ -208,18 +254,32 @@ export function Chat({ conversationId, saved, provider, order, cart, name, onToo
           );
         })}
         {waiting && <p className="thinking" role="status"><img src="/map/lamp.svg" alt="" />Genie is thinking…</p>}
+        {written.length > 0 && (
+          <article className="user waiting" aria-label="You, not sent yet">
+            <p className="text">{written.map((piece) => piece.text).join("\n")}</p>
+            {!ordering && <small>{busy ? "Genie reads this next" : draft.trim() ? "Waiting for the rest" : "Sending"}</small>}
+          </article>
+        )}
         {error && <div className="problem" role="alert"><p>{errorText(error)}</p><button onClick={retry}>Try again</button></div>}
       </div></div>
       <div className="dock">
+        {/* The last moment to change your mind. Nothing has been sent yet. */}
+        {ordering && (
+          <div className="hold" role="status">
+            <span>{ordering.until === null ? "Finish writing. Nothing is ordered until you send it." : `Ordering in ${Math.max(1, Math.ceil((ordering.until - Math.max(now, 0)) / 1000))} s`}</span>
+            <button onClick={() => setWritten([])}>Wait, not yet</button>
+            {ordering.until !== null && <button className="primary" onClick={() => { post(written.map((piece) => piece.text).join("\n")); setWritten([]); }}>Order now</button>}
+          </div>
+        )}
         {/* On a small screen the map is in the other view. This says how the order is doing and leads there. */}
         {order && isActive(order) && <button className="on-way" onClick={onTrack}><img src="/map/rider.svg" alt="" /><span>{statusOf(order)}</span><b>See map</b></button>}
         {/* A cart filled by hand or by another assistant can be ordered from here too. An open summary has its own button. */}
         {!busy && !open && !!cart?.items.length && (
           <div className="cart-bar"><span>In your cart: {cart.items.reduce((sum, item) => sum + item.quantity, 0)} from {cart.restaurant?.name}</span><b className="figure">{rupees(cart.total)}</b><button className="primary" onClick={() => send(ORDER_CART)}>Order this</button></div>
         )}
-        <form className="composer" onSubmit={(event) => { event.preventDefault(); send(draft); }}>
-          <textarea aria-label="Message to Genie" rows={1} maxLength={1000} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} placeholder="Spicy dosa under ₹300" />
-          <button className="primary" disabled={busy || !draft.trim()}>Send</button>
+        <form className="composer" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+          <textarea aria-label="Message to Genie" rows={1} maxLength={1000} value={draft} onChange={(event) => { typedAt.current = Date.now(); setDraft(event.target.value); }} onKeyDown={onKeyDown} placeholder="Spicy dosa under ₹300" />
+          <button className="primary" disabled={!draft.trim()}>Send</button>
         </form>
       </div>
     </main>

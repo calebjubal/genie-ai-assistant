@@ -96,6 +96,7 @@ article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } 
 .trace summary { list-style: none; display: flex; gap: .5rem; padding: .15rem 0; } .trace summary::-webkit-details-marker { display: none; }
 .trace i { font-style: normal; font-weight: 700; width: 1rem; text-align: center; flex: none; } .trace b { margin-left: auto; white-space: nowrap; }
 .trace .done i { color: var(--green); } .trace .refused { color: var(--red); } .trace .needs-you { color: var(--amber); }
+.trace code, .steps > summary code { font: .75rem/1.6 var(--mono); color: var(--soft); } .trace code { margin-left: .35rem; opacity: .85; } .steps > summary code { display: block; margin-left: 1rem; }
 .steps { font-size: .9rem; color: var(--soft); } .steps > summary small { font-size: inherit; margin-left: .6rem; white-space: nowrap; } .steps > .trace { margin-top: .4rem; font-size: inherit; }
 .steps > summary:hover { color: var(--ink); } .steps b { font-weight: 600; } .steps .refused { color: var(--red); }
 .trace pre { font: .75rem/1.45 var(--mono); color: var(--ink); white-space: pre-wrap; max-height: 18rem; overflow: auto; background: #f3ecdd; border-radius: 6px; padding: .6rem; margin: .3rem 0; }
@@ -104,6 +105,9 @@ article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } 
 .dishes li { display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto auto; gap: .15rem .8rem; align-items: center; padding: .7rem .9rem; } .dishes li + li { border-top: 1px solid var(--line); }
 .dishes p { font-size: .875rem; color: var(--soft); } .food-mark { width: 1rem; height: 1rem; align-self: start; margin-top: .25rem; }
 .about { display: flex; flex-wrap: wrap; gap: 0 .9rem; align-items: center; } .spice { display: inline-flex; gap: 3px; } .spice i { width: .45rem; height: .45rem; border-radius: 50%; border: 1px solid var(--edge); } .spice .on { background: #d9480f; border-color: #d9480f; }
+.waiting { opacity: .75; } .waiting small { color: var(--soft); } .hold { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; border: 1px solid var(--blue); border-radius: 10px; background: #edf0fb; padding: .5rem .75rem; } .hold span { flex: 1 1 8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.extras { border-top: 1px solid var(--line); padding-top: .75rem; display: grid; gap: .5rem; } .extras h3 small { margin-left: .5rem; color: var(--soft); font: 400 .85rem ui-sans-serif, system-ui, sans-serif; } .extras ul { display: grid; gap: .6rem; }
+.extras li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .6rem; align-items: center; } .extras li p { font-size: .85rem; color: var(--soft); } .extras li button { min-height: 2.25rem; } .extras a { color: inherit; }
 .thinking { display: flex; align-items: center; gap: .6rem; color: var(--soft); } .thinking img { width: 1.75rem; height: 1.75rem; }
 @media (prefers-reduced-motion: no-preference) { .thinking img { animation: rub .7s ease-in-out infinite alternate; } @keyframes rub { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } } }
 .problem button { margin-top: .6rem; }

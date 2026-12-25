@@ -152,13 +152,21 @@ The API only returns places and times. The page works out the position from the 
 | `get_menu` | `restaurant_id` | Safe dishes, plus blocked dishes with the reason | Unknown id |
 | `add_to_cart` | `dish_id`, `quantity`, extra allergens to avoid | Updated cart | Allergen, diet, closed, or a second restaurant |
 | `update_cart_item` | `dish_id`, `quantity` (0 removes) | Updated cart | Same as above |
+| `get_suggestions` | extra allergens to avoid | Up to three safe dishes, each with its reasons, and the hour and weather they are based on | |
 | `view_cart` | | Items, total, ETA, warnings | |
 | `preview_order` | optional `max_total` | Summary and `confirmation_id` | Empty cart, any rule broken, over `max_total` |
 | `place_order` | `confirmation_id` | Order, or a request for a second confirmation | See [checkout](#checkout) |
 | `track_order` | `order_id` | Status, history, ETA | Not this user's order |
 | `cancel_order` | `order_id` | Cancelled order | Already being prepared |
 
-`update_cart_item` is our only addition to the required tools. Without it, "make it two" and "remove that" would have to be faked with `add_to_cart`.
+Two tools are our own additions. Without `update_cart_item`, "make it two" and "remove that" would have to be faked with `add_to_cart`.
+
+**`get_suggestions`** (bonus) is one tool for the hour and the weather, because one dish can suit both. Code picks the dishes and a model only words them:
+
+- With dishes in the cart, only the same restaurant counts, and only what completes the meal: a vada with a dosa, rice with a curry. With an empty cart, it offers first ideas from the whole city.
+- Every dish passes the same policy as a search. One that breaks the usual budget comes last and says so.
+- The hour is India's. The weather comes from Open-Meteo, is kept for 15 minutes for each city, and may take 1.5 seconds. If it fails, the hour alone decides.
+- Which dish suits what is a small table in `suggest.py`, because the dataset does not say. A test fails if a dish name of the dataset is missing there.
 
 Refusals are tool results marked `isError`, with a stable `code`, a plain message and a suggested next step, so a model can recover instead of retrying blindly.
 
@@ -179,6 +187,8 @@ Refusals are tool results marked `isError`, with a stable `code`, a plain messag
 - Uses the MCP tools and nothing else to read the catalogue or change a cart.
 - Keeps conversation history, so "swap the paneer for something less spicy" resolves against the current cart.
 - Shows each tool call as a readable line, for example "Searched Bengaluru for spicy veg under ₹300: 5 found".
+- Asks before another restaurant's dish replaces the cart, with a button for each answer.
+- Gives people time. A message waits 1.2 seconds, and what is written meanwhile joins it. A yes to an order waits 5 seconds in plain sight, and as long as something is being typed. `web/src/ui/outbox.ts` holds this. It is comfort, not a safety rule.
 - Refreshes the cart panel after every tool result, and streams order status with server-sent events.
 
 How a turn works, when Genie asks and when it acts, its tools, limits and models are in [AGENT.md](AGENT.md).
@@ -191,7 +201,7 @@ How a turn works, when Genie asks and when it acts, its tools, limits and models
 | Green, red and amber only for allowed, refused and "needs you" | Colour always carries meaning, and always comes with a word or icon |
 | Monospaced, equal-width digits for prices, times and ids | Totals line up and are easy to compare |
 | Header facts: city, diet, allergens, budget, audit trail intact. The latest answer names its model | The state of the system is visible at a glance |
-| Decision list with a reason on each row | The readable tool trace (G1). Code writes each line from the tool's real answer, so the model cannot claim something that did not happen. It is open while Genie works, then folds into one line that still counts refusals |
+| Decision list with a reason on each row | The readable tool trace (G1). Code writes each line from the tool's real answer, so the model cannot claim something that did not happen. Each line names the MCP tool, and a preview or an order shows the start of its id. It is open while Genie works, then folds into one line that still counts refusals |
 | Dish cards under an answer | Easier to compare than a sentence. A card appears only for a dish the answer names, and its price, spice level and time come from the tool, so a wrong number in the text cannot reach a card |
 | Our own drawings: rider, restaurant, home and a lamp | The one playful part. The same pictures appear on the sign-in page, in an empty chat and on the map |
 | "Try again" after a failure | Repeating "add a dosa" could add a second one. If some steps already ran, it asks Genie to go on instead |

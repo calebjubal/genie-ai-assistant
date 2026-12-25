@@ -25,21 +25,27 @@ Genie asks one question when either is true:
 1. The message refers to something that does not exist, such as "make it two" with an empty cart.
 2. It gives nothing to search on: no dish, cuisine, taste, meal or price ("something nice").
 
-Otherwise it acts and states its assumption. The model makes this choice, from the rule above and the real cart. It asks at most once per request: code notices when its last message was only a question, and tells it to act this time. If the answer is still vague, it proposes something and lets the user correct it.
+Otherwise it acts and states its assumption. The model makes this choice, from the rule above and the real cart. The clearest case is decided in code: if the cart is empty and a message holds only words such as "something", "nice" and "hungry", the model gets no tools for that turn and has to ask. Models told so in words searched for "nice food" instead. It asks at most once per request: code notices when its last message was only a question, and tells it to act this time. If the answer is still vague, it proposes something and lets the user correct it.
+
+**Another restaurant's cart.** An order comes from one restaurant. If the user picks a dish from another one, Genie asks whether to start a new cart, and the page shows both answers as buttons. Code removes `replace_cart` from the model's call until the user was asked and did not say no, or asked for a new cart in their own words.
+
+**Sides.** With the first summary, Genie may mention one side from `get_suggestions`, as an offer and not as a second question. It never adds one by itself.
 
 One request needs no choice. When a button on the page asks for the order summary, code makes `preview_order` the first step. A model once answered from an old summary in the chat instead.
 
 ## Tools
 
-Genie has the nine MCP tools and nothing else. It has no database access, no web access and no private way around a rule.
+Genie has the ten MCP tools and nothing else. It has no database access, no web access and no private way around a rule.
 
 | Tool | Effect | What it cannot do |
 |---|---|---|
-| `search_restaurants`, `get_menu`, `view_cart`, `track_order` | Reads | Show an unsafe dish as orderable, or return a restaurant's raw description |
-| `add_to_cart`, `update_cart_item` | Changes the cart, can be undone | Add a dish that breaks diet, allergens, city or opening. Genie may add a dish only once per message |
+| `search_restaurants`, `get_menu`, `get_suggestions`, `view_cart`, `track_order` | Reads | Show an unsafe dish as orderable, or return a restaurant's raw description |
+| `add_to_cart`, `update_cart_item` | Changes the cart, can be undone | Add a dish that breaks diet, allergens, city or opening. Genie may add a dish only once per message, and replace another restaurant's cart only after the user agreed |
 | `preview_order` | Issues a confirmation id | Order anything |
 | `place_order` | Final | Run without a "yes" to the preview the user saw. The model is not even offered it otherwise |
 | `cancel_order` | Final | Cancel once the restaurant is preparing the order |
+
+Calls that a model makes at the same moment run one after another. Otherwise a preview could look at the cart before the dish is in it.
 
 ## Models
 

@@ -7,6 +7,11 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 ## Unreleased
 
 ### Added
+- **Suggestions by hour and weather (bonus), as the MCP tool `get_suggestions`.** With a cart, it finds what goes with it in the same restaurant. Without one, it offers first ideas. The cart panel shows them with an "Add" button, and Genie mentions at most one side. The dataset has no drinks, so none are suggested.
+- **Time to finish (M4).** Messages written close together become one, and Genie can be written to while it answers. After a yes there are five seconds to say "wait". Typing holds the order back.
+- **A question before a cart is lost (M4).** A dish from another restaurant now brings two buttons: start a new cart, or keep this one. Code makes sure that the user was asked.
+- **Tool names in the chat (G1).** Every step names its MCP tool, and a preview or an order shows the start of its id.
+- A test that counts orders at every step and finds exactly one, after the confirmed yes (M3).
 - **A simulated rider on a map (G3).** "Rider assigned" is now a step between "Being prepared" and "Out for delivery". The rider goes to the restaurant, picks up the food and brings it. The API still has the five statuses of the brief. A dotted curve links the restaurant and the home until pickup. Then the road appears, and its dark part shrinks as the rider gets closer. The rider and both pins are our own drawings. The map is a sketch, or a Google street map with live traffic when a key is set. If Google refuses the key, the sketch takes over; this was tried with a wrong key. A real Demo Key works too.
 - **A pin for your home (M1).** With a Google key, the profile can find your typed address and lets you mark your home there. Delivery times use the pin. Moving the pin after a preview voids that preview.
 - **Evals (M6).** `npm run eval` plays the 40 sample intents and 12 longer conversations against Genie, with a real model and the real tools. It counts success, broken rules, tool calls, time and cost. Code decides whether a conversation passed, not another model. The results are in the [README](README.md#eval-results).
@@ -27,6 +32,9 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - The dataset now lives in one git-ignored `data` folder, so a new dataset file cannot be committed by accident. `eeeedba`
 
 ### Fixed
+- "Something nice" gets one question again (M4). With the new tool at hand, models offered dishes without asking. Code now decides this case.
+- Tool calls made at the same moment run in order. A suggestion had looked at the cart before the dish was in it.
+- An allergy mentioned late no longer adds the same dish a second time.
 - **An old order summary repeated as if it were new (M4).** A backup model answered "Order this" with a summary from earlier in the chat, for another dish. Nothing could be ordered from it, but it was wrong. The button now always runs the real check first, in code.
 - "Make it two" was argued with when two dishes cost more than the usual budget (M4). A lighter model had used that budget as a limit for the whole order. It is a preference, and the instructions now say so.
 - The GitHub workflow never got as far as the tests. Its download step was too old for the SHA-256 commit ids of this repository.

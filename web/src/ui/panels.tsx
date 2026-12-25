@@ -1,8 +1,8 @@
 "use client";
 /** Everything beside the chat: the cart, live tracking (G3) and the way to other assistants. */
 import { useEffect, useState } from "react";
-import { rupees, STATUS_WORDS } from "@/genie/trace";
-import type { Cart, Order } from "@/genie/types";
+import { momentWords, rupees, STATUS_WORDS } from "@/genie/trace";
+import type { Cart, Order, Suggestions } from "@/genie/types";
 import { TripMap, useTrip } from "./map";
 import { messageOf, request } from "./request";
 import { minutesLeft } from "./trip";
@@ -10,11 +10,39 @@ import { minutesLeft } from "./trip";
 // The same limit as MAX_QUANTITY in the API, which has the last word.
 const MOST_OF_ONE = 50;
 
+/** What goes with the cart, or a first idea (bonus). Asked again only when the cart is a different one. */
+function Extras({ cart, busy, onAdd }: { cart: Cart; busy: boolean; onAdd: (dishId: string) => void }) {
+  const [found, setFound] = useState<Suggestions | null>(null);
+  const contents = JSON.stringify([cart.items.map((item) => [item.dish_id, item.quantity]), cart.avoiding_allergens]);
+  useEffect(() => {
+    let current = true;
+    // Only an extra: if it fails, the cart is simply shown without it.
+    request<Suggestions>("/api/suggestions").then((answer) => current && setFound(answer), () => current && setFound(null));
+    return () => { current = false; };
+  }, [contents]);
+  if (!found?.suggestions.length || found.goes_with_cart !== cart.items.length > 0) return null;
+  return (
+    <div className="extras">
+      <h3>{found.goes_with_cart ? "Goes well with this" : "Good for right now"}<small>{momentWords(found.moment)}</small></h3>
+      <ul>
+        {found.suggestions.slice(0, 2).map((dish) => (
+          <li key={dish.dish_id}>
+            <div><b>{dish.name}</b><p>{found.goes_with_cart ? dish.because.join(", ") : `${dish.restaurant.name}: ${dish.because.join(", ")}`}</p></div>
+            <b className="figure">{rupees(dish.price)}</b>
+            <button disabled={busy} aria-label={`Add ${dish.name}`} onClick={() => onAdd(dish.dish_id)}>Add</button>
+          </li>
+        ))}
+      </ul>
+      {found.moment.weather && <p className="facts">Weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></p>}
+    </div>
+  );
+}
+
 export function CartPanel({ cart, onChanged }: { cart: Cart | null; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   /** The API checks every change again, just as it does for an assistant (M5). */
-  async function change(method: "PATCH" | "DELETE", path: string, body?: unknown) {
+  async function change(method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown) {
     setBusy(true);
     setProblem(null);
     await request(path, method, body).catch((error) => setProblem(messageOf(error)));
@@ -44,6 +72,7 @@ export function CartPanel({ cart, onChanged }: { cart: Cart | null; onChanged: (
           <p className="total"><span>Total{cart.eta_minutes && <small>about {cart.eta_minutes} min</small>}</span><b className="figure">{rupees(cart.total)}</b></p>
         </>
       )}
+      {cart && <Extras cart={cart} busy={busy} onAdd={(dish_id) => change("POST", "/api/cart/items", { dish_id })} />}
       {problem && <p className="problem" role="alert">{problem}</p>}
       {cart?.warnings.map((warning) => <p key={warning} className="note">{warning}</p>)}
       {!!cart?.avoiding_allergens.length && <p className="quiet">Keeping out: {cart.avoiding_allergens.join(", ").replaceAll("_", " ")}</p>}

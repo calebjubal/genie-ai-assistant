@@ -1,5 +1,5 @@
 /** One readable line for each tool call (G1), written from the tool's real answer and not by the model. */
-import type { Cart, Order, Preview, ToolCall } from "./types";
+import type { Cart, Order, Preview, Suggestions, ToolCall } from "./types";
 
 export type Line = { verdict: "working" | "done" | "refused" | "needs you"; text: string };
 export const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
@@ -8,6 +8,7 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 const WORKING: Record<string, string> = {
   search_restaurants: "Searching",
   get_menu: "Reading a menu",
+  get_suggestions: "Looking at the hour and the weather",
   add_to_cart: "Adding to the cart",
   update_cart_item: "Changing the cart",
   view_cart: "Looking at the cart",
@@ -16,6 +17,16 @@ const WORKING: Record<string, string> = {
   track_order: "Looking up the order",
   cancel_order: "Cancelling the order",
 };
+
+/** Ids are long. The start is enough to recognise one in two places. */
+const short = (id: string) => `${id.slice(0, 10)}…`;
+const SKY = { rain: "raining", hot: "hot", cold: "cold", mild: "" };
+
+/** "tea time, 24° and raining" */
+export function momentWords({ part_of_day: part, weather }: Suggestions["moment"]): string {
+  if (!weather) return part;
+  return `${part}, ${weather.temperature_c}°${SKY[weather.sky] && ` and ${SKY[weather.sky]}`}`;
+}
 
 function search(input: Record<string, unknown>, output: any): string {
   const { city, avoiding_allergens: avoiding = [], max_price: price } = output.applied;
@@ -40,6 +51,10 @@ export function describe({ tool, input, output }: ToolCall): Line {
       const blocked = menu.blocked_dishes.length ? `, ${menu.blocked_dishes.length} blocked for you` : "";
       return done(`Read the menu of ${menu.restaurant.name}: ${count(menu.dishes.length, "dish", "dishes")}${blocked}`);
     }
+    case "get_suggestions": {
+      const { moment, suggestions, goes_with_cart: side } = output as unknown as Suggestions;
+      return done(`It is ${momentWords(moment)}: ${suggestions.length ? count(suggestions.length, side ? "side" : "idea") : "nothing"} that ${suggestions.length > 1 ? "fit" : "fits"}`);
+    }
     case "add_to_cart":
       return done(`Added ${dish?.name ?? "a dish"}. Now ${dish?.quantity ?? 1} in the cart, ${rupees(cart.total)} in total`);
     case "update_cart_item":
@@ -47,10 +62,10 @@ export function describe({ tool, input, output }: ToolCall): Line {
     case "view_cart":
       return done(cart.items.length ? `Looked at the cart: ${count(cart.items.length, "dish", "dishes")}, ${rupees(cart.total)}` : "Looked at the cart: it is empty");
     case "preview_order":
-      return { verdict: "needs you", text: `Checked the order: ${rupees(cart.total)}, ${count((output as unknown as Preview).checks_passed.length, "check")} passed` };
+      return { verdict: "needs you", text: `Checked the order: ${rupees(cart.total)}, ${count((output as unknown as Preview).checks_passed.length, "check")} passed, confirmation ${short((output as unknown as Preview).confirmation_id)} issued` };
     case "place_order":
       if (output.status === "needs_second_confirmation") return { verdict: "needs you", text: `Not placed yet. ${rupees(output.total as number)} is above ₹2,000, so it needs a second yes` };
-      return done(`Placed the order with ${(output.order as Order).restaurant.name}`);
+      return done(`Placed ${short((output.order as Order).order_id)} on your yes to ${short(String(input.confirmation_id))}, with ${(output.order as Order).restaurant.name}`);
     case "track_order":
       return done(`The order is ${STATUS_WORDS[order.status].toLowerCase()}`);
     case "cancel_order":

@@ -205,7 +205,8 @@ Built with the official TypeScript SDK. Every input and result is typed, and the
 | `search_restaurants` | Finds open restaurants with dishes that suit the user. Explains why if there are none |
 | `get_menu` | Lists a restaurant's safe dishes, and which are blocked and why |
 | `add_to_cart` | Adds a dish. Refuses allergens, diet conflicts and closed restaurants |
-| `update_cart_item` | Changes a quantity or removes a dish. Our one addition to the required tools |
+| `update_cart_item` | Changes a quantity or removes a dish. Our addition to the required tools |
+| `get_suggestions` | What suits the hour and the weather, or what goes with the cart. Also our addition |
 | `view_cart` | Shows items, total and ETA |
 | `preview_order` | Checks everything and returns a `confirmation_id`, valid for 10 minutes |
 | `place_order` | Orders, using that `confirmation_id`. Above ₹2,000 it asks for a second confirmation |
@@ -240,6 +241,15 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 | G3 | Live order tracking in the chat | Done, not deployed yet. The page was checked by hand | `test_http.py` for the stream |
 | G3 | Simulated rider on a map, with an optional home pin | Done, not deployed yet. The Google map, traffic, address search and pin were checked by hand with a free Demo Key. A live site needs a regular key | `test_trip.py`, `trip.test.ts` |
 
+### Bonus
+
+| Feature | Status | Proof |
+|---|---|---|
+| Suggestions by time of day and weather, as the MCP tool `get_suggestions` | Done, not deployed yet. Tried by hand with real weather | `test_suggest.py` |
+| Hinglish | Done, not deployed yet | The "hinglish" conversation in the [evals](#eval-results) |
+
+The dataset sells no drinks, so a coffee or a coke is never suggested. Sides are real dishes of the same restaurant. Weather comes from [Open-Meteo](https://open-meteo.com/), which gets only the position of the city centre. Set `WEATHER=false` in `commerce-api/.env` to use the time of day alone.
+
 ### Delivery
 
 | Item | Status |
@@ -273,6 +283,8 @@ Nothing failed.
 <!-- evals:end -->
 
 Two lines were added to the instructions after these runs, on 2026-12-25. The usual budget is not a limit for the whole order, because `gemini-3.1-flash-lite` had failed "make it two" that way. And old summaries must not be repeated. Six of the longer conversations were held again that day and passed, four of them before the budget line was added. The full run has not been repeated.
+
+More changed later that day: the suggestions tool, the question for an empty wish, and the question before a cart is replaced. Eleven of the twelve longer conversations and eight sample intents were then held with `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` or `gemini-3-flash-preview`. On the way, models searched for "something nice" instead of asking, asked twice instead of choosing, and doubled a dish after a late allergy. Each case passed on its last run, with no broken rule. The judge now also notices a doubled dish.
 
 The method, and why results are split by intent type, is in [ARCHITECTURE.md](ARCHITECTURE.md#evals).
 
@@ -333,3 +345,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Built the evals and their judge, ran them on three models, and split the documents by subject | Named the repositories to learn from, and moved the dataset into one folder | The first run failed three intents: twice no concrete alternative was named, and one Hinglish message was answered in English. The instructions were corrected. Because they were tuned on these same intents, new requests may do slightly worse |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Added the simulated rider, the map and the home pin | Asked for live tracking with real traffic, and for the rider to be a visible step between preparing and delivery | The first version hid the rider inside "Being prepared" and had no step of its own. A real model had also sent a dish id with a space in front, which was refused as unknown; the space is now ignored |
 | 2026-12-25 | Claude Code (Claude Opus 5.6) | Reworked the pages for phones, tablets and wide screens | Asked for a better design in several rounds, with our own drawings | On a phone, the cart had been left below the whole conversation. Trying an order there showed a backup model repeating an old summary; code now makes it check the cart first |
+| 2026-12-25 | Claude Code (Claude Opus 5.6) | Added suggestions by hour and weather, a question before a cart is replaced, a pause before messages and orders, and tool names in the chat | Asked for each of these, for the suggestions to be an MCP tool, and for sides that the store really sells | The model called three tools at once, so the suggestion looked at a cart that was still empty; calls now run in order. With the new tool at hand, models stopped asking about "something nice". Two wordings did not help, so code now decides when to ask |

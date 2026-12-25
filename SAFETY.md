@@ -66,6 +66,10 @@ The model is not offered `place_order` at all, unless Genie's **previous** messa
 - **Above ₹2,000** the first yes only returns a new id, which needs its own yes in the next message.
 - **A yes that got no answer** because every model was down can be repeated. Any other unanswered message may have asked for a change, so then Genie shows a new preview.
 
+**When an order is created.** Only `place_order` with a valid id creates one. A test counts orders after a preview, a made-up id, another user's id, a changed cart and an expired id: none. After the valid id: one. After using it again: still one.
+
+The page adds a pause of five seconds after a yes, with "Wait, not yet". A yes typed before the summary appeared is handed back instead of sent. These are for comfort: without them, the rules above still hold.
+
 The agent loop also adds a dish only once per message. A real model repeated the call and doubled the food. If the quantity is wrong, the model sets it with `update_cart_item`.
 
 ## Stopping and looking back
