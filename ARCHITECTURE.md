@@ -190,13 +190,14 @@ How a turn works, when Genie asks and when it acts, its tools, limits and models
 | Warm paper background, near-black ink, one blue accent, hairline borders | Food and prices stand out, not the chrome. Text has a contrast of at least 4.5:1, and anything to click or fill in has an outline of at least 3:1 |
 | Green, red and amber only for allowed, refused and "needs you" | Colour always carries meaning, and always comes with a word or icon |
 | Monospaced, equal-width digits for prices, times and ids | Totals line up and are easy to compare |
-| Header facts: city, diet, allergens, budget, audit trail intact. Each answer names its model | The state of the system is visible at a glance |
+| Header facts: city, diet, allergens, budget, audit trail intact. The latest answer names its model | The state of the system is visible at a glance |
 | Decision list with a reason on each row | The readable tool trace (G1). Code writes each line from the tool's real answer, so the model cannot claim something that did not happen. It is open while Genie works, then folds into one line that still counts refusals |
 | Dish cards under an answer | Easier to compare than a sentence. A card appears only for a dish the answer names, and its price, spice level and time come from the tool, so a wrong number in the text cannot reach a card |
 | Our own drawings: rider, restaurant, home and a lamp | The one playful part. The same pictures appear on the sign-in page, in an empty chat and on the map |
 | "Try again" after a failure | Repeating "add a dosa" could add a second one. If some steps already ran, it asks Genie to go on instead |
 | A visible "Disconnect all", in the window that connects assistants | Calls `DELETE /api/tokens`, which cuts off every outside assistant |
 | Timeline with a "now" marker | Live order tracking (G3). On a phone, a bar above the message box shows the status and leads to the map |
+| One layout that changes once, at 860 pixels | Wide screens show the chat beside the cart. Smaller ones show one at a time, with the message box always there, so the cart is never below a long conversation. The page itself never scrolls sideways, from 320 pixels up |
 
 ## Diagrams
 

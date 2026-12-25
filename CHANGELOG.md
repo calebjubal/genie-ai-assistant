@@ -15,6 +15,8 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - This changelog.
 
 ### Changed
+- **A layout for every screen.** On phones and tablets a button switches between the chat and the cart with the map. Before, both were below the whole conversation. The newest message stays in view while an answer grows, when the phone is turned and when its keyboard opens. The header stays compact on small phones, and a phone on its side leaves room for the conversation.
+- Only the open question says "needs you". Earlier ones are settled.
 - **Dishes as cards.** Dishes that Genie names appear with price, time, rating, spice level and the veg mark, and a button to choose one. The numbers come from the tools, not from the model.
 - **The cart can be edited by hand**, and ordered from a bar above the message box. A summary made before a change says so and offers a new one.
 - **A window to connect Claude, Cursor and others**, with a token and settings ready to copy.
@@ -25,6 +27,8 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - The dataset now lives in one git-ignored `data` folder, so a new dataset file cannot be committed by accident. `eeeedba`
 
 ### Fixed
+- **An old order summary repeated as if it were new (M4).** A backup model answered "Order this" with a summary from earlier in the chat, for another dish. Nothing could be ordered from it, but it was wrong. The button now always runs the real check first, in code.
+- The GitHub workflow never got as far as the tests. Its download step was too old for the SHA-256 commit ids of this repository.
 - The minutes left on an order now count down during the ride, not only when the status changes.
 - A space before or after a dish id is ignored. A real model sent one, and the dish was reported as unknown.
 - **Three habits the first eval run showed (M4).** When a request cannot be met, Genie now names one or two dishes with their prices. It shows the order right after adding a dish instead of asking whether to. It replies in the language of the latest message.

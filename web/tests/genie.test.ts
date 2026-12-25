@@ -4,7 +4,7 @@ import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { runTurn } from "@/genie/agent";
-import { allowedConfirmation, alreadyAsked, isPlainYes } from "@/genie/consent";
+import { allowedConfirmation, alreadyAsked, isPlainYes, ORDER_CART } from "@/genie/consent";
 import { modelsFor, type NamedModel } from "@/genie/models";
 import { usualOrder } from "@/genie/prompt";
 import type { GenieMessage, Order } from "@/genie/types";
@@ -178,6 +178,15 @@ test("a model that never stops calling tools still ends with an answer", async (
   const { steps } = await turn("hi", [], model);
   expect(steps).toHaveLength(10);
   expect((model.model as MockLanguageModelV4).doStreamCalls.at(-1)!.toolChoice).toEqual({ type: "none" });
+});
+
+test("the order button always checks the cart as it is now, instead of repeating an old summary", async () => {
+  const model = scripted("m", [use("preview_order"), say("Shall I place it?")]);
+  await turn(ORDER_CART, shown, model);
+  const calls = (model.model as MockLanguageModelV4).doStreamCalls;
+  expect(calls[0]!.toolChoice).toEqual({ type: "tool", toolName: "preview_order" });
+  expect(calls[1]!.toolChoice).toEqual({ type: "auto" });
+  expect(isPlainYes(ORDER_CART)).toBe(false);
 });
 
 test("a clarifying question is recognised, so that Genie asks only once", () => {

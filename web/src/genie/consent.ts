@@ -7,6 +7,12 @@
  */
 import { textOf, toolCalls, type GenieMessage, type Preview } from "./types";
 
+/**
+ * What the page's "Order this" buttons send. It only asks for the summary; a yes comes after it.
+ * agent.ts knows these words: a model once answered them with an older summary from the chat.
+ */
+export const ORDER_CART = "I want to order what is in my cart. Show me the order summary first.";
+
 const CHANGES_THE_CART = ["add_to_cart", "update_cart_item", "place_order", "cancel_order"];
 
 /** The confirmation id the user was asked about in Genie's last message, if there is one. */

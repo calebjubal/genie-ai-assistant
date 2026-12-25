@@ -8,7 +8,7 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import { convertToModelMessages, dynamicTool, isStepCount, streamText, type ToolSet } from "ai";
 import { callApi, type Caller } from "../mcp/api";
 import { serveMcp } from "../mcp/server";
-import { allowedConfirmation, alreadyAsked } from "./consent";
+import { allowedConfirmation, alreadyAsked, ORDER_CART } from "./consent";
 import { modelChain, type NamedModel } from "./models";
 import { instructionsFor } from "./prompt";
 import type { AnswerFacts, Cart, GenieMessage, Order, Profile } from "./types";
@@ -107,6 +107,8 @@ export async function runTurn({ caller, history, text, models }: Turn) {
     activeTools: allowed,
     stopWhen: isStepCount(MAX_STEPS),
     prepareStep: ({ steps }) => {
+      // A button asked for the summary, so there is nothing to decide: check the cart as it is now.
+      if (steps.length === 0 && text.trim() === ORDER_CART) return { toolChoice: { type: "tool" as const, toolName: "preview_order" } };
       const lastTwo = steps.slice(checkedUpTo).slice(-2);
       const bad = lastTwo.filter((step) => step.toolCalls.some((call) => call.invalid || malformed.has(call.toolCallId)));
       if (bad.length === 2) {

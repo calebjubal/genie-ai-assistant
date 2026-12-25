@@ -27,6 +27,8 @@ Genie asks one question when either is true:
 
 Otherwise it acts and states its assumption. The model makes this choice, from the rule above and the real cart. It asks at most once per request: code notices when its last message was only a question, and tells it to act this time. If the answer is still vague, it proposes something and lets the user correct it.
 
+One request needs no choice. When a button on the page asks for the order summary, code makes `preview_order` the first step. A model once answered from an old summary in the chat instead.
+
 ## Tools
 
 Genie has the nine MCP tools and nothing else. It has no database access, no web access and no private way around a rule.

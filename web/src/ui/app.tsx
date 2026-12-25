@@ -43,6 +43,8 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
   const [provider, setProvider] = useState<string>();
   const [editing, setEditing] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  // Only matters on a small screen, where the cart and the map take the place of the chat. Wide screens show both.
+  const [aside, setAside] = useState(false);
   const order = useLiveOrder(orderId);
 
   const refresh = useCallback(() => {
@@ -67,8 +69,10 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
     );
   }, []);
 
+  const startOver = () => { setTalk(newTalk()); setAside(false); };
+  const inCart = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
   return (
-    <div className="page">
+    <div className={aside ? "page show-aside" : "page"}>
       <header>
         <h1><img src="/map/lamp.svg" alt="" />Twiggy Genie</h1>
         <ul className="rules" aria-label="What Genie keeps to">
@@ -79,7 +83,8 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
           {intact !== null && <li className={intact ? "ok" : "refused"} title="Every action is written to a log that shows if it was changed later">{intact ? "✓ record intact" : "✕ record changed"}</li>}
         </ul>
         <div className="buttons">
-          <button onClick={() => setTalk(newTalk())}>New chat</button>
+          <button className="new-chat" onClick={startOver}>New chat</button>
+          <button className="to-aside" aria-controls="aside" aria-expanded={aside} onClick={() => setAside(!aside)}>{aside ? "Chat" : <>Cart{inCart > 0 && <b className="count">{inCart}</b>}</>}</button>
           <button popoverTarget="menu">Menu</button>
         </div>
         {/* A native popover: Escape and a click outside close it, with no code of ours. The entries only
@@ -92,6 +97,7 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
               </select>
             </label>
           )}
+          <button className="new-chat-entry" popoverTarget="menu" popoverTargetAction="hide" onClick={startOver}>New chat</button>
           <button popoverTarget="menu" popoverTargetAction="hide" onClick={() => setEditing(true)}>Edit profile</button>
           <button popoverTarget="menu" popoverTargetAction="hide" onClick={() => setConnecting(true)}>Connect an assistant</button>
           <button popoverTarget="menu" popoverTargetAction="hide" onClick={() => request("/api/auth/logout", "POST").finally(reloadProfile)}>Log out</button>
@@ -99,8 +105,8 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
       </header>
       {editing && <ProfileDialog profile={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); void reloadProfile(); refresh(); }} />}
       {connecting && <ConnectDialog onClose={() => setConnecting(false)} />}
-      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} cart={cart} name={profile.name} onToolResult={refresh} /> : <section className="chat" aria-busy />}
-      <aside>
+      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} cart={cart} name={profile.name} onToolResult={refresh} onSend={() => setAside(false)} onTrack={() => setAside(true)} /> : <section className="chat" aria-busy />}
+      <aside id="aside" aria-label="Cart and orders">
         {models?.length === 0 && <p className="problem" role="alert">Genie has no LLM key yet. Add one to web/.env and restart.</p>}
         {/* Food on its way comes first. Afterwards the next cart matters more. */}
         {order && isActive(order) && <OrderPanel key={order.order_id} order={order} />}
