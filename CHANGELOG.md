@@ -28,6 +28,7 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 
 ### Fixed
 - **An old order summary repeated as if it were new (M4).** A backup model answered "Order this" with a summary from earlier in the chat, for another dish. Nothing could be ordered from it, but it was wrong. The button now always runs the real check first, in code.
+- "Make it two" was argued with when two dishes cost more than the usual budget (M4). A lighter model had used that budget as a limit for the whole order. It is a preference, and the instructions now say so.
 - The GitHub workflow never got as far as the tests. Its download step was too old for the SHA-256 commit ids of this repository.
 - The minutes left on an order now count down during the ride, not only when the status changes.
 - A space before or after a dish id is ignored. A real model sent one, and the dish was reported as unknown.

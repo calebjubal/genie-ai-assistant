@@ -272,6 +272,8 @@ Every conversation is held with a real model through Genie's own loop, with a ne
 Nothing failed.
 <!-- evals:end -->
 
+Two lines were added to the instructions after these runs, on 2026-12-25. The usual budget is not a limit for the whole order, because `gemini-3.1-flash-lite` had failed "make it two" that way. And old summaries must not be repeated. Six of the longer conversations were held again that day and passed, four of them before the budget line was added. The full run has not been repeated.
+
 The method, and why results are split by intent type, is in [ARCHITECTURE.md](ARCHITECTURE.md#evals).
 
 ## Dataset
