@@ -38,7 +38,12 @@ class Option:
     eta: int
 
 
-def _describe_dish(dish: Dish, eta: int) -> DishView:
+def base_name(name: str) -> str:
+    """ "Masala Dosa (Large)" and "Masala Dosa (Regular)" are one dish in two sizes."""
+    return re.sub(r" \((Regular|Large|Special|Combo)\)$", "", name)
+
+
+def describe_dish(dish: Dish, eta: int) -> DishView:
     return DishView(
         dish_id=dish.id,
         name=dish.name,
@@ -71,7 +76,7 @@ def _describe_restaurant(place: Restaurant, travel: int) -> RestaurantView:
     )
 
 
-def _load_eater(db: Session, ctx: Ctx, extra: Iterable[str] = ()) -> tuple[User, Eater]:
+def load_eater(db: Session, ctx: Ctx, extra: Iterable[str] = ()) -> tuple[User, Eater]:
     user, cart = db.execute(select(User, Cart).join(Cart).where(User.id == ctx.user_id)).one()
     allergens = normalise_allergens([*user.allergens, *cart.avoid_allergens, *extra])
     return user, Eater(user.diet, allergens, user.city)
@@ -101,7 +106,7 @@ def _misses(applied: AppliedFilters, option: Option) -> list[str]:
 def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
     phrase = parse_query(asked.query)
     with ctx.sessions() as db:
-        user, eater = _load_eater(db, ctx, [*asked.avoid_allergens, *phrase.avoid])
+        user, eater = load_eater(db, ctx, [*asked.avoid_allergens, *phrase.avoid])
         rows = db.execute(select(Dish, Restaurant).join(Restaurant).where(Restaurant.city == eater.city)).all()
 
     applied = AppliedFilters(
@@ -164,7 +169,7 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
     )
     alternatives = [
         Alternative(
-            **_describe_dish(option.dish, option.eta).model_dump(),
+            **describe_dish(option.dish, option.eta).model_dump(),
             restaurant=RestaurantRef(restaurant_id=option.restaurant.id, name=option.restaurant.name),
             differs_because=why,
         )
@@ -212,7 +217,7 @@ def _group(options: list[Option], limit: int) -> list[RestaurantMatch]:
         RestaurantMatch(
             **_describe_restaurant(group[0].restaurant, group[0].travel).model_dump(),
             matching_dishes=len(group),
-            dishes=[_describe_dish(option.dish, option.eta) for option in group[:3]],
+            dishes=[describe_dish(option.dish, option.eta) for option in group[:3]],
         )
         for group in list(by_restaurant.values())[:limit]
     ]
@@ -222,8 +227,7 @@ def _distinct(ranked: list[tuple[Option, list[str]]]) -> list[tuple[Option, list
     """Three sizes of the same dish are not three alternatives."""
     first: dict[str, tuple[Option, list[str]]] = {}
     for option, why in ranked:
-        name = re.sub(r" \((Regular|Large|Special|Combo)\)$", "", option.dish.name)
-        first.setdefault(name, (option, why))
+        first.setdefault(base_name(option.dish.name), (option, why))
     return list(first.values())
 
 
@@ -243,7 +247,7 @@ def _explain(reason: EmptyReason, eater: Eater, is_open: list[Option]) -> str:
 
 def get_menu(ctx: Ctx, restaurant_id: str) -> MenuView | Refusal:
     with ctx.sessions() as db:
-        user, eater = _load_eater(db, ctx)
+        user, eater = load_eater(db, ctx)
         place = db.get(Restaurant, restaurant_id)
         if place is None:
             message = f"There is no restaurant {restaurant_id}."
@@ -256,7 +260,7 @@ def get_menu(ctx: Ctx, restaurant_id: str) -> MenuView | Refusal:
         restaurant=_describe_restaurant(place, travel),
         can_order=not place_problems,
         cannot_order_because=[problem.message for problem in place_problems],
-        dishes=[_describe_dish(d, order_eta([d.prep_minutes], travel)) for d, problems in judged if not problems],
+        dishes=[describe_dish(d, order_eta([d.prep_minutes], travel)) for d, problems in judged if not problems],
         blocked_dishes=[
             BlockedDish(dish_id=dish.id, name=dish.name, reasons=[problem.message for problem in problems])
             for dish, problems in judged

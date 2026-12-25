@@ -181,6 +181,12 @@ class UpdateItemInput(BaseModel):
 PathId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")]
 
 
+class SuggestionsInput(BaseModel):
+    avoid_allergens: Annotated[Allergens, BeforeValidator(_split_commas)] = Field(
+        default=[], description="Allergies mentioned in chat, on top of the saved ones"
+    )
+
+
 class MenuInput(BaseModel):
     """The REST API takes this from the path. The MCP tool takes it as input."""
 
@@ -331,6 +337,32 @@ class MenuView(BaseModel):
     cannot_order_because: list[str]
     dishes: list[DishView]
     blocked_dishes: list[BlockedDish] = Field(description="Listed with a reason, so the gap can be explained")
+
+
+PartOfDay = Literal["breakfast", "lunch", "tea time", "dinner", "late night"]
+Sky = Literal["rain", "hot", "cold", "mild"]
+
+
+class Weather(BaseModel):
+    sky: Sky
+    temperature_c: int
+
+
+class Moment(BaseModel):
+    local_time: str = Field(description="In India, 24-hour clock")
+    part_of_day: PartOfDay
+    weather: Weather | None = Field(description="In the user's city. Null if the weather service did not answer")
+
+
+class Suggestion(DishView):
+    restaurant: RestaurantRef
+    because: list[str]
+
+
+class SuggestionsView(BaseModel):
+    moment: Moment
+    goes_with_cart: bool = Field(description="True: from the cart's restaurant. False: first ideas for an empty cart")
+    suggestions: list[Suggestion] = Field(description="Best first. May be empty")
 
 
 class CartLine(BaseModel):

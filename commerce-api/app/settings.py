@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     confirmation_ttl_minutes: float = Field(default=10, gt=0, le=60)
     sim_seconds_per_minute: float = Field(default=5, gt=0)
     eval_tokens_per_minute: int = Field(default=60, gt=0)
+    # Suggestions ask Open-Meteo about the weather in the user's city. Off: time of day only.
+    weather: bool = True
     demo_password: str | None = None
     dataset_dir: str = "../data"
     # Set by Vercel itself.

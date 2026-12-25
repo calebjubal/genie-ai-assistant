@@ -129,6 +129,8 @@ def _add(db: Session, ctx: Ctx, item: AddItemInput) -> CartView | Refusal:
                 Code.DIFFERENT_RESTAURANT,
                 f"The cart already has dishes from {loaded.restaurant.name}. An order comes from one restaurant.",
                 "Ask the user whether to start a new cart, then call again with replace_cart: true.",
+                # For an app that shows the choice as two buttons.
+                {"cart_restaurant": loaded.restaurant.name, "new_restaurant": restaurant.name},
             )
         db.execute(delete(CartItem).where(CartItem.user_id == ctx.user_id))
 

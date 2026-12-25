@@ -634,6 +634,178 @@
       ]
     }
   },
+  "get_suggestions": {
+    "input": {
+      "type": "object",
+      "properties": {
+        "avoid_allergens": {
+          "default": [],
+          "description": "Allergies mentioned in chat, on top of the saved ones",
+          "items": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "maxItems": 30,
+          "type": "array"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "$defs": {
+        "Moment": {
+          "properties": {
+            "local_time": {
+              "description": "In India, 24-hour clock",
+              "type": "string"
+            },
+            "part_of_day": {
+              "enum": [
+                "breakfast",
+                "lunch",
+                "tea time",
+                "dinner",
+                "late night"
+              ],
+              "type": "string"
+            },
+            "weather": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Weather"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In the user's city. Null if the weather service did not answer"
+            }
+          },
+          "required": [
+            "local_time",
+            "part_of_day",
+            "weather"
+          ],
+          "type": "object"
+        },
+        "RestaurantRef": {
+          "properties": {
+            "restaurant_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "restaurant_id",
+            "name"
+          ],
+          "type": "object"
+        },
+        "Suggestion": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "price": {
+              "type": "integer"
+            },
+            "veg_type": {
+              "type": "string"
+            },
+            "jain_friendly": {
+              "type": "boolean"
+            },
+            "spice_level": {
+              "type": "integer"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "eta_minutes": {
+              "description": "Prep time plus travel",
+              "type": "integer"
+            },
+            "restaurant": {
+              "$ref": "#/$defs/RestaurantRef"
+            },
+            "because": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "price",
+            "veg_type",
+            "jain_friendly",
+            "spice_level",
+            "allergens",
+            "rating",
+            "eta_minutes",
+            "restaurant",
+            "because"
+          ],
+          "type": "object"
+        },
+        "Weather": {
+          "properties": {
+            "sky": {
+              "enum": [
+                "rain",
+                "hot",
+                "cold",
+                "mild"
+              ],
+              "type": "string"
+            },
+            "temperature_c": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "sky",
+            "temperature_c"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "moment": {
+          "$ref": "#/$defs/Moment"
+        },
+        "goes_with_cart": {
+          "description": "True: from the cart's restaurant. False: first ideas for an empty cart",
+          "type": "boolean"
+        },
+        "suggestions": {
+          "description": "Best first. May be empty",
+          "items": {
+            "$ref": "#/$defs/Suggestion"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "moment",
+        "goes_with_cart",
+        "suggestions"
+      ]
+    }
+  },
   "add_to_cart": {
     "input": {
       "type": "object",

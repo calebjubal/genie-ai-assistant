@@ -50,11 +50,11 @@ test.each([
   expect(response.headers.get("www-authenticate")).toContain("Bearer");
 });
 
-test("offers exactly the nine tools, fully typed, with no way to override a rule", async () => {
+test("offers exactly the ten tools, fully typed, with no way to override a rule", async () => {
   const { client } = await twiggy();
   const { tools } = await client.listTools();
   expect(tools.map((tool) => tool.name).sort()).toEqual([
-    "add_to_cart", "cancel_order", "get_menu", "place_order", "preview_order", "search_restaurants", "track_order", "update_cart_item", "view_cart",
+    "add_to_cart", "cancel_order", "get_menu", "get_suggestions", "place_order", "preview_order", "search_restaurants", "track_order", "update_cart_item", "view_cart",
   ]);
   const inputs = tools.flatMap((tool) => Object.keys(tool.inputSchema.properties ?? {}));
   expect(inputs.filter((name) => /force|override|address|user|skip|approved/i.test(name))).toEqual([]);

@@ -36,6 +36,12 @@ def _settings() -> Iterator[None]:
     patch.undo()
 
 
+@pytest.fixture(autouse=True)
+def _no_weather(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests must not depend on today's rain, nor call another company's service."""
+    monkeypatch.setattr("app.domain.suggest.weather_in", lambda city: None)
+
+
 @pytest.fixture(scope="session")
 def sessions(_settings: None) -> Iterator[Sessions]:
     """A real Postgres server in a temporary folder, filled from the dataset."""
