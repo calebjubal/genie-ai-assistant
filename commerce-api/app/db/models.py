@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, Index, Text, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, Index, Text, false, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -26,14 +26,18 @@ def _owner(**kwargs: Any) -> Mapped[UUID]:
 class User(Base):
     __tablename__ = "users"
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    # Null for users created by the eval token endpoint, who never log in.
+    # Null for visitors, and for users created by the eval token endpoint, who never log in.
     email: Mapped[str | None] = mapped_column(unique=True)
     password_hash: Mapped[str | None]
+    # A visitor who has not signed up. They can fill a cart and talk to Genie, but not order.
+    is_guest: Mapped[bool] = mapped_column(default=False, server_default=false())
     name: Mapped[str]
     diet: Mapped[str]
     allergens: Mapped[list[str]]
     city: Mapped[str]
+    # The one line that orders and assistants use. The parts are only kept to edit it again.
     address: Mapped[str]
+    address_parts: Mapped[dict[str, Any] | None]
     lat: Mapped[float]
     lng: Mapped[float]
     default_budget: Mapped[int | None]

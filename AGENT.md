@@ -12,6 +12,7 @@ How Genie works inside: the loop, the tools, the models and the limits. Its plac
 | File in `web/src/genie/` | Its one job |
 |---|---|
 | `agent.ts` | The loop: tools, steps, and what is refused before it reaches a tool |
+| `signup.ts` | What a visitor wrote about themselves, and when the sign-up form opens |
 | `consent.ts` | Whether this message is a "yes", and to which order |
 | `prompt.ts` | What the model is told. No safety rule depends on it |
 | `models.ts` | Which model answers, and what happens when it cannot |
@@ -35,7 +36,7 @@ One request needs no choice. When a button on the page asks for the order summar
 
 ## Tools
 
-Genie has the ten MCP tools and nothing else. It has no database access, no web access and no private way around a rule.
+Genie has the ten MCP tools and, for a visitor, `start_sign_up`. That one only shows a form and calls nothing. It has no database access, no web access and no private way around a rule.
 
 | Tool | Effect | What it cannot do |
 |---|---|---|
@@ -44,6 +45,14 @@ Genie has the ten MCP tools and nothing else. It has no database access, no web 
 | `preview_order` | Issues a confirmation id | Order anything |
 | `place_order` | Final | Run without a "yes" to the preview the user saw. The model is not even offered it otherwise |
 | `cancel_order` | Final | Cancel once the restaurant is preparing the order |
+
+**A visitor who orders.** The API refuses the preview with `ACCOUNT_NEEDED`. Genie then calls `start_sign_up` with what the visitor wrote about themselves, and the page shows the form under the answer. Three things are decided in code:
+
+- The form opens on the refusal alone, so a model that forgets the tool blocks nobody.
+- Only words the visitor really wrote are filled in, because a model may invent an email.
+- After signing up or logging in, a new summary is the first step. The order still needs a yes.
+
+`start_sign_up` is not an MCP tool. An outside assistant gets nothing that touches an account.
 
 Calls that a model makes at the same moment run one after another. Otherwise a preview could look at the cart before the dish is in it.
 
@@ -54,7 +63,7 @@ The model is replaceable, so a provider running out of quota does not stop the d
 | Way to switch | Used for |
 |---|---|
 | `LLM_PROVIDER` | The default |
-| A menu in the chat | Comparing models by hand |
+| "Model" in the sidebar | Comparing models by hand |
 | `npm run eval -- --provider groq` | Comparing models on the same intents |
 | `LLM_FALLBACKS` | Automatic switch when a provider fails |
 
@@ -73,7 +82,7 @@ The chat shows which model answered. Automatic switching is off during evals, so
 | Limit | Value | Why |
 |---|---|---|
 | Steps per message | 10, and the last must be an answer | A model that loops still ends with a sentence |
-| Messages | 20 a minute for each user | One user cannot use up the model quota |
+| Messages | 20 a minute for each user, and five new visitors a minute from one address | One user cannot use up the model quota |
 | Waiting for the first word | 10 seconds with a backup, 30 without | A stuck provider should cost seconds, not the conversation |
 | History | The last 20 messages | Enough for "swap the paneer", without paying for old ones |
 

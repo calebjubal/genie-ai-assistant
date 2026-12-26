@@ -69,7 +69,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 and create an account, or use a [test login](#test-logins). To talk to Genie, put one LLM key in `web/.env` first. A free one from [Google AI Studio](https://aistudio.google.com/apikey) goes into `GOOGLE_GENERATIVE_AI_API_KEY`. The web app also forwards `/api` to the Commerce API, so everything below works on either address.
+Open http://localhost:3000 and tell Genie what you feel like. You need an account only to order: Genie asks for it in the chat, or use "Log in" at the top right with a [test login](#test-logins). To talk to Genie, put one LLM key in `web/.env` first. A free one from [Google AI Studio](https://aistudio.google.com/apikey) goes into `GOOGLE_GENERATIVE_AI_API_KEY`. The web app also forwards `/api` to the Commerce API, so everything below works on either address.
 
 | Command | Folder | Purpose |
 |---|---|---|
@@ -96,7 +96,7 @@ Gemini is the default. Groq and OpenRouter are alternatives, for when a model ha
 | How | Effect |
 |---|---|
 | `LLM_PROVIDER=groq` in `.env` | Changes the default |
-| The model menu in the chat | Changes it for that conversation |
+| "Model" in the sidebar, or under "Profile" on a phone | Changes it for that conversation |
 | `npm run eval -- --provider groq` | Runs the evals on that provider |
 | `LLM_FALLBACKS=groq,openrouter` | Switches automatically if a provider fails |
 
@@ -225,7 +225,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 
 | Id | Requirement | Piece | Status | Proof |
 |---|---|---|---|---|
-| M1 | Sign up, log in, profile, per-user carts and orders | API | Done | `test_http.py`, `test_checkout.py` |
+| M1 | Sign up, log in, profile with address, diet, allergens and default budget, per-user carts and orders | API, Genie | Done. The address form, sign-up in three pages and ordering as a visitor are not deployed yet | `test_http.py`, `test_checkout.py`, `test_address.py`, `test_guests.py`, `account.test.ts`, `signup.test.ts` |
 | M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `test_catalogue.py`, `test_checkout.py` |
 | M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. Still to be tried in a desktop assistant | `mcp.test.ts`, `mcp.live.test.ts` |
 | M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Done, not deployed yet. The "yes" is enforced in code. Understanding is measured by the [evals](#eval-results) | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
@@ -352,3 +352,7 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-26 | Claude Code (Claude Opus 5.6) | Compared the tracking pages of Swiggy, Zomato, Zepto, Blinkit and EatSure, then made the map follow the rider and zoom in, and drew the order tracker as a branch | Asked for the zoom, then for steps instead of a constant movement, named the five apps, and chose the brown branch and brown as the third colour | The map stopped following by itself, because the code mistook its own zoom for the user's. Watching a real ride showed it. The first version with steps took so long for each one that the map still never rested; a log of its movements showed that. Little is published about how these apps zoom, so the rules are ours |
 | 2026-12-26 | Claude Code (Claude Opus 5.6) | Checked G1 to G3 against the brief and gave every restaurant its own "usual" | Asked whether all three were complete, with the wording of the brief | Genie knew one usual overall. Asked for the usual from another restaurant, it looked for the wrong dish there and offered a dearer one. The new eval passed that at first by luck, so it now compares the exact dish |
 | 2026-12-26 | Claude Code (Claude Opus 5.6) | Audited the whole code for bugs and duplicates, then fixed what it found | Asked for the audit, and then for the fixes | "Cashew nuts" as an allergy blocked nothing, although every test passed: they only used single words. Nine bugs were first shown to fail and then fixed, each with a test |
+| 2026-12-26 | Claude Code (Claude Opus 5.6) | Compared navigation in food apps and usability studies, then built the sidebar, the phone's bar and "Order again" | Asked for a sidebar with profile and logout, and the best design for laptops, tablets and phones | The selected row was invisible at first, because a style for the phone's sheet was stronger than intended. Looking at the page showed it, not a test |
+| 2026-12-27 | Claude Code (Claude Opus 5.6) | Fixed the profile, then compared how delivery apps ask for an address and rebuilt that part | Asked for the profile to match M1, and for the address to work as in other apps | Scrolling past the map moved the pin by a kilometre, because the wheel zooms towards the mouse. Every test passed. It showed only when a saved position was compared with the one given |
+| 2026-12-27 | Claude Code (Claude Opus 5.6) | Split sign-up into three pages on `/login`, and let visitors order through the chat | Asked for the pages, for the login button on the home page, and for Genie to collect the details in the chat when somebody orders without an account | The message typed on the home page got lost, because a second, empty chat replaced the first. Every test passed; trying it in a browser showed it. The progress bar of the sign-up pages also shared a style name with Genie's folded steps |
+| 2026-12-27 | Claude Code (Claude Opus 5.6) | Made the home page the beginning of a chat, drew the food wallpaper, and turned the sidebar into a strip that opens on hover | Asked for a real chat assistant on the first page, food doodles as in WhatsApp, and a sidebar of pictures only | The first wallpaper stood in visible rows, so it was drawn again, closer and less regular. Genie also claimed to search 120 restaurants, which is the number for all six cities together |

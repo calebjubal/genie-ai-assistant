@@ -9,7 +9,7 @@ from app.db.models import ChatMessage
 from app.domain.audit import record
 from app.domain.cart import load_cart
 from app.domain.context import Ctx, user_lock
-from app.domain.query import mentioned_allergies
+from app.domain.query import mentioned_allergies, stated_diet
 from app.schemas import ChatInput, ChatMessageView, ChatReply, ChatTurn, Conversation, Done
 
 # Enough for "swap that one", and small enough to keep a long chat fast and cheap.
@@ -64,6 +64,11 @@ def save_message(ctx: Ctx, message: ChatInput) -> ChatTurn:
             loaded.cart.avoid_allergens = []
             loaded.cart.version += 1
             loaded = load_cart(db, ctx)
+        # Nobody has asked a visitor for a diet yet, so what they say about it counts at once.
+        # An account's diet is changed in the profile and never by a chat.
+        if loaded.user.is_guest and (diet := stated_diet(message.text)) and diet != loaded.user.diet:
+            loaded.user.diet = diet
+            record(db, ctx, "note_diet", None, {"diet": diet})
         new = [a for a in mentioned_allergies(message.text) if a not in loaded.eater.allergens]
         if new:
             loaded.cart.avoid_allergens = sorted([*loaded.cart.avoid_allergens, *new])

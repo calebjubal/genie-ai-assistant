@@ -6,22 +6,25 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { runTurn } from "@/genie/agent";
 import { allowedConfirmation, alreadyAsked, isPlainYes, keepCart, mayReplaceCart, ORDER_CART, saysNothing, startNewCart } from "@/genie/consent";
 import { modelsFor, type NamedModel } from "@/genie/models";
+import { SIGNED_UP } from "@/genie/signup";
 import { usualOrders } from "@/genie/usual";
 import type { GenieMessage, Order } from "@/genie/types";
 
 const caller = { headers: { cookie: "twiggy_session=x", "x-twiggy-channel": "genie" } };
 const cart = { restaurant: null, items: [], total: 0, eta_minutes: null, avoiding_allergens: [], warnings: [] };
 const preview = { ...cart, delivery_address: "1 MG Road", checks_passed: [], needs_second_confirmation: false, confirmation_id: "cnf_new", expires_at: "2026-12-22T12:00:00Z", next_step: "" };
+let guest = false;
 let api: { method: string; path: string; body: any; headers: any }[];
 
 beforeEach(() => {
   api = [];
+  guest = false;
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
     const path = new URL(url).pathname;
     if (init.method !== "GET") api.push({ method: init.method!, path, body: JSON.parse(String(init.body ?? "null")), headers: init.headers });
-    if (path === "/api/profile") return Response.json({ diet: "veg", allergens: ["peanut"], city: "Pune", address: "x", budget: 500, name: "Asha" });
+    if (path === "/api/profile") return Response.json({ diet: "veg", allergens: ["peanut"], city: "Pune", address: "x", budget: 500, name: "Asha", is_guest: guest });
     if (path === "/api/orders" && init.method === "GET") return Response.json([]);
     if (path === "/api/orders/preview") return Response.json(preview);
     if (path === "/api/orders") return Response.json({ error: { code: "CONFIRMATION_INVALID", message: "stub", next_step: null } }, { status: 422 });
@@ -121,6 +124,29 @@ describe("place_order", () => {
     const { results } = await turn("yes", shown, model);
     expect(results[1].error.code).toBe("NOT_CONFIRMED");
     expect(api.map((call) => call.path)).toEqual(["/api/orders/preview"]);
+  });
+});
+
+describe("signing up in the chat", () => {
+  const tools = (model: NamedModel) => (model.model as MockLanguageModelV4).doStreamCalls[0]!.tools!.map((tool) => tool.name);
+
+  test("is offered to a visitor only, and calls nothing in the API", async () => {
+    const forAccount = scripted("m", [say("ok")]);
+    await turn("a dosa", [], forAccount);
+    expect(tools(forAccount)).not.toContain("start_sign_up");
+    guest = true;
+    const model = scripted("m", [use("start_sign_up", { name: "Asha", email: "made@up.example" }), say("The form is below.")]);
+    const { results } = await turn("I am Asha", [], model);
+    expect(tools(model)).toContain("start_sign_up");
+    expect(results[0]).toMatchObject({ known: { name: "Asha" }, still_missing: ["email", "diet", "door number", "street", "password"] });
+    expect(results[0].known.email).toBeUndefined();
+    expect(api).toEqual([]);
+  });
+
+  test("goes on with a fresh summary, whatever the model would rather do", async () => {
+    const model = scripted("m", [use("preview_order"), say("ok")]);
+    await turn(SIGNED_UP, [], model);
+    expect((model.model as MockLanguageModelV4).doStreamCalls[0]!.toolChoice).toEqual({ type: "tool", toolName: "preview_order" });
   });
 });
 

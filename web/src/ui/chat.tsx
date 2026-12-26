@@ -5,13 +5,15 @@ import { DefaultChatTransport } from "ai";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { keepCart, openCartChoice, ORDER_CART, shownConfirmation, startNewCart } from "@/genie/consent";
 import { namedDishes } from "@/genie/dishes";
+import { openSignUp, SIGNED_UP } from "@/genie/signup";
 import { describe, rupees, STATUS_WORDS } from "@/genie/trace";
 import { textOf, toolCalls, type Cart, type Dish, type GenieMessage, type Order, type Preview, type ToolCall } from "@/genie/types";
+import { LogIn, SignUp, type Start } from "./account";
+import { FirstWords, Ideas, ideasAt } from "./greeting";
 import { bundle, decide, type Written } from "./outbox";
 import { isActive, statusOf, timeLeft } from "./panels";
-import { Scene, Sprig } from "./scene";
+import { Sprig } from "./scene";
 
-const IDEAS = ["Something spicy under ₹300", "A light dinner that arrives fast", "Where is my order?"];
 const MARKS = { working: "…", done: "✓", refused: "✕", "needs you": "!" };
 /** What the button sends. consent.ts accepts it as a yes, like the same words typed by hand. */
 const YES = "Yes, place the order.";
@@ -118,9 +120,19 @@ function Facts({ message }: { message: GenieMessage }) {
   return <p className="facts">Answered by {model.split("/").at(-1)}{seconds ? ` in ${Math.max(1, Math.round(seconds))} s` : ""}{switched && ", because the first model did not answer"}</p>;
 }
 
-type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; cart: Cart | null; name: string; usual?: string; onToolResult: () => void; onSend: () => void; onTrack: () => void };
+/** The visitor's details, asked for where they already are (M1). Under Genie's answer, because it belongs to it. */
+function Account({ start, onDone }: { start: Start; onDone: (cartKept: boolean) => void }) {
+  const [known, setKnown] = useState(false);
+  return (
+    <div className="sign-up">
+      {known ? <LogIn onDone={onDone} onSignUp={() => setKnown(false)} /> : <SignUp start={start} onDone={() => onDone(true)} onLogIn={() => setKnown(true)} />}
+    </div>
+  );
+}
 
-export function Chat({ conversationId, saved, provider, order, cart, name, usual, onToolResult, onSend, onTrack }: Props) {
+type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; cart: Cart | null; /** Null for a visitor. */ name: string | null; usual?: string; visitor?: { city: string; diet?: string }; /** What was typed on the home page. It is given out once. */ first: () => string | null; onAccount: () => Promise<void>; onToolResult: () => void; onSend: () => void; onTrack: () => void };
+
+export function Chat({ conversationId, saved, provider, order, cart, name, usual, visitor, first, onAccount, onToolResult, onSend, onTrack }: Props) {
   const [draft, setDraft] = useState("");
   const chosen = useRef(provider);
   chosen.current = provider;
@@ -155,8 +167,16 @@ export function Chat({ conversationId, saved, provider, order, cart, name, usual
 
   function post(text: string) {
     clearError();
+    setNote("");
     void sendMessage({ text });
     onSend();
+  }
+  const [note, setNote] = useState("");
+  /** The visitor has an account now. The cart and this chat are in it, so the order goes on where it stopped. */
+  async function goOn(cartKept: boolean) {
+    await onAccount();
+    if (!cartKept) setNote("You are logged in. Your account already had a cart, and it was kept. If you would rather have the dishes from this chat, tell Genie to start a new cart with them.");
+    else if (cart?.items.length) send(SIGNED_UP);
   }
   /** A button says something complete, so it needs no pause. What was still waiting goes along. */
   function send(text: string) {
@@ -172,6 +192,11 @@ export function Chat({ conversationId, saved, provider, order, cart, name, usual
     setNow(at);
     setWritten((pieces) => [...pieces, { text: text.trim(), at, early: busy }]);
   }
+  useEffect(() => {
+    // Into the outbox like any other message, because the chat itself is still being set up here.
+    write(first() ?? "");
+    // Only when the chat opens.
+  }, []);
   function submit() {
     write(draft);
     setDraft("");
@@ -214,17 +239,16 @@ export function Chat({ conversationId, saved, provider, order, cart, name, usual
   // Also between two tool calls, when nothing else on the page moves.
   const latest = messages.at(-1);
   const waiting = busy && (latest?.role !== "assistant" || !textOf(latest));
+  const joining = visitor && !busy ? openSignUp(messages) : null;
   const choice = busy ? null : openCartChoice(messages);
   return (
     <main className="chat" aria-label="Chat with Genie">
       <div ref={box} className="messages" role="log" aria-live="polite" aria-busy={busy}><div className="talk">
         {messages.length === 0 && written.length === 0 && (
           <div className="empty">
-            <Scene />
-            <h2>What do you feel like eating, {name}?</h2>
-            <p className="quiet">Genie keeps to your diet and allergies, and orders only after your yes.</p>
-            <div className="ideas">{usual && <button onClick={() => send(`Order my usual from ${usual}`)}>Your usual from {usual}?</button>}
-              {IDEAS.map((idea) => <button key={idea} onClick={() => send(idea)}>{idea}</button>)}</div>
+            <h2>What do you feel like eating{name && `, ${name}`}?</h2>
+            <FirstWords>{visitor ? "Look around and fill a cart. I ask for your details only when you order, right here in the chat." : "I keep to your diet and allergies, and order only after your yes."}</FirstWords>
+            <Ideas ideas={[...(usual ? [["cutlery", `Order my usual from ${usual}`] as const] : []), ...ideasAt(new Date().getHours()).slice(0, usual ? 3 : 4)]} onChoose={send} />
           </div>
         )}
         {messages.map((message, index) => {
@@ -248,6 +272,7 @@ export function Chat({ conversationId, saved, provider, order, cart, name, usual
                   <button onClick={() => send(keepCart(choice.from))}>Keep my cart from {choice.from}</button>
                 </div>
               )}
+              {last && joining && <Account start={{ ...joining, diet: joining.diet ?? (visitor!.diet as Start["diet"]), city: visitor!.city, allergens: cart?.avoiding_allergens }} onDone={(kept) => void goOn(kept)} />}
               {/* Pushed by the server, so it changes here without asking Genie (G3). Only a new status is read aloud, not every minute. */}
               {order && calls.some((call) => (call.output?.order as Order | undefined)?.order_id === order.order_id) && <p className="live"><span role="status">{STATUS_WORDS[order.status]}</span><span aria-live="off">{timeLeft(order)}</span></p>}
               {/* Under every answer it was noise. */}
@@ -262,6 +287,7 @@ export function Chat({ conversationId, saved, provider, order, cart, name, usual
             {!ordering && <small>{busy ? "Genie reads this next" : draft.trim() ? "Waiting for the rest" : "Sending"}</small>}
           </article>
         )}
+        {note && !busy && <p className="note" role="status">{note}</p>}
         {error && <div className="problem" role="alert"><p>{errorText(error)}</p><button onClick={retry}>Try again</button></div>}
       </div></div>
       <div className="dock">
@@ -276,7 +302,7 @@ export function Chat({ conversationId, saved, provider, order, cart, name, usual
         {/* On a small screen the map is in the other view. This says how the order is doing and leads there. */}
         {order && isActive(order) && <button className="on-way" onClick={onTrack}><img src="/map/rider.svg" alt="" /><span>{statusOf(order)}</span><b>See map</b></button>}
         {/* A cart filled by hand or by another assistant can be ordered from here too. An open summary has its own button. */}
-        {!busy && !open && !!cart?.items.length && (
+        {!busy && !open && !joining && !!cart?.items.length && (
           <div className="cart-bar"><span>In your cart: {cart.items.reduce((sum, item) => sum + item.quantity, 0)} from {cart.restaurant?.name}</span><b className="figure">{rupees(cart.total)}</b><button className="primary" onClick={() => send(ORDER_CART)}>Order this</button></div>
         )}
         <form className="composer" onSubmit={(event) => { event.preventDefault(); submit(); }}>

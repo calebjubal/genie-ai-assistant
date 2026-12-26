@@ -1,5 +1,6 @@
 /** What Genie's model is told. Nothing here is a safety rule: those are in the API and in consent.ts. */
 import { instructions as toolRules } from "../mcp/tools";
+import { SIGN_UP } from "./signup";
 import type { Cart, Order, Profile } from "./types";
 import { usualOrders } from "./usual";
 
@@ -34,9 +35,16 @@ Style: one to three short sentences, no headings or tables. Prices as ₹120. Ne
 
 const line = (item: { name: string; quantity: number; dish_id: string }) => ({ dish_id: item.dish_id, name: item.name, quantity: item.quantity });
 
+/** A visitor may choose and ask, and signs up when they order. The API is what stops the order. */
+const GUEST = `The user is a visitor without an account, so what the lines above say about their diet and allergies being known does not hold yet.
+- Help them choose and fill the cart like anybody else. Do not mention an account before they want to order.
+- Never say that a dish fits their diet or is safe for them unless they told you what they eat. If they did, choose only dishes that fit.
+- When they want to order, call preview_order. It answers ACCOUNT_NEEDED: then call ${SIGN_UP} in the same turn with whatever they wrote about themselves, and say that the cart is ready and only the form below is missing.
+- If they write their details in the chat, call ${SIGN_UP} again with them. If they write a password, tell them to use the form and do not repeat it.`;
+
 export function instructionsFor({ profile, cart, orders, mayPlace, alreadyAsked, mustAsk }: Situation): string {
   const facts = {
-    user: { diet: profile.diet, allergens: profile.allergens, city: profile.city, usual_budget: profile.budget },
+    user: { diet: profile.is_guest && profile.diet === "nonveg" ? "not known yet" : profile.diet, allergens: profile.allergens, city: profile.city, usual_budget: profile.budget },
     cart: { restaurant: cart.restaurant?.name ?? null, items: cart.items.map(line), total: cart.total, avoiding_allergens: cart.avoiding_allergens },
     usual_orders: usualOrders(orders).slice(0, 5),
     recent_orders: orders.slice(0, 3).map((order) => ({ order_id: order.order_id, status: order.status, restaurant: order.restaurant.name, items: order.items.map(line) })),
@@ -44,6 +52,7 @@ export function instructionsFor({ profile, cart, orders, mayPlace, alreadyAsked,
   const now = [
     mayPlace
       ? "The user has just said yes to the order you showed. Call place_order with the confirmation_id from that preview."
+      : profile.is_guest ? GUEST
       : "You cannot place an order in this turn. If the user wants to order, make sure the cart is right, call preview_order and ask for a yes.",
     mustAsk && "The message gives nothing to search on. Ask one short question about what they feel like, with two or three examples from what Twiggy has: North Indian, South Indian, Chinese, biryani, street food, healthy bowls, desserts. Name no dish and no price.",
     alreadyAsked && "Your last message was a question. Do not ask another one: act on your best guess and say what you assumed. If they leave the choice to you, take the first dish of get_suggestions, add it and call preview_order in this turn.",

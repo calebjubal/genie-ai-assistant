@@ -76,6 +76,22 @@ class Point(BaseModel):
     lng: float = Field(ge=-180, le=180)
 
 
+def _part(at_least: int, at_most: int) -> Any:
+    return StringConstraints(strip_whitespace=True, min_length=at_least, max_length=at_most)
+
+
+class AddressParts(BaseModel):
+    """What delivery apps in India ask for. Why parts: a line without a door number finds the street
+    and not the door, and a rider often finds the door by its landmark."""
+
+    flat: Annotated[str, _part(1, 80)] = Field(description="Flat or house number, floor and building")
+    area: Annotated[str, _part(3, 120)] = Field(description="Street and area")
+    landmark: Annotated[str, _part(1, 80)] | None = None
+
+    def line(self) -> str:
+        return ", ".join(part for part in (self.flat, self.area, self.landmark) if part)
+
+
 class EvalProfile(BaseModel):
     """The field names are fixed by the test contract."""
 
@@ -103,8 +119,21 @@ class SignupInput(BaseModel):
     diet: DietInput
     allergens: Allergens = []
     city: City
-    address: Address
+    address: Address | None = Field(None, description="The address in one line, if it is not sent in parts")
+    address_parts: AddressParts | None = Field(None, description="Used instead of `address` if both are sent")
+    home: Point | None = Field(None, description="Where the address is on the map, inside or near the city")
     budget: Budget | None = None
+
+    @model_validator(mode="after")
+    def has_an_address(self) -> Self:
+        if not (self.address or self.address_parts):
+            raise ValueError("address is required")
+        return self
+
+
+class GuestInput(BaseModel):
+    model_config = _example(city="Bengaluru")
+    city: City
 
 
 class LoginInput(BaseModel):
@@ -123,6 +152,7 @@ class ProfilePatch(BaseModel):
     allergens: Allergens | None = None
     city: City | None = None
     address: Address | None = None
+    address_parts: AddressParts | None = Field(None, description="Used instead of `address` if both are sent")
     home: Point | None = Field(None, description="Where the address is on the map, inside or near the city")
     budget: Budget | None = None
 
@@ -249,14 +279,22 @@ class Done(BaseModel):
     ok: Literal[True] = True
 
 
+class LoggedIn(Done):
+    cart_kept: bool = Field(
+        True, description="False if dishes chosen before logging in were left out, because this account had a cart"
+    )
+
+
 class ProfileView(BaseModel):
+    is_guest: bool = Field(description="A visitor without an account. They can fill a cart, but not order")
     name: str
     email: str | None
     diet: Diet
     allergens: list[str]
     unverified_allergens: list[str] = Field(description="Allergens the dataset does not track")
     city: str
-    address: str
+    address: str = Field(description="The address in one line, as an order shows it")
+    address_parts: AddressParts | None = Field(description="Null if the address was only ever given in one line")
     home: Point = Field(description="Used for delivery times")
     home_is_pinned: bool = Field(description="False while `home` is only the city centre")
     budget: int | None

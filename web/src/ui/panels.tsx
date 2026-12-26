@@ -1,5 +1,5 @@
 "use client";
-/** Everything beside the chat: the cart, live tracking (G3) and the way to other assistants. */
+/** Everything beside the chat: the cart, live tracking (G3) and past orders. */
 import { useEffect, useState } from "react";
 import { momentWords, rupees, STATUS_WORDS } from "@/genie/trace";
 import type { Cart, Order, Suggestions } from "@/genie/types";
@@ -126,7 +126,7 @@ export function OrderPanel({ order }: { order: Order }) {
     </ol>
   );
   return (
-    <section className="card" id="order" aria-label="Latest order">
+    <section className="card" aria-label="Latest order">
       <h2>{isActive(order) ? "Your order" : "Last order"}<small>{order.restaurant.name}</small></h2>
       {/* While the map is there, the bar above it says this. */}
       {!(live && isActive(order)) && <p>{statusOf(order)}{!isActive(order) && `, ${clock(order.history.at(-1)!.at)}`}</p>}
@@ -137,12 +137,55 @@ export function OrderPanel({ order }: { order: Order }) {
   );
 }
 
-export function AssistantsPanel({ onConnect }: { onConnect: () => void }) {
+const day = (at: string) => new Date(at).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
+/** Puts an old order in the cart. The API checks every dish again (M5), and this returns what it refused. */
+export async function orderAgain(order: Order): Promise<string[]> {
+  const refused: string[] = [];
+  // One after another, because each one changes the same cart. A cart from elsewhere is only emptied
+  // once a dish of this order has passed every check.
+  for (const { dish_id, name, quantity } of order.items) {
+    await request("/api/cart/items", "POST", { dish_id, quantity, replace_cart: true }).catch((error) => refused.push(`${name}: ${messageOf(error)}`));
+  }
+  return refused;
+}
+
+/** Ordering the same again is what people do most, so it is one press and not a search through menus. */
+export function PastOrders({ orders, cart, first, onAdded }: { orders: Order[]; cart: Cart | null; first: boolean; onAdded: (all: boolean) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ id: string; refused: string[] } | null>(null);
+  const other = (order: Order) => !!cart?.items.length && cart.restaurant?.restaurant_id !== order.restaurant.restaurant_id;
+  async function add(order: Order) {
+    setBusy(true);
+    setAsking(null);
+    const refused = await orderAgain(order);
+    setBusy(false);
+    setProblem(refused.length ? { id: order.order_id, refused } : null);
+    onAdded(refused.length === 0);
+  }
+  if (!orders.length) return first ? <section className="card" aria-label="Past orders"><h2>Orders</h2><p className="quiet">None yet. Your orders appear here, and you can follow them on a map.</p></section> : null;
   return (
-    <section className="card" aria-label="Other assistants">
-      <h2>Order from Claude too</h2>
-      <p className="quiet">Your cart and rules work in Claude, Cursor and any other MCP assistant.</p>
-      <button onClick={onConnect}>Connect an assistant</button>
+    <section className="card" aria-label="Earlier orders" aria-busy={busy}>
+      <h2>Earlier orders</h2>
+      <ul className="past-orders">
+        {orders.map((order) => (
+          <li key={order.order_id}>
+            <p><b>{order.restaurant.name}</b><b className="figure">{rupees(order.total)}</b></p>
+            <p className="quiet">{order.items.map((item) => `${item.quantity} × ${item.name}`).join(", ")}</p>
+            {asking === order.order_id ? (
+              <div className="buttons" role="group" aria-label="Replace your cart?">
+                <p>Your cart from {cart?.restaurant?.name} will be replaced.</p>
+                <button className="primary" autoFocus onClick={() => add(order)}>Replace it</button>
+                <button onClick={() => setAsking(null)}>Keep my cart</button>
+              </div>
+            ) : (
+              <p><span className="quiet">{STATUS_WORDS[order.status]}, <time>{day(order.placed_at)}</time></span><button disabled={busy} aria-label={`Order again from ${order.restaurant.name}`} onClick={() => (other(order) ? setAsking(order.order_id) : add(order))}>Order again</button></p>
+            )}
+            {problem?.id === order.order_id && <div className="problem" role="alert">{problem.refused.map((line) => <p key={line}>{line}</p>)}</div>}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

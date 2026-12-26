@@ -11,6 +11,7 @@ import { serveMcp } from "../mcp/server";
 import { allowedConfirmation, alreadyAsked, mayReplaceCart, ORDER_CART, saysNothing } from "./consent";
 import { modelChain, type NamedModel } from "./models";
 import { instructionsFor } from "./prompt";
+import { saidBy, SIGN_UP, SIGNED_UP, signUpInput, signUpTool, startSignUp } from "./signup";
 import type { AnswerFacts, Cart, GenieMessage, Order, Profile } from "./types";
 
 const MAX_STEPS = 10;
@@ -129,6 +130,14 @@ export async function runTurn({ caller, history, text, models }: Turn) {
       }),
     ]),
   );
+  // Not an MCP tool, so an outside assistant never gets it: nothing it is given may touch an account (M5).
+  if (profile.is_guest) {
+    tools[SIGN_UP] = dynamicTool({
+      description: signUpTool,
+      inputSchema: signUpInput,
+      execute: async (input) => startSignUp(signUpInput.parse(input), saidBy(history, text)),
+    });
+  }
   const allowed = Object.keys(tools).filter((name) => name !== "place_order" || confirmation);
 
   const messages = await convertToModelMessages(
@@ -145,7 +154,7 @@ export async function runTurn({ caller, history, text, models }: Turn) {
     stopWhen: isStepCount(MAX_STEPS),
     prepareStep: ({ steps }) => {
       // A button asked for the summary, so there is nothing to decide: check the cart as it is now.
-      if (steps.length === 0 && text.trim() === ORDER_CART) return { toolChoice: { type: "tool" as const, toolName: "preview_order" } };
+      if (steps.length === 0 && [ORDER_CART, SIGNED_UP].includes(text.trim())) return { toolChoice: { type: "tool" as const, toolName: "preview_order" } };
       if (mustAsk) return { toolChoice: "none" as const };
       const lastTwo = steps.slice(checkedUpTo).slice(-2);
       const bad = lastTwo.filter((step) => step.toolCalls.some((call) => call.invalid || malformed.has(call.toolCallId)));
