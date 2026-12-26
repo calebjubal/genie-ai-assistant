@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Response
+from fastapi import APIRouter, Cookie, Depends, Query, Response
 
 from app.domain.audit import read_audit
 from app.domain.context import utc_now
@@ -129,6 +129,9 @@ def disconnect_assistants(ctx: CurrentUser) -> Revoked:
 
 
 @private.get("/audit", tags=["Audit"])
-def audit_trail(ctx: CurrentUser) -> AuditTrail:
-    """Every change that was allowed or refused for this user, and whether the record is intact."""
-    return read_audit(ctx)
+def audit_trail(
+    ctx: CurrentUser,
+    newest: Annotated[int | None, Query(ge=0, description="Return only this many of the newest entries")] = None,
+) -> AuditTrail:
+    """Every change that was allowed or refused for this user, and whether the whole record is intact."""
+    return read_audit(ctx, newest)

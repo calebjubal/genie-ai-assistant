@@ -59,6 +59,11 @@ def save_message(ctx: Ctx, message: ChatInput) -> ChatTurn:
             )
         )
         loaded = load_cart(db, ctx)
+        if not history and not loaded.lines and loaded.cart.avoid_allergens:
+            # A new chat may be about somebody else's meal. A cart that is still filled keeps its allergies.
+            loaded.cart.avoid_allergens = []
+            loaded.cart.version += 1
+            loaded = load_cart(db, ctx)
         new = [a for a in mentioned_allergies(message.text) if a not in loaded.eater.allergens]
         if new:
             loaded.cart.avoid_allergens = sorted([*loaded.cart.avoid_allergens, *new])

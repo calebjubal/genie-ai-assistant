@@ -1,5 +1,5 @@
 # Everything that can be checked without the dataset and without an LLM key.
-# The API's 164 tests read the dataset, which is not in the repository, so they run
+# The API's tests read the dataset, which is not in the repository, so they run
 # locally: `uv run pytest`. Goal: engineering.
 # checkout is v7 because this repository has SHA-256 commit ids, which v4 cannot download.
 name: check

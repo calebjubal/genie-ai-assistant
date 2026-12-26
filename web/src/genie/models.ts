@@ -21,7 +21,7 @@ const PROVIDERS = {
     create: (apiKey: string, model: string): LanguageModelV4 => createOpenRouter({ apiKey }).chat(model),
   },
 };
-export type ProviderName = keyof typeof PROVIDERS;
+type ProviderName = keyof typeof PROVIDERS;
 /** `ready` is waited for before each request, outside the model's own time limit. The evals keep to a free quota with it. */
 export type NamedModel = { name: string; model: LanguageModelV4; ready?: () => Promise<void> };
 const isProvider = (name: string): name is ProviderName => Object.hasOwn(PROVIDERS, name);

@@ -6,12 +6,12 @@
  */
 import { createMCPClient } from "@ai-sdk/mcp";
 import { convertToModelMessages, dynamicTool, isStepCount, streamText, type ToolSet } from "ai";
-import { callApi, type Caller } from "../mcp/api";
+import { callApi, type Caller, type Refusal } from "../mcp/api";
 import { serveMcp } from "../mcp/server";
 import { allowedConfirmation, alreadyAsked, mayReplaceCart, ORDER_CART, saysNothing } from "./consent";
 import { modelChain, type NamedModel } from "./models";
 import { instructionsFor } from "./prompt";
-import type { AnswerFacts, Cart, GenieMessage, Order, Profile, Refusal } from "./types";
+import type { AnswerFacts, Cart, GenieMessage, Order, Profile } from "./types";
 
 const MAX_STEPS = 10;
 type McpResult = { isError?: boolean; structuredContent?: unknown; content?: { text?: string }[] };
@@ -55,7 +55,8 @@ export async function runTurn({ caller, history, text, models }: Turn) {
   const mustAsk = !asked && cart.items.length === 0 && saysNothing(text);
   const mayReplace = mayReplaceCart(history, text);
   const malformed = new Set<string>();
-  const added = new Set<unknown>();
+  // "maybe": the answer was lost, so nobody knows whether the dish is in the cart.
+  const added = new Map<unknown, "yes" | "maybe">();
   // Why one after another: a model may ask for "add", "preview" and "suggest" in the same breath.
   // Run together, the later ones would look at the cart before the dish is in it.
   let before: Promise<unknown> = Promise.resolve();
@@ -85,7 +86,17 @@ export async function runTurn({ caller, history, text, models }: Turn) {
           }
           // Why: real models repeat a call now and then, and a second add silently doubles the food.
           // Marked before the call, because a model can also send both at the same moment.
-          if (name === "add_to_cart" && added.has(input.dish_id)) {
+          const earlier = name === "add_to_cart" ? added.get(input.dish_id) : undefined;
+          if (earlier === "maybe") {
+            return {
+              error: {
+                code: "MAYBE_ADDED",
+                message: "Twiggy did not answer the first time, so this dish may be in the cart already. It was not added again.",
+                next_step: "Call view_cart. If the dish is missing there, add it again.",
+              },
+            };
+          }
+          if (earlier) {
             return {
               error: {
                 code: "ALREADY_ADDED",
@@ -94,7 +105,7 @@ export async function runTurn({ caller, history, text, models }: Turn) {
               },
             };
           }
-          if (name === "add_to_cart") added.add(input.dish_id);
+          if (name === "add_to_cart") added.set(input.dish_id, "yes");
           const allowedInput = input.replace_cart && !mayReplace ? { ...input, replace_cart: false } : input;
           const { output, malformed: bad } = plain((await inOrder(async () => tool.execute!(allowedInput, options))) as McpResult);
           const refusal = (output as { error?: Refusal }).error;
@@ -104,7 +115,15 @@ export async function runTurn({ caller, history, text, models }: Turn) {
           }
           if (bad) malformed.add(options.toolCallId);
           // A refused add may be tried again, for example with replace_cart after the user agreed.
-          if (refusal) added.delete(input.dish_id);
+          // Only its own refusal counts, and a lost answer is no refusal.
+          if (name === "add_to_cart" && refusal) {
+            if (refusal.code === "INTERNAL") added.set(input.dish_id, "maybe");
+            else added.delete(input.dish_id);
+          }
+          if (name === "view_cart" && !refusal) {
+            const inCart = new Set((output as Cart).items.map((item) => item.dish_id as unknown));
+            for (const [dish, state] of added) if (state === "maybe") inCart.has(dish) ? added.set(dish, "yes") : added.delete(dish);
+          }
           return output;
         },
       }),

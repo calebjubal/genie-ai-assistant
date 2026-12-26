@@ -1,7 +1,7 @@
 /** One readable line for each tool call (G1), written from the tool's real answer and not by the model. */
 import type { Cart, Order, Preview, Suggestions, ToolCall } from "./types";
 
-export type Line = { verdict: "working" | "done" | "refused" | "needs you"; text: string };
+type Line = { verdict: "working" | "done" | "refused" | "needs you"; text: string };
 export const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -32,7 +32,7 @@ function search(input: Record<string, unknown>, output: any): string {
   const { city, avoiding_allergens: avoiding = [], max_price: price } = output.applied;
   const what = input.query ?? input.cuisine;
   const parts = [`Searched ${city}`, what && `for “${what}”`, price && `up to ${rupees(price)}`, avoiding.length > 0 && `without ${avoiding.join(", ").replaceAll("_", " ")}`];
-  const found = output.no_match ? output.no_match.message : `${count(output.total_matches, "place")} found`;
+  const found = output.no_match ? output.no_match.message : `${count(output.total_matches, "dish", "dishes")} found`;
   return `${parts.filter(Boolean).join(" ")}: ${found}`;
 }
 

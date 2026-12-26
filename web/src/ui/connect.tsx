@@ -1,6 +1,7 @@
 "use client";
 /** Connecting Claude, Cursor or another assistant to the MCP server (M3), and cutting them all off again. */
 import { useState } from "react";
+import { openDialog } from "./dialog";
 import { messageOf, request } from "./request";
 
 function Copy({ label, text }: { label: string; text: string }) {
@@ -14,10 +15,6 @@ function Copy({ label, text }: { label: string; text: string }) {
     </div>
   );
 }
-
-const openDialog = (dialog: HTMLDialogElement | null) => {
-  if (dialog && !dialog.open) dialog.showModal();
-};
 
 export function ConnectDialog({ onClose }: { onClose: () => void }) {
   const [token, setToken] = useState<string | null>(null);

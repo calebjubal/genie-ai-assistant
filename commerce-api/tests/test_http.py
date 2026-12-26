@@ -191,8 +191,12 @@ def test_live_status_sends_every_step_in_order_and_only_to_the_owner(signed_up, 
     assert (updates[-1]["status"], updates[-1]["next_step"]) == ("DELIVERED", None)
     history = [change["status"] for change in updates[-1]["history"]]
     assert history == ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
-    seen = [update["status"] for update in updates]
+    seen = [(update["status"], update["minutes_remaining"]) for update in updates]
     assert len(set(seen)) == len(seen)
+    # The minutes count down on their own. They once stood still from one status to the next.
+    minutes = [left for _, left in seen]
+    assert minutes == sorted(minutes, reverse=True)
+    assert len(set(minutes)) > len(history)
 
 
 def test_the_docs_describe_every_route(new_client):

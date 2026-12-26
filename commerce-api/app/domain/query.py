@@ -7,6 +7,7 @@ user's sentence as the query. "biryani without peanuts" must not search for pean
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from typing import Literal
 
 from app.domain.profile import ALLERGEN_PATTERN, normalise_allergens, singular
 
@@ -14,39 +15,46 @@ _FILLER = frozenset(
     "a an the and or of for with to me i im am is my some something any anything food foods dish meal "
     "lunch dinner breakfast snack order get want need please nice good best under below than less more two one that "
     "in within max rs inr rupees minute min arrive delivery veg vegetarian jain light tasty near from their whatever "
+    "not at most up upto around about approx over above price cost low very really extra medium small mini "
     "restaurant place friendly allergic allergy office party home people person family friend kid team tonight today "
     "now".split()
 )
 _SYNONYMS = {"sweet": "dessert", "mithai": "dessert", "meetha": "dessert", "noodle": "noodles", "idly": "idli"}
 
-_WORD = r"(?:tree[\s-])?[a-z]+"
+# "Cashew nuts" and "dairy products" are one name each. Without the second word, the rest of a list was lost.
+_TAIL = r"(?:[\s-]+(?:nuts?|products?|flour|sauce|whites?|yolks?|seeds?)\b)?"
+_WORD = rf"(?:(?:tree|shell|sea|pea|ground)[\s-])?[a-z]+{_TAIL}"
 # After "no", the first word can be anything. After "or" it still belongs to the
 # "no". After a comma or "and" it only does if it is an allergen, because
 # "no peanuts, spicy" does not mean spicy is an allergy.
 _AVOID = re.compile(
     rf"\b(?:no|without|allergic to|avoid)\s+"
-    rf"({_WORD}(?:(?:\s*,\s*|\s+)or\s+{_WORD}|(?:\s*,\s*(?:and\s+)?|\s+and\s+){ALLERGEN_PATTERN}\b)*)",
+    rf"({_WORD}(?:(?:\s*,\s*|\s+)or\s+{_WORD}|(?:\s*,\s*(?:and\s+)?|\s+and\s+){ALLERGEN_PATTERN}\b{_TAIL})*)",
     re.ASCII,
 )
 # --- Allergies in a chat message ---------------------------------------------
 
-_KNOWN = rf"{ALLERGEN_PATTERN}\b"
+# In a list of allergies, "peanut butter" is peanut. In a search, "no peanut butter chicken" may be two things.
+_KNOWN = (
+    rf"{ALLERGEN_PATTERN}\b(?:(?:(?<=peanut)|(?<=almond)|(?<=cashew)|(?<=soy)|(?<=soya))\s+(?:butter|milk)\b)?{_TAIL}"
+)
 _MORE_KNOWN = rf"(?:(?:\s*,\s*(?:and\s+)?|\s+(?:and|or|&)\s+){_KNOWN})*"
 # Names of allergens themselves. "No paneer" is a wish about one dish, not a dairy allergy.
 _NAMED = r"(?:pea|ground|tree[\s-]?)?nuts?\b|(?:gluten|dairy|lactose|milk|soya?|eggs?|shellfish)\b"
+_FIRST = rf"(?:{_KNOWN}|{_WORD})"
 _NOT_ALLERGIC = re.compile(
-    rf"(?:\bnot|n't|\bnever|\bno longer)\s+(?:\w+\s+)?allergic\s+to\s+{_WORD}{_MORE_KNOWN}"
+    rf"(?:\bnot|n't|\bnever|\bno longer)\s+(?:\w+\s+)?allergic\s+to\s+{_FIRST}{_MORE_KNOWN}"
     rf"|\bno\s+{_KNOWN}{_MORE_KNOWN}\s+allerg\w*"
 )
 _ALLERGIES = [
     re.compile(pattern)
     for pattern in (
         # Here the first word can be anything: an allergen we do not track must be kept too.
-        rf"\b(?:allergic|allergy|allergies)\s+to\s+(?:(?:any|all|the|most)\s+)?({_WORD}(?:\s+or\s+{_WORD})?{_MORE_KNOWN})",
+        rf"\b(?:allergic|allergy|allergies)\s+to\s+(?:(?:any|all|the|most)\s+)?({_FIRST}(?:\s+or\s+{_WORD})?{_MORE_KNOWN})",
         rf"\ballerg(?:y|ies)\s*(?::|-|is|are)\s*({_KNOWN}{_MORE_KNOWN})",
         rf"\b({_KNOWN}{_MORE_KNOWN})\s+(?:se\s+|ki\s+)?(?:allerg|intoleran)\w*",
         rf"\b(?:can't|cant|cannot|can not)\s+(?:eat|have|take|tolerate)\s+(?:any\s+)?({_KNOWN}{_MORE_KNOWN})",
-        rf"\b(?:no|without|avoid)\s+(?:any\s+)?((?:{_NAMED}){_MORE_KNOWN})",
+        rf"\b(?:no|without|avoid)\s+(?:any\s+)?((?:{_NAMED}){_TAIL}{_MORE_KNOWN})",
         rf"\b({_NAMED})[\s-]free\b",
     )
 ]
@@ -65,6 +73,40 @@ def mentioned_allergies(message: str) -> list[str]:
     return normalise_allergens(word for word in words if word not in _NOT_A_FOOD)
 
 
+# --- Limits and tastes in a search -------------------------------------------
+
+_CURRENCY = r"(?:₹|\brs\.?|\binr\b|\brupees\b)"
+_NUMBER = r"(\d[\d,]*k?)(?!\w)"
+_AT_MOST = (
+    r"\b(?:under|below|less th[ae]n|cheaper than|within|max(?:imum)?(?: of)?|up\s?to|(?:no|not) more than|"
+    r"not (?:over|above)|at most|around|about|approx(?:imately)?|roughly|budget(?: of| is)?)"
+)
+_SPICY = r"(?:spicy|spice|hot|teekha|tikha)"
+# "2 mini dosas" is not two minutes.
+_MINUTES = re.compile(r"\b(\d{1,3})\s*min(?:ute)?s?\b")
+_HOURS = re.compile(r"\b(half(?: an)?|an?|one|two|three|\d(?:\.\d)?)[\s-]*(?:hours?|hrs?)\b")
+_HOUR_WORDS = {"half": 0.5, "half an": 0.5, "a": 1, "an": 1, "one": 1, "two": 2, "three": 3}
+# Not something we can filter by, and "within 2 km" must not become ₹2.
+_IGNORED = re.compile(
+    rf"(?:{_AT_MOST}\s*)?(\d[\d.]*\s*(?:km|kms|kilomet\w*)\b)"
+    rf"|(?<!not )(?<!no )\b(?:over|above|more than|at least)\s*{_CURRENCY}?\s*{_NUMBER}"
+)
+_PRICES = (
+    re.compile(rf"(?:{_AT_MOST}\s*)?{_CURRENCY}\s*{_NUMBER}(?:\s*/-)?"),
+    re.compile(rf"(?:{_AT_MOST}\s*)?\b{_NUMBER}\s*(?:/-|{_CURRENCY}|or less\b|max\b|se kam\b|ke andar\b|tak\b)"),
+    re.compile(rf"{_AT_MOST}\s*{_NUMBER}"),
+)
+# Nothing on any menu costs less, so "about 2 dosas" is a number of dosas.
+_LOWEST_PRICE = 20
+_NOT_SPICY = re.compile(
+    rf"\b((?:not|non|no|without|zero|avoid)[\s-]+(?:any )?{_SPICY})\b|\b({_SPICY}\s+(?:nahi+n?|mat|na))\b"
+)
+_LESS_SPICY = re.compile(rf"\b((?:not (?:too|very|so|that|much)(?: much)?|less|low|kam|medium)[\s-]+{_SPICY})\b")
+_SORTS: dict[Literal["price", "eta", "rating"], str] = {
+    "price": r"\b(cheap(?:est|er)?|budget|affordable|inexpensive|sast[aei])\b",
+    "eta": r"\b(fast(?:est|er)?|quick(?:ly|est|er)?|soon|jaldi)\b",
+    "rating": r"\b((?:top|best|highest|high|well)[\s-]rated)\b",
+}
 _SEPARATOR = re.compile(r"\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+", re.ASCII)
 
 
@@ -75,11 +117,13 @@ class ParsedQuery:
     typed: list[str] = field(default_factory=list, compare=False)
     avoid: list[str] = field(default_factory=list)
     veg_only: bool = False
+    jain: bool = False
     nonveg_only: bool = False
     min_spice: int | None = None
     max_spice: int | None = None
     max_price: int | None = None
     max_eta: int | None = None
+    sort: Literal["price", "eta", "rating"] | None = None
 
 
 def parse_query(query: str | None) -> ParsedQuery:
@@ -90,7 +134,7 @@ def parse_query(query: str | None) -> ParsedQuery:
         nonlocal text
 
         def replace(match: re.Match[str]) -> str:
-            use(match.group(1))
+            use(next(group for group in match.groups() if group))
             return " "
 
         text = re.sub(pattern, replace, text, flags=re.ASCII if isinstance(pattern, str) else 0)
@@ -98,11 +142,19 @@ def parse_query(query: str | None) -> ParsedQuery:
     def avoid(names: str) -> None:
         parsed.avoid += normalise_allergens(w for w in _SEPARATOR.split(names) if w not in _FILLER)
 
-    def eta(minutes: str) -> None:
-        parsed.max_eta = int(minutes)
+    def minutes(number: str) -> None:
+        parsed.max_eta = int(number)
+
+    def hours(number: str) -> None:
+        parsed.max_eta = int(60 * (_HOUR_WORDS.get(number) or float(number)))
 
     def price(amount: str) -> None:
-        parsed.max_price = int(amount)
+        number = int(amount.strip("k").replace(",", "")) * (1000 if amount.endswith("k") else 1)
+        if number >= _LOWEST_PRICE:
+            parsed.max_price = number
+
+    def ignore(_: str) -> None:
+        pass
 
     def nonveg(_: str) -> None:
         parsed.nonveg_only = True
@@ -113,12 +165,26 @@ def parse_query(query: str | None) -> ParsedQuery:
     def mild(_: str) -> None:
         parsed.max_spice = 1
 
+    def less_spicy(_: str) -> None:
+        parsed.max_spice = 2
+
+    # Limits come first: "no more than 300" and "no spice" are not allergies.
+    take(_MINUTES, minutes)
+    take(_HOURS, hours)
+    take(_IGNORED, ignore)
+    for pattern in _PRICES:
+        take(pattern, price)
+    take(_LESS_SPICY, less_spicy)
+    take(_NOT_SPICY, mild)
     take(_AVOID, avoid)
     take(r"\b([a-z]+)[\s-]free\b", avoid)
-    take(r"(\d{1,6})\s*min[a-z]*", eta)
-    take(r"(?:under|below|less than|within|max)\s*(?:rs\.?|inr|₹)?\s*(\d{1,6})\b", price)
     take(r"\b(non[\s-]?veg[a-z]*)\b", nonveg)
     parsed.veg_only = re.search(r"\bveg(etarian)?\b", text) is not None
+    parsed.jain = re.search(r"(?<!not )(?<!non[ -])\bjain\b", text) is not None
+    for order, words_for_it in _SORTS.items():
+        if re.search(words_for_it, text):
+            parsed.sort = order
+            text = re.sub(words_for_it, " ", text)
     take(r"\b(spicy|hot|teekha)\b", spicy)
     take(r"\b(mild)\b", mild)
 

@@ -2,16 +2,17 @@
 
 import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import Cart, Dish, Restaurant, User
+from app.domain.cart import eater_of
 from app.domain.context import Ctx
 from app.domain.eta import order_eta, travel_minutes
 from app.domain.policy import Eater, dish_problems, restaurant_problems, rupees
-from app.domain.profile import Diet, normalise_allergens
+from app.domain.profile import Diet
 from app.domain.query import matches_words, parse_query, with_synonyms, without_name
 from app.domain.result import Code, Refusal
 from app.schemas import (
@@ -78,8 +79,7 @@ def _describe_restaurant(place: Restaurant, travel: int) -> RestaurantView:
 
 def load_eater(db: Session, ctx: Ctx, extra: Iterable[str] = ()) -> tuple[User, Eater]:
     user, cart = db.execute(select(User, Cart).join(Cart).where(User.id == ctx.user_id)).one()
-    allergens = normalise_allergens([*user.allergens, *cart.avoid_allergens, *extra])
-    return user, Eater(user.diet, allergens, user.city)
+    return user, eater_of(user, cart, extra)
 
 
 def _first_set[T](*values: T | None) -> T | None:
@@ -105,13 +105,17 @@ def _misses(applied: AppliedFilters, option: Option) -> list[str]:
 
 def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
     phrase = parse_query(asked.query)
+    jain = phrase.jain or parse_query(asked.cuisine).jain
     with ctx.sessions() as db:
         user, eater = load_eater(db, ctx, [*asked.avoid_allergens, *phrase.avoid])
+        if jain:
+            # Asked for in words, so it holds for this search. It only ever makes the rules stricter.
+            eater = replace(eater, diet=Diet.JAIN)
         rows = db.execute(select(Dish, Restaurant).join(Restaurant).where(Restaurant.city == eater.city)).all()
 
     applied = AppliedFilters(
         city=eater.city,
-        diet=Diet(user.diet),
+        diet=Diet(eater.diet),
         avoiding_allergens=list(eater.allergens),
         veg_only=asked.veg_only or phrase.veg_only,
         # Why: the profile budget is the default price cap, because that is what the
@@ -139,7 +143,7 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
     wanted = _match_text(everything, phrase.typed, asked.cuisine)
     is_open = [option for option in wanted if option.restaurant.is_open]
     safe = [option for option in is_open if suits(option)]
-    order = _order(asked.sort)
+    order = _order(phrase.sort or "best" if asked.sort == "best" else asked.sort)
     matches = sorted((option for option in safe if not _misses(applied, option)), key=order)
     if matches:
         groups = _group(matches, asked.limit)

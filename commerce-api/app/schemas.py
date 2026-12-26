@@ -164,7 +164,9 @@ class AddItemInput(BaseModel):
     dish_id: DishId
     quantity: int = Field(1, ge=1, le=MAX_QUANTITY)
     avoid_allergens: AllergenWords = Field(
-        [], description="Allergens mentioned in chat. They apply until this order is placed"
+        [],
+        description="Allergens mentioned in chat. They apply until this order is placed, so pass them "
+        "again for the next one",
     )
     replace_cart: bool = Field(
         False, description="Empty a cart from another restaurant first. Only after the user agrees"
