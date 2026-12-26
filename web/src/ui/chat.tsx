@@ -9,12 +9,11 @@ import { openSignUp, SIGNED_UP } from "@/genie/signup";
 import { describe, rupees, STATUS_WORDS } from "@/genie/trace";
 import { textOf, toolCalls, type Cart, type Dish, type GenieMessage, type Order, type Preview, type ToolCall } from "@/genie/types";
 import { LogIn, SignUp, type Start } from "./account";
+import { FirstWords, Ideas, ideasAt } from "./greeting";
 import { bundle, decide, type Written } from "./outbox";
 import { isActive, statusOf, timeLeft } from "./panels";
-import { Scene, Sprig } from "./scene";
+import { Sprig } from "./scene";
 
-const IDEAS = ["Something spicy under ₹300", "A light dinner that arrives fast", "Where is my order?"];
-const VISITOR_IDEAS = ["Something spicy under ₹300", "A light dinner that arrives fast", "What goes with this weather?"];
 const MARKS = { working: "…", done: "✓", refused: "✕", "needs you": "!" };
 /** What the button sends. consent.ts accepts it as a yes, like the same words typed by hand. */
 const YES = "Yes, place the order.";
@@ -247,11 +246,9 @@ export function Chat({ conversationId, saved, provider, order, cart, name, usual
       <div ref={box} className="messages" role="log" aria-live="polite" aria-busy={busy}><div className="talk">
         {messages.length === 0 && written.length === 0 && (
           <div className="empty">
-            <Scene />
             <h2>What do you feel like eating{name && `, ${name}`}?</h2>
-            <p className="quiet">{visitor ? "Look around and fill a cart. Genie asks for your details only when you order, right here in the chat." : "Genie keeps to your diet and allergies, and orders only after your yes."}</p>
-            <div className="ideas">{usual && <button onClick={() => send(`Order my usual from ${usual}`)}>Your usual from {usual}?</button>}
-              {(visitor ? VISITOR_IDEAS : IDEAS).map((idea) => <button key={idea} onClick={() => send(idea)}>{idea}</button>)}</div>
+            <FirstWords>{visitor ? "Look around and fill a cart. I ask for your details only when you order, right here in the chat." : "I keep to your diet and allergies, and order only after your yes."}</FirstWords>
+            <Ideas ideas={[...(usual ? [["cutlery", `Order my usual from ${usual}`] as const] : []), ...ideasAt(new Date().getHours()).slice(0, usual ? 3 : 4)]} onChoose={send} />
           </div>
         )}
         {messages.map((message, index) => {

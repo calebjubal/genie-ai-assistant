@@ -73,7 +73,7 @@ test("Genie knows that a visitor's diet is unknown, and only then", () => {
   expect(account).not.toContain("visitor");
 });
 
-test.each(["full", "rail", "bar"] as const)("a visitor's sidebar (%s) has no profile to open and nothing to log out of", (shape) => {
+test.each(["peek", "rail", "bar"] as const)("a visitor's sidebar (%s) has no profile to open and nothing to log out of", (shape) => {
   const nothing = () => {};
   const html = renderToStaticMarkup(createElement(Sidebar, {
     shape, narrow: shape === "bar", view: "chat", inCart: 1, arriving: null, profile: { is_guest: true, name: "Guest", city: "Pune" } as Profile, models: [],

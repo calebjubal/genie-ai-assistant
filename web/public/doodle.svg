@@ -1,0 +1,184 @@
+<!-- Our own food doodles. The page repeats this tile behind the chat, and uses single ones as pictures on buttons.
+     A drawing that crosses an edge is drawn on the other side too, so no seam shows. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 504 504" width="504" height="504">
+  <symbol id="dosa" viewBox="0 0 48 48"><path d="M6 34c0 4 8 7 18 7s18-3 18-7-8-5-18-5-18 1-18 5zM9 29 35 12c5-3 9 4 5 8L25 29M34 13c-2 3 1 7 5 8"/></symbol>
+  <symbol id="idli" viewBox="0 0 48 48"><path d="M5 30c0-7 6-10 12-10s12 3 12 10c0 3-6 5-12 5S5 33 5 30zM22 20c1-6 6-9 11-9 6 0 11 4 11 10 0 3-5 5-12 5M13 26h.1M19 28h.1M33 17h.1M38 20h.1"/></symbol>
+  <symbol id="samosa" viewBox="0 0 48 48"><path d="M24 6c5 12 12 22 19 32-13 5-25 5-38 0C12 28 19 18 24 6zM11 33c9 3 17 3 26 0M24 15v5M20 24l1 4M28 24l-1 4"/></symbol>
+  <symbol id="chilli" viewBox="0 0 48 48"><path d="M13 13c4-4 11-2 13 5 3 9 8 15 15 19-16 3-29-8-28-24zM15 12c0-4-2-7-7-8M18 20c1 6 4 10 8 13"/></symbol>
+  <symbol id="burger" viewBox="0 0 48 48"><path d="M7 21c0-9 8-13 17-13s17 4 17 13zM6 26h36M8 26c3 5 6 5 9 0 3 5 6 5 9 0 3 5 6 5 9 0M8 34h32c0 5-3 7-7 7H15c-4 0-7-2-7-7zM17 14h.1M24 12h.1M31 15h.1"/></symbol>
+  <symbol id="pizza" viewBox="0 0 48 48"><path d="M5 14c12-8 26-8 38 0L24 44zM8 19c10-6 22-6 32 0M22 26a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M33 25a3 3 0 1 1-6 0 3 3 0 0 1 6 0M26 35a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></symbol>
+  <symbol id="cone" viewBox="0 0 48 48"><path d="M15 23 24 45l9-22M13 21c-3-9 4-15 11-15s14 6 11 15c-2 3-5 3-7 1-2 3-6 3-8 0-2 2-5 2-7-1zM18 29l10 3M30 28l-9 6M20 12c1-1 3-2 5-2"/></symbol>
+  <symbol id="chai" viewBox="0 0 48 48"><path d="M13 17h22l-4 26H17zM15 24h19M19 12c-3-3 2-4 0-8M28 12c-3-3 2-4 0-8"/></symbol>
+  <symbol id="noodles" viewBox="0 0 48 48"><path d="M4 24h40c0 11-8 18-20 18S4 35 4 24zM11 24c0-7 5-8 7-4 2-5 7-5 9 0 3-4 8-2 8 4M27 17 38 3M33 17 44 6M17 36c4 2 10 2 14 0"/></symbol>
+  <symbol id="biryani" viewBox="0 0 48 48"><path d="M8 20h32M11 20C5 25 5 41 16 43h16c11-2 11-18 5-23M13 20c0-5 5-8 11-8s11 3 11 8M24 12V8M21 7h6M9 30h30M16 36h.1M24 37h.1M32 36h.1"/></symbol>
+  <symbol id="lemon" viewBox="0 0 48 48"><path d="M42 24a18 18 0 1 1-36 0 18 18 0 0 1 36 0M38 24a14 14 0 1 1-28 0 14 14 0 0 1 28 0M24 11v26M13 17.5l22 13M13 30.5l22-13"/></symbol>
+  <symbol id="carrot" viewBox="0 0 48 48"><path d="M31 17c4 4 3 9-1 12L6 43l11-24c3-6 10-6 14-2zM20 22l5 4M15 30l5 4M31 16c0-5 2-9 6-11M33 18c4-2 7-2 11 0"/></symbol>
+  <symbol id="cutlery" viewBox="0 0 48 48"><path d="M10 5v9c0 4 2 6 5 6s5-2 5-6V5M15 5v38M33 43V25M33 25c-5-1-6-6-6-11s2-9 6-9 6 4 6 9-1 10-6 11z"/></symbol>
+  <symbol id="jalebi" viewBox="0 0 48 48"><path d="M24 24c2-3 6 0 5 4-2 6-11 5-12-2-1-9 10-13 17-7 8 8 2 22-10 22C10 41 4 28 10 17 15 8 28 5 37 11"/></symbol>
+  <symbol id="donut" viewBox="0 0 48 48"><path d="M42 24a18 18 0 1 1-36 0 18 18 0 0 1 36 0M30 24a6 6 0 1 1-12 0 6 6 0 0 1 12 0M14 16l2 3M24 10v3M34 17l-3 2M36 28l-3-1M27 36l-1-3M15 32l2-2"/></symbol>
+  <symbol id="tomato" viewBox="0 0 48 48"><path d="M24 14c10-4 19 2 19 12 0 9-8 16-19 16S5 35 5 26C5 16 14 10 24 14zM24 14c-3 0-5-3-10-2M24 14c3 0 5-3 10-2M24 14c0 3 1 5 0 8M24 14c0-4 0-6 3-9"/></symbol>
+  <symbol id="egg" viewBox="0 0 48 48"><path d="M14 12c6-7 14-3 18-2 8 1 11 9 8 15-2 5 0 9-5 13-6 4-11-1-16 1-8 2-14-3-13-10 1-6 4-12 8-17zM31 24a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M20 23c0-2 2-3 3-3"/></symbol>
+  <symbol id="mushroom" viewBox="0 0 48 48"><path d="M5 24C5 13 14 6 24 6s19 7 19 18c-4 3-34 3-38 0zM18 26c1 6 0 11-2 15 4 3 12 3 16 0-2-4-3-9-2-15M17 15a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M30 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M37 19h.1M23 19h.1"/></symbol>
+  <symbol id="brinjal" viewBox="0 0 48 48"><path d="M31 15c8 6 9 18 1 25-9 7-22 3-24-7-1-9 8-9 12-14 3-4 7-6 11-4zM31 15c-4-1-8 0-10 4M31 15c0 4 2 7 6 7M31 15c1-4 3-7 8-9M14 32c0 3 2 5 4 6"/></symbol>
+  <symbol id="lassi" viewBox="0 0 48 48"><path d="M12 13h24l-4 30H16zM10 13h28M27 13l5-11 5-1M14 26c5 4 15-3 20 0M20 34h.1M27 32h.1M24 38h.1"/></symbol>
+  <symbol id="leaf" viewBox="0 0 48 48"><path d="M8 40C8 20 20 8 42 7c0 22-12 34-32 32M6 44C15 31 23 23 32 17M19 28v-9M19 28h10"/></symbol>
+  <symbol id="ladoo" viewBox="0 0 48 48"><path d="M23 28a7 7 0 1 1-14 0M39 28a7 7 0 1 0-14 0M31 16a7 7 0 1 1-14 0 7 7 0 0 1 14 0M4 33h40c-3 7-9 9-20 9S7 40 4 33zM22 14h.1M26 18h.1M14 27h.1M33 27h.1"/></symbol>
+  <symbol id="fries" viewBox="0 0 48 48"><path d="M11 21l4 22h18l4-22c-9 4-17 4-26 0zM15 21V9h5v14M20 13l3-8 4 2-2 16M27 11h5v11M32 14l4-2 1 9"/></symbol>
+  <symbol id="tikka" viewBox="0 0 48 48"><path d="M4 44 44 4M10 28l8-2 3 8-8 3zM19 19l8-2 3 8-8 3zM28 10l8-2 3 8-8 3z"/></symbol>
+  <symbol id="fish" viewBox="0 0 48 48"><path d="M5 24c8-13 22-13 31 0-9 13-23 13-31 0zM35 24l9-8c-2 6-2 10 0 16zM13 22h.1M19 17c3 4 3 10 0 14M25 21c1 2 1 4 0 6"/></symbol>
+  <symbol id="x0" viewBox="0 0 48 48"><path d="M24 17v14M17 24h14"/></symbol>
+  <symbol id="x1" viewBox="0 0 48 48"><path d="M27 24a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></symbol>
+  <symbol id="x2" viewBox="0 0 48 48"><path d="M24 32c-10-7-8-14-4-14 2 0 4 2 4 4 0-2 2-4 4-4 4 0 6 7-4 14z"/></symbol>
+  <symbol id="x3" viewBox="0 0 48 48"><path d="M18 28c4-8 8-8 12 0"/></symbol>
+  <symbol id="x4" viewBox="0 0 48 48"><path d="M24 16l2.5 5.5 6 .5-4.5 4 1.5 6-5.5-3-5.5 3 1.5-6-4.5-4 6-.5z"/></symbol>
+  <symbol id="x5" viewBox="0 0 48 48"><path d="M24 16c5 6 6 9 6 11a6 6 0 0 1-12 0c0-2 1-5 6-11z"/></symbol>
+  <g fill="none" stroke="#7d5533" stroke-opacity=".19" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#samosa" transform="translate(43 32) rotate(3) scale(1.58) translate(-24 -24)" width="48" height="48"/>
+    <use href="#samosa" transform="translate(43 536) rotate(3) scale(1.58) translate(-24 -24)" width="48" height="48"/>
+    <use href="#samosa" transform="translate(547 32) rotate(3) scale(1.58) translate(-24 -24)" width="48" height="48"/>
+    <use href="#samosa" transform="translate(547 536) rotate(3) scale(1.58) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(79 66) rotate(36) scale(0.55) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(46 97) rotate(-33) scale(0.46) translate(-24 -24)" width="48" height="48"/>
+    <use href="#cutlery" transform="translate(122 44) rotate(38) scale(1.45) translate(-24 -24)" width="48" height="48"/>
+    <use href="#cutlery" transform="translate(122 548) rotate(38) scale(1.45) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(168 67) rotate(-32) scale(0.56) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(129 96) rotate(-23) scale(0.63) translate(-24 -24)" width="48" height="48"/>
+    <use href="#carrot" transform="translate(217 41) rotate(1) scale(1.34) translate(-24 -24)" width="48" height="48"/>
+    <use href="#carrot" transform="translate(217 545) rotate(1) scale(1.34) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x5" transform="translate(247 68) rotate(33) scale(0.59) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(214 98) rotate(18) scale(0.48) translate(-24 -24)" width="48" height="48"/>
+    <use href="#fries" transform="translate(301 41) rotate(-7) scale(1.32) translate(-24 -24)" width="48" height="48"/>
+    <use href="#fries" transform="translate(301 545) rotate(-7) scale(1.32) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(331 72) rotate(-34) scale(0.64) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x3" transform="translate(296 95) rotate(-26) scale(0.44) translate(-24 -24)" width="48" height="48"/>
+    <use href="#burger" transform="translate(385 42) rotate(-21) scale(1.33) translate(-24 -24)" width="48" height="48"/>
+    <use href="#burger" transform="translate(385 546) rotate(-21) scale(1.33) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(419 73) rotate(-3) scale(0.51) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(380 101) rotate(8) scale(0.46) translate(-24 -24)" width="48" height="48"/>
+    <use href="#egg" transform="translate(-36 46) rotate(32) scale(1.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#egg" transform="translate(-36 550) rotate(32) scale(1.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#egg" transform="translate(468 46) rotate(32) scale(1.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#egg" transform="translate(468 550) rotate(32) scale(1.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(0 71) rotate(33) scale(0.48) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(504 71) rotate(33) scale(0.48) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(461 94) rotate(-36) scale(0.47) translate(-24 -24)" width="48" height="48"/>
+    <use href="#noodles" transform="translate(79 126) rotate(12) scale(1.50) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(121 154) rotate(39) scale(0.66) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(84 178) rotate(-21) scale(0.59) translate(-24 -24)" width="48" height="48"/>
+    <use href="#dosa" transform="translate(160 136) rotate(12) scale(1.33) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(206 157) rotate(-4) scale(0.59) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(168 177) rotate(7) scale(0.50) translate(-24 -24)" width="48" height="48"/>
+    <use href="#tikka" transform="translate(244 114) rotate(10) scale(1.44) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(290 156) rotate(-3) scale(0.54) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(254 179) rotate(-15) scale(0.61) translate(-24 -24)" width="48" height="48"/>
+    <use href="#pizza" transform="translate(337 130) rotate(31) scale(1.42) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x5" transform="translate(377 152) rotate(19) scale(0.51) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(338 184) rotate(-20) scale(0.62) translate(-24 -24)" width="48" height="48"/>
+    <use href="#leaf" transform="translate(414 118) rotate(-43) scale(1.50) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x3" transform="translate(464 152) rotate(19) scale(0.44) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x5" transform="translate(419 177) rotate(30) scale(0.64) translate(-24 -24)" width="48" height="48"/>
+    <use href="#chilli" transform="translate(6 128) rotate(-36) scale(1.52) translate(-24 -24)" width="48" height="48"/>
+    <use href="#chilli" transform="translate(510 128) rotate(-36) scale(1.52) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(46 154) rotate(20) scale(0.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(1 182) rotate(-33) scale(0.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(505 182) rotate(-33) scale(0.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#lemon" transform="translate(48 209) rotate(33) scale(1.30) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(89 235) rotate(25) scale(0.59) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(42 262) rotate(0) scale(0.63) translate(-24 -24)" width="48" height="48"/>
+    <use href="#biryani" transform="translate(119 223) rotate(-8) scale(1.48) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x5" transform="translate(165 233) rotate(29) scale(0.51) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x3" transform="translate(127 265) rotate(40) scale(0.45) translate(-24 -24)" width="48" height="48"/>
+    <use href="#cone" transform="translate(201 217) rotate(40) scale(1.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(253 234) rotate(21) scale(0.44) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(213 264) rotate(-24) scale(0.56) translate(-24 -24)" width="48" height="48"/>
+    <use href="#tomato" transform="translate(293 215) rotate(6) scale(1.61) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x5" transform="translate(333 234) rotate(-9) scale(0.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(297 270) rotate(-28) scale(0.44) translate(-24 -24)" width="48" height="48"/>
+    <use href="#donut" transform="translate(383 207) rotate(23) scale(1.28) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(422 241) rotate(33) scale(0.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(381 268) rotate(-38) scale(0.61) translate(-24 -24)" width="48" height="48"/>
+    <use href="#idli" transform="translate(-38 204) rotate(6) scale(1.47) translate(-24 -24)" width="48" height="48"/>
+    <use href="#idli" transform="translate(466 204) rotate(6) scale(1.47) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(-4 235) rotate(-7) scale(0.55) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(500 235) rotate(-7) scale(0.55) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(460 262) rotate(31) scale(0.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#ladoo" transform="translate(77 306) rotate(-3) scale(1.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(130 323) rotate(-11) scale(0.56) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(83 348) rotate(-39) scale(0.46) translate(-24 -24)" width="48" height="48"/>
+    <use href="#jalebi" transform="translate(170 285) rotate(-36) scale(1.37) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(207 324) rotate(17) scale(0.62) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x3" transform="translate(171 346) rotate(0) scale(0.54) translate(-24 -24)" width="48" height="48"/>
+    <use href="#fish" transform="translate(247 297) rotate(-27) scale(1.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x5" transform="translate(298 322) rotate(22) scale(0.57) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(248 354) rotate(-34) scale(0.47) translate(-24 -24)" width="48" height="48"/>
+    <use href="#mushroom" transform="translate(327 305) rotate(-18) scale(1.44) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(377 319) rotate(-5) scale(0.63) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(337 349) rotate(-10) scale(0.52) translate(-24 -24)" width="48" height="48"/>
+    <use href="#brinjal" transform="translate(426 302) rotate(36) scale(1.57) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(463 321) rotate(-22) scale(0.46) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(420 345) rotate(-19) scale(0.52) translate(-24 -24)" width="48" height="48"/>
+    <use href="#lassi" transform="translate(5 288) rotate(-23) scale(1.55) translate(-24 -24)" width="48" height="48"/>
+    <use href="#lassi" transform="translate(509 288) rotate(-23) scale(1.55) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(42 322) rotate(28) scale(0.58) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(-1 345) rotate(25) scale(0.58) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(503 345) rotate(25) scale(0.58) translate(-24 -24)" width="48" height="48"/>
+    <use href="#chai" transform="translate(44 386) rotate(-17) scale(1.39) translate(-24 -24)" width="48" height="48"/>
+    <use href="#chai" transform="translate(548 386) rotate(-17) scale(1.39) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(85 406) rotate(24) scale(0.54) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x5" transform="translate(44 433) rotate(34) scale(0.66) translate(-24 -24)" width="48" height="48"/>
+    <use href="#burger" transform="translate(129 382) rotate(20) scale(1.33) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x3" transform="translate(167 407) rotate(26) scale(0.47) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(122 430) rotate(5) scale(0.58) translate(-24 -24)" width="48" height="48"/>
+    <use href="#idli" transform="translate(217 389) rotate(8) scale(1.38) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(250 408) rotate(-31) scale(0.43) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(212 439) rotate(4) scale(0.60) translate(-24 -24)" width="48" height="48"/>
+    <use href="#noodles" transform="translate(300 384) rotate(17) scale(1.35) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(332 402) rotate(3) scale(0.67) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(293 439) rotate(9) scale(0.52) translate(-24 -24)" width="48" height="48"/>
+    <use href="#pizza" transform="translate(383 379) rotate(-22) scale(1.59) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(418 404) rotate(30) scale(0.60) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(375 430) rotate(-3) scale(0.50) translate(-24 -24)" width="48" height="48"/>
+    <use href="#chilli" transform="translate(458 381) rotate(-27) scale(1.31) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x3" transform="translate(3 403) rotate(-32) scale(0.57) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x3" transform="translate(507 403) rotate(-32) scale(0.57) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x5" transform="translate(465 438) rotate(12) scale(0.53) translate(-24 -24)" width="48" height="48"/>
+    <use href="#donut" transform="translate(83 -41) rotate(-17) scale(1.38) translate(-24 -24)" width="48" height="48"/>
+    <use href="#donut" transform="translate(83 463) rotate(-17) scale(1.38) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(122 -10) rotate(2) scale(0.47) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(122 494) rotate(2) scale(0.47) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(80 12) rotate(31) scale(0.58) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(80 516) rotate(31) scale(0.58) translate(-24 -24)" width="48" height="48"/>
+    <use href="#biryani" transform="translate(162 -50) rotate(-12) scale(1.50) translate(-24 -24)" width="48" height="48"/>
+    <use href="#biryani" transform="translate(162 454) rotate(-12) scale(1.50) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x5" transform="translate(208 486) rotate(22) scale(0.46) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(173 12) rotate(19) scale(0.59) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(173 516) rotate(19) scale(0.59) translate(-24 -24)" width="48" height="48"/>
+    <use href="#egg" transform="translate(260 -49) rotate(41) scale(1.49) translate(-24 -24)" width="48" height="48"/>
+    <use href="#egg" transform="translate(260 455) rotate(41) scale(1.49) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x3" transform="translate(297 485) rotate(-20) scale(0.45) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(249 15) rotate(-27) scale(0.57) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x2" transform="translate(249 519) rotate(-27) scale(0.57) translate(-24 -24)" width="48" height="48"/>
+    <use href="#ladoo" transform="translate(335 -47) rotate(-25) scale(1.52) translate(-24 -24)" width="48" height="48"/>
+    <use href="#ladoo" transform="translate(335 457) rotate(-25) scale(1.52) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(383 -13) rotate(-27) scale(0.51) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(383 491) rotate(-27) scale(0.51) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(333 12) rotate(-18) scale(0.54) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(333 516) rotate(-18) scale(0.54) translate(-24 -24)" width="48" height="48"/>
+    <use href="#tomato" transform="translate(423 -36) rotate(-38) scale(1.36) translate(-24 -24)" width="48" height="48"/>
+    <use href="#tomato" transform="translate(423 468) rotate(-38) scale(1.36) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(462 -19) rotate(36) scale(0.67) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x4" transform="translate(462 485) rotate(36) scale(0.67) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(422 14) rotate(3) scale(0.67) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(422 518) rotate(3) scale(0.67) translate(-24 -24)" width="48" height="48"/>
+    <use href="#lemon" transform="translate(-8 -35) rotate(44) scale(1.52) translate(-24 -24)" width="48" height="48"/>
+    <use href="#lemon" transform="translate(-8 469) rotate(44) scale(1.52) translate(-24 -24)" width="48" height="48"/>
+    <use href="#lemon" transform="translate(496 -35) rotate(44) scale(1.52) translate(-24 -24)" width="48" height="48"/>
+    <use href="#lemon" transform="translate(496 469) rotate(44) scale(1.52) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(38 -14) rotate(5) scale(0.62) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x0" transform="translate(38 490) rotate(5) scale(0.62) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(4 13) rotate(-3) scale(0.66) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(4 517) rotate(-3) scale(0.66) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(508 13) rotate(-3) scale(0.66) translate(-24 -24)" width="48" height="48"/>
+    <use href="#x1" transform="translate(508 517) rotate(-3) scale(0.66) translate(-24 -24)" width="48" height="48"/>
+  </g>
+</svg>

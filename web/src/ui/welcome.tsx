@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { Profile } from "@/genie/types";
 import { LogIn, SignUp } from "./account";
 import { CITIES } from "./address";
+import { Arrow, FirstWords, greetingAt, Ideas, ideasAt } from "./greeting";
 import { messageOf, request } from "./request";
 import { Scene } from "./scene";
 
@@ -23,11 +24,10 @@ const Pitch = () => (
   </>
 );
 
-const IDEAS = ["Something spicy under ₹300", "Dosa for breakfast", "Biryani for two"];
-
 /** The home page for someone who is not logged in. They can start at once, and sign up when they order. */
 export function Landing({ onStart }: { onStart: (city: string, text: string) => Promise<void> }) {
   const [city, setCity] = useState(CITIES[0]!);
+  const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   async function start(text: string) {
@@ -41,6 +41,7 @@ export function Landing({ onStart }: { onStart: (city: string, text: string) => 
       setBusy(false);
     }
   }
+  const hour = new Date().getHours();
   return (
     <div className="landing">
       <header>
@@ -48,16 +49,17 @@ export function Landing({ onStart }: { onStart: (city: string, text: string) => 
         <Link href="/login" className="button">Log in</Link>
       </header>
       <main>
-        <p className="promise">Say what you feel like eating.</p>
-        <Scene />
-        <form className="start" onSubmit={(event) => { event.preventDefault(); void start(String(new FormData(event.currentTarget).get("text"))); }}>
-          <select aria-label="City" value={city} onChange={(event) => setCity(event.target.value)}>{CITIES.map((name) => <option key={name}>{name}</option>)}</select>
-          <input name="text" aria-label="Message to Genie" required maxLength={1000} placeholder="Spicy dosa under ₹300" autoComplete="off" />
-          <button className="primary" disabled={busy}>Ask Genie</button>
-          {problem && <p className="problem" role="alert">{problem}</p>}
+        <h2>Say what you feel like eating.</h2>
+        <FirstWords>{greetingAt(hour)}! I&apos;m Genie. Name a dish, a taste or a budget. I look through the restaurants in your city, keep out what you can&apos;t eat, and order only after your yes.</FirstWords>
+        <Ideas ideas={ideasAt(hour)} busy={busy} onChoose={(text) => void start(text)} />
+        <form className="ask" onSubmit={(event) => { event.preventDefault(); void start(draft); }}>
+          <textarea aria-label="Message to Genie" rows={2} maxLength={1000} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Spicy dosa under ₹300, no peanuts"
+            onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void start(draft); } }} />
+          <label className="deliver"><span>Deliver in</span><select value={city} onChange={(event) => setCity(event.target.value)}>{CITIES.map((name) => <option key={name}>{name}</option>)}</select></label>
+          <button className="primary send" aria-label="Ask Genie" disabled={busy || !draft.trim()}><Arrow /></button>
         </form>
-        <div className="ideas">{IDEAS.map((idea) => <button key={idea} disabled={busy} onClick={() => void start(idea)}>{idea}</button>)}</div>
-        <p className="quiet">No account needed until you order. <Link href="/login?new">Create one now</Link></p>
+        {problem && <p className="problem" role="alert">{problem}</p>}
+        <p className="later">No account needed until you order. <Link href="/login?new">Create one now</Link></p>
       </main>
     </div>
   );

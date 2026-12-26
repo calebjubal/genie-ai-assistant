@@ -66,7 +66,7 @@ function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProf
   }, [saved]);
   const [connecting, setConnecting] = useState(false);
   const [view, setView] = useState<View>("chat");
-  const { shape, toggle } = useShape();
+  const shape = useShape();
   // The same width as in the style sheet, where the cart and the map take the place of the chat.
   const narrow = useMedia("(max-width: 860px)");
   const orderId = orders[0]?.order_id ?? null;
@@ -112,7 +112,6 @@ function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProf
     <div className="page" data-shape={shape} data-view={view}>
       <header>
         <h1><img src="/map/lamp.svg" alt="" /><span>Twiggy Genie</span></h1>
-        {toggle && <button className="fold" aria-label="Wide sidebar" aria-pressed={shape === "full"} title={shape === "full" ? "Make the sidebar narrow" : "Make the sidebar wide"} onClick={toggle}><Icon name="sidebar" /></button>}
         <button className="new-chat" onClick={startOver}><Icon name="new" /><span>New chat</span></button>
       </header>
       <Sidebar

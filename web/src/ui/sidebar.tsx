@@ -1,13 +1,13 @@
 "use client";
 /**
- * The way around the page. One list in three shapes: a labelled sidebar on a laptop, a narrow rail on a
- * tablet, and a bar under the thumb on a phone. The reasons are in ARCHITECTURE.md, "Look and feel".
+ * The way around the page. One list in three shapes: a strip of pictures on a laptop that opens to words, a narrow
+ * rail on a tablet, and a bar under the thumb on a phone. The reasons are in ARCHITECTURE.md, "Look and feel".
  */
 import { useEffect, useState, type ReactNode } from "react";
 import type { Profile } from "@/genie/types";
 
 export type View = "chat" | "cart" | "orders";
-export type Shape = "full" | "rail" | "bar";
+export type Shape = "peek" | "rail" | "bar";
 export type Model = { provider: string; label: string };
 
 /** Follows a media query. The page is only drawn in the browser, so there is always a window. */
@@ -23,20 +23,14 @@ export function useMedia(query: string): boolean {
   return matches;
 }
 
-const KEY = "twiggy.sidebar";
-/** Which shape fits, and on a wide screen the one this person chose. */
-export function useShape(): { shape: Shape; toggle?: () => void } {
+/**
+ * Which shape fits. "peek" is a strip of pictures that opens to words under the mouse, or when the
+ * keyboard reaches it. A finger cannot hover, so a tablet gets a "rail" with a short word under every picture.
+ */
+export function useShape(): Shape {
   const phone = useMedia("(max-width: 640px)");
-  const wide = useMedia("(min-width: 1180px)");
-  const [small, setSmall] = useState(() => {
-    try { return localStorage.getItem(KEY) === "rail"; } catch { return false; } // Storage can be switched off.
-  });
-  function toggle() {
-    setSmall(!small);
-    try { localStorage.setItem(KEY, small ? "full" : "rail"); } catch { /* Then it holds until the page is closed. */ }
-  }
-  if (phone) return { shape: "bar" };
-  return wide ? { shape: small ? "rail" : "full", toggle } : { shape: "rail" };
+  const mouse = useMedia("(hover: hover)");
+  return phone ? "bar" : mouse ? "peek" : "rail";
 }
 
 /** Our own line drawings, in the colour of the text beside them. */
@@ -49,7 +43,6 @@ const DRAWINGS = {
   model: "M12 3.500c.8 5 2.700 7 8 8.500-5.300 1.500-7.200 3.500-8 8.500-.8-5-2.700-7-8-8.500 5.300-1.500 7.200-3.500 8-8.500z",
   profile: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c.7-4 3.500-6 7.500-6s6.800 2 7.500 6",
   logout: "M14 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7M10.500 12H20M16.500 8.500 20 12l-3.500 3.500",
-  sidebar: "M5 4.500h14a1.500 1.500 0 0 1 1.500 1.500v12a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 18V6A1.500 1.500 0 0 1 5 4.500zM9.500 4.500v15",
 };
 export const Icon = ({ name }: { name: keyof typeof DRAWINGS }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d={DRAWINGS[name]} /></svg>;
 
@@ -103,10 +96,10 @@ export function Sidebar({ shape, narrow, view, onView, inCart, arriving, profile
         </div>
       ) : (
         <ul className="own">
-          {!profile.is_guest && <li><button onClick={onConnect}><Icon name="connect" /><span>{shape === "full" ? "Connect an assistant" : "Assistants"}</span></button></li>}
+          {!profile.is_guest && <li><button onClick={onConnect}><Icon name="connect" /><span>{shape === "peek" ? "Connect an assistant" : "Assistants"}</span></button></li>}
           {/* The real menu lies unseen over the row, so it works like any other menu. */}
-          {models.length > 1 && <li><label title={chosen?.label}><Icon name="model" /><span>Model{shape === "full" && <small>{chosen?.label}</small>}</span>{picker}</label></li>}
-          {!profile.is_guest && <li><button onClick={onProfile}><Icon name="profile" /><span>Profile{shape === "full" && <small>{profile.name}, {profile.city}</small>}</span></button></li>}
+          {models.length > 1 && <li><label title={chosen?.label}><Icon name="model" /><span>Model{shape === "peek" && <small>{chosen?.label}</small>}</span>{picker}</label></li>}
+          {!profile.is_guest && <li><button onClick={onProfile}><Icon name="profile" /><span>Profile{shape === "peek" && <small>{profile.name}, {profile.city}</small>}</span></button></li>}
           {!profile.is_guest && <li><button onClick={onLogOut}><Icon name="logout" /><span>Log out</span></button></li>}
         </ul>
       )}
