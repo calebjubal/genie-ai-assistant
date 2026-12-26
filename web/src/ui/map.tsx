@@ -306,6 +306,7 @@ export function PinMap({ home, pinned, onPick }: { home: Point; pinned: boolean;
         if (!latLng) return;
         marker.show(latLng.toJSON());
         pick.current(latLng.toJSON());
+        setFound("Your home is here now. Save to keep it.");
       });
     })().catch((error) => { console.warn(error); giveUp(); });
     return () => { gone = true; refused.delete(giveUp); };

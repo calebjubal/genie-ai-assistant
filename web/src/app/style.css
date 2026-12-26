@@ -59,7 +59,11 @@ fieldset { border: 0; padding: 0; display: grid; gap: .5rem; min-width: 0; }
 .checks label:has(:checked) { border-color: var(--clover); background: var(--tint); font-weight: 600; } .checks label:has(:focus-visible) { outline: 3px solid var(--clover); outline-offset: 2px; }
 .checks input { min-height: 0; width: 1.05rem; height: 1.05rem; accent-color: var(--clover); outline: none; }
 dialog { margin: auto; width: min(38rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow-y: auto; scrollbar-width: thin; background: var(--paper); color: inherit; border: 1px solid var(--ink); border-radius: 12px; padding: 1.25rem 1.5rem 0; } dialog::backdrop { background: rgb(10 45 27 / .5); }
-.profile h2 { font-size: 1.5rem; } .profile .map { height: 13rem; }
+.profile { width: min(56rem, calc(100vw - 1.5rem)); } .profile h2 { font-size: 1.5rem; } .profile .map { height: 13rem; }
+/* Two columns where there is room: what you eat, and where it goes. */
+.profile-fields { display: grid; gap: 1.5rem 2rem; } .profile-fields > section { display: grid; gap: .75rem; align-content: start; min-width: 0; } .profile-fields h3 { border-bottom: 1px solid var(--line); padding-bottom: .35rem; }
+@media (min-width: 800px) { .profile .profile-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.saved { position: fixed; z-index: 20; top: 1rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem); } .saved span { display: block; background: var(--deep); color: var(--card); border-radius: var(--leaf); padding: .6rem 1rem; box-shadow: 0 4px 16px rgb(10 45 27 / .25); }
 .end-of-form { position: sticky; bottom: 0; justify-content: flex-end; background: var(--paper); border-top: 1px solid var(--line); margin-inline: -1.5rem; padding: .75rem 1.5rem; }
 
 .page { height: 100dvh; display: grid; grid-template: "brand rules rules" auto "brand chat aside" auto "side chat aside" minmax(0, 1fr) / 15rem minmax(0, 1fr) clamp(18rem, 27vw, 25rem); }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { rupees } from "@/genie/trace";
 import type { Cart, GenieMessage, Order, Profile } from "@/genie/types";
-import { ProfileDialog, Welcome } from "./account";
+import { dietWords, ProfileDialog, Welcome } from "./account";
 import { Chat } from "./chat";
 import { ConnectDialog } from "./connect";
 import { usualOrders } from "@/genie/usual";
@@ -43,6 +43,12 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
   const [models, setModels] = useState<Model[] | null>(null);
   const [provider, setProvider] = useState<string>();
   const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), 5000);
+    return () => clearTimeout(timer);
+  }, [saved]);
   const [connecting, setConnecting] = useState(false);
   const [view, setView] = useState<View>("chat");
   const { shape, toggle } = useShape();
@@ -93,12 +99,14 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
       />
       <ul className="rules" aria-label="What Genie keeps to">
         <li>{profile.city}</li>
-        <li>{profile.diet}</li>
+        <li>{dietWords(profile.diet)}</li>
         {profile.allergens.map((allergen) => <li key={allergen}>no {allergen.replaceAll("_", " ")}</li>)}
         {profile.budget && <li>{rupees(profile.budget)} budget</li>}
         {intact !== null && <li className={intact ? "ok" : "refused"} title="Every action is written to a log that shows if it was changed later">{intact ? "✓ record intact" : "✕ record changed"}</li>}
       </ul>
-      {editing && <ProfileDialog profile={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); void reloadProfile(); refresh(); }} />}
+      {editing && <ProfileDialog profile={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setSaved(true); void reloadProfile(); refresh(); }} />}
+      {/* Always there, because a screen reader only notices a change inside it. */}
+      <p className="saved" role="status">{saved && <span>✓ Profile saved. Genie keeps to it from now on.</span>}</p>
       {connecting && <ConnectDialog onClose={() => setConnecting(false)} />}
       {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} cart={cart} name={profile.name} usual={habit && habit.times_ordered > 1 ? habit.restaurant : undefined} onToolResult={refresh} onSend={() => setView("chat")} onTrack={() => setView("orders")} /> : <section className="chat" aria-busy />}
       <aside key={view === "orders" ? "orders" : "cart"} aria-label={view === "orders" ? "Orders" : "Cart"}>

@@ -40,7 +40,7 @@ export type Order = {
   can_cancel: boolean;
   history: { status: Order["status"]; at: string }[];
 };
-export type Profile = { name: string; diet: string; allergens: string[]; city: string; address: string; budget: number | null; home: Point; home_is_pinned: boolean };
+export type Profile = { name: string; email: string | null; diet: string; allergens: string[]; city: string; address: string; budget: number | null; home: Point; home_is_pinned: boolean };
 export type Point = { lat: number; lng: number };
 /** The simulated rider's trip. The page works out the position in between. */
 export type Trip = {

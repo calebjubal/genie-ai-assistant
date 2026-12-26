@@ -7,33 +7,65 @@ import { hasMapKey, PinMap } from "./map";
 import { messageOf, request } from "./request";
 import { Scene } from "./scene";
 
-const DIETS = [["veg", "Vegetarian"], ["jain", "Jain"], ["eggetarian", "Eggetarian"], ["nonveg", "Everything"]] as const;
+const DIETS = [["veg", "Veg"], ["nonveg", "Non-veg"], ["jain", "Jain"], ["eggetarian", "Eggetarian"]] as const;
+/** The names of the brief (M1), and not the API's codes. */
+export const dietWords = (diet: string) => DIETS.find(([value]) => value === diet)?.[1] ?? diet;
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
 const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}</label>;
 
-function ProfileFields({ profile }: { profile?: Profile }) {
+/** An address belongs to its city. A saved one must not go along to another, or an order would be sent to a street that is not there. */
+export function addressIn(city: string, typed: string, saved?: Pick<Profile, "city" | "address">): string {
+  if (!saved) return typed;
+  if (city === saved.city) return typed || saved.address;
+  return typed === saved.address ? "" : typed;
+}
+
+/** The profile of M1: address, diet, allergies and a default budget. Signing up asks for the same. */
+export function ProfileFields({ profile, onPick }: { profile?: Profile; onPick?: (point: Point | null) => void }) {
   const other = profile?.allergens.filter((name) => !ALLERGENS.includes(name)).join(", ");
+  const [city, setCity] = useState(profile?.city ?? "Bengaluru");
+  const [address, setAddress] = useState(profile?.address ?? "");
+  const moved = profile !== undefined && city !== profile.city;
+  function changeCity(next: string) {
+    setCity(next);
+    setAddress(addressIn(next, address, profile));
+    onPick?.(null); // A pin in the other city would be refused.
+  }
   return (
-    <>
-      <Field label="Name"><input name="name" required maxLength={80} autoComplete="given-name" defaultValue={profile?.name} /></Field>
-      <div className="pair">
-        <Field label="Diet"><select name="diet" defaultValue={profile?.diet ?? "veg"}>{DIETS.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></Field>
-        <Field label="City"><select name="city" defaultValue={profile?.city ?? "Bengaluru"}>{CITIES.map((city) => <option key={city}>{city}</option>)}</select></Field>
-      </div>
-      <fieldset>
-        <legend>Allergies</legend>
-        <div className="checks">
-          {ALLERGENS.map((name) => (
-            <label key={name}><input type="checkbox" name="allergens" value={name} defaultChecked={profile?.allergens.includes(name)} />{name.replace("_", " ")}</label>
-          ))}
-        </div>
-        <Field label="Other allergies, separated by commas"><input name="other" maxLength={200} placeholder="sesame, mustard" defaultValue={other} /></Field>
-      </fieldset>
-      <Field label="Address"><input name="address" required minLength={3} maxLength={200} autoComplete="street-address" defaultValue={profile?.address} /></Field>
-      <Field label="Usual budget in ₹ (optional)"><input name="budget" type="number" min={1} inputMode="numeric" defaultValue={profile?.budget ?? ""} /></Field>
-    </>
+    <div className="profile-fields">
+      <section aria-labelledby="fields-food">
+        <h3 id="fields-food">You and your food</h3>
+        <Field label="Name"><input name="name" required maxLength={80} autoComplete="given-name" defaultValue={profile?.name} /></Field>
+        <fieldset>
+          <legend>Diet</legend>
+          <div className="checks">
+            {DIETS.map(([value, words]) => <label key={value}><input type="radio" name="diet" value={value} defaultChecked={value === (profile?.diet ?? "veg")} />{words}</label>)}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Allergies</legend>
+          <div className="checks">
+            {ALLERGENS.map((name) => (
+              <label key={name}><input type="checkbox" name="allergens" value={name} defaultChecked={profile?.allergens.includes(name)} />{name.replace("_", " ")}</label>
+            ))}
+          </div>
+          <Field label="Other allergies, separated by commas"><input name="other" maxLength={200} placeholder="sesame, mustard" defaultValue={other} aria-describedby="other-note" /></Field>
+          {/* The dataset lists only the seven above. Saying nothing would promise a check that nobody can make. */}
+          <small id="other-note" className="quiet">For these, Genie can only go by the name of a dish. Ask the restaurant too.</small>
+        </fieldset>
+        <Field label="Default budget in ₹ (optional)"><input name="budget" type="number" min={1} inputMode="numeric" placeholder="500" defaultValue={profile?.budget ?? ""} aria-describedby="budget-note" /></Field>
+        <small id="budget-note" className="quiet">Searches stay under it unless you ask for more. A bigger order warns you first.</small>
+      </section>
+      <section aria-labelledby="fields-home">
+        <h3 id="fields-home">Where to deliver</h3>
+        <Field label="City"><select name="city" value={city} onChange={(event) => changeCity(event.target.value)}>{CITIES.map((name) => <option key={name}>{name}</option>)}</select></Field>
+        <Field label="Address"><input name="address" required minLength={3} maxLength={200} autoComplete="street-address" placeholder="House, street and area" value={address} onChange={(event) => setAddress(event.target.value)} /></Field>
+        {onPick && moved && <p className="note" role="status">Type your address in {city} and save. After that you can mark your home on the map.</p>}
+        {onPick && !moved && hasMapKey && profile && <PinMap home={profile.home} pinned={profile.home_is_pinned} onPick={onPick} />}
+      </section>
+    </div>
   );
 }
 
@@ -98,7 +130,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** A window over the page, because on a phone the panels are far below the chat. */
+/** A window over the page, so the chat stays where it was. */
 export function ProfileDialog({ profile, onSaved, onClose }: { profile: Profile; onSaved: () => void; onClose: () => void }) {
   const [pin, setPin] = useState<Point | null>(null);
   const { submit, busy, problem } = useForm(async (form) => {
@@ -109,9 +141,8 @@ export function ProfileDialog({ profile, onSaved, onClose }: { profile: Profile;
     <dialog ref={openDialog} onClose={onClose} aria-labelledby="profile-title" className="profile">
       <form onSubmit={submit}>
         <h2 id="profile-title">Your profile</h2>
-        <p className="quiet">Genie and every connected assistant keep to this.</p>
-        <ProfileFields profile={profile} />
-        {hasMapKey && <PinMap home={profile.home} pinned={profile.home_is_pinned} onPick={setPin} />}
+        <p className="quiet">{profile.email && <>Logged in as {profile.email}. </>}Genie and every connected assistant keep to this.</p>
+        <ProfileFields profile={profile} onPick={setPin} />
         {problem}
         <div className="buttons end-of-form"><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={busy}>Save</button></div>
       </form>
