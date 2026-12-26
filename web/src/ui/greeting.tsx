@@ -8,12 +8,31 @@ export type Idea = readonly [doodle: string, text: string];
 
 export const Doodle = ({ name }: { name: string }) => <svg className="doodle" viewBox="0 0 48 48" aria-hidden><use href={`/doodle.svg#${name}`} /></svg>;
 
-/** What people eat at this hour. Each one gives Genie something to search for. */
-export function ideasAt(hour: number): readonly Idea[] {
-  if (hour >= 5 && hour < 11) return [["dosa", "A crisp dosa for breakfast"], ["idli", "Idli that arrives fast"], ["egg", "Something with eggs"], ["leaf", "A light start under ₹200"]];
-  if (hour >= 11 && hour < 16) return [["biryani", "Biryani for two"], ["leaf", "A healthy bowl under ₹300"], ["tikka", "Paneer tikka for lunch"], ["chilli", "Something spicy under ₹300"]];
-  if (hour >= 16 && hour < 19) return [["samosa", "Samosas for the office"], ["burger", "A burger that arrives fast"], ["donut", "Something sweet under ₹200"], ["chilli", "Spicy street food"]];
-  return [["biryani", "Biryani for two"], ["noodles", "Noodles under ₹300"], ["idli", "A light dinner that arrives fast"], ["cone", "A dessert for tonight"]];
+/** Which cities have an open restaurant of a cuisine. A test compares this with the dataset. */
+export const SOLD_IN = {
+  "South Indian": ["Bengaluru", "Mumbai", "Hyderabad", "Chennai", "Pune"],
+  "North Indian": ["Bengaluru", "Delhi", "Pune"],
+  "Street Food": ["Bengaluru", "Mumbai", "Delhi", "Pune"],
+  Chinese: ["Bengaluru", "Mumbai", "Delhi", "Chennai", "Pune"],
+  Biryani: ["Mumbai", "Hyderabad", "Chennai"],
+  Healthy: ["Mumbai", "Delhi", "Hyderabad", "Chennai"],
+  Desserts: ["Bengaluru", "Delhi", "Pune"],
+} as const;
+
+/** Best first. Without a cuisine, every city has something that fits. */
+type Wish = readonly [doodle: string, text: string, cuisine?: keyof typeof SOLD_IN];
+const BREAKFAST: readonly Wish[] = [["dosa", "Dosa for breakfast", "South Indian"], ["idli", "Idli that arrives fast", "South Indian"], ["cutlery", "Aloo paratha for breakfast", "North Indian"], ["leaf", "Something healthy under ₹300", "Healthy"], ["chai", "Something light that arrives fast"], ["jalebi", "Something sweet under ₹200", "Desserts"]];
+const LUNCH: readonly Wish[] = [["biryani", "Biryani for two", "Biryani"], ["leaf", "Healthy food under ₹300", "Healthy"], ["cutlery", "Dal makhani for lunch", "North Indian"], ["chilli", "Something spicy under ₹300"], ["dosa", "Masala dosa for lunch", "South Indian"], ["noodles", "Noodles under ₹300", "Chinese"]];
+const SNACKS: readonly Wish[] = [["burger", "Vada pav that arrives fast", "Street Food"], ["ladoo", "Pani puri for the office", "Street Food"], ["donut", "Something sweet under ₹200", "Desserts"], ["leaf", "Something healthy under ₹300", "Healthy"], ["idli", "Medu vada that arrives fast", "South Indian"], ["chilli", "Something spicy under ₹300"], ["biryani", "Biryani that arrives fast", "Biryani"]];
+const DINNER: readonly Wish[] = [["biryani", "Biryani for two", "Biryani"], ["noodles", "Noodles under ₹300", "Chinese"], ["idli", "A light dinner that arrives fast"], ["cone", "A dessert for tonight", "Desserts"], ["dosa", "Masala dosa for dinner", "South Indian"], ["leaf", "Healthy food under ₹300", "Healthy"]];
+
+/**
+ * Four ideas for this hour that this city can deliver.
+ * Why by city: "Biryani for two" was the first button in Bengaluru, where no restaurant has any.
+ */
+export function ideasAt(hour: number, city: string): readonly Idea[] {
+  const wishes = hour >= 5 && hour < 11 ? BREAKFAST : hour >= 11 && hour < 16 ? LUNCH : hour >= 16 && hour < 19 ? SNACKS : DINNER;
+  return wishes.filter(([, , cuisine]) => !cuisine || (SOLD_IN[cuisine] as readonly string[]).includes(city)).slice(0, 4).map(([doodle, text]) => [doodle, text]);
 }
 
 export const greetingAt = (hour: number) => (hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : "Good evening");
