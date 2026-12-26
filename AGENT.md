@@ -27,7 +27,7 @@ Genie asks one question when either is true:
 
 Otherwise it acts and states its assumption. The model makes this choice, from the rule above and the real cart. The clearest case is decided in code: if the cart is empty and a message holds only words such as "something", "nice" and "hungry", the model gets no tools for that turn and has to ask. Models told so in words searched for "nice food" instead. It asks at most once per request: code notices when its last message was only a question, and tells it to act this time. If the answer is still vague, it proposes something and lets the user correct it.
 
-**Another restaurant's cart.** An order comes from one restaurant. If the user picks a dish from another one, Genie asks whether to start a new cart, and the page shows both answers as buttons. Code removes `replace_cart` from the model's call until the user was asked and did not say no, or asked for a new cart in their own words.
+**Another restaurant's cart.** An order comes from one restaurant. If the user picks a dish from another one, Genie asks whether to start a new cart, and the page shows both answers as buttons. Code removes `replace_cart` from the model's call until the user was asked and agreed, with a yes or by naming the new restaurant, or asked for a new cart in their own words. A question or a "hmm" is not an answer, so the cart stays.
 
 **Sides.** With the first summary, Genie may mention one side from `get_suggestions`, as an offer and not as a second question. It never adds one by itself.
 

@@ -3,7 +3,7 @@ import { instructions as toolRules } from "../mcp/tools";
 import type { Cart, Order, Profile } from "./types";
 import { usualOrders } from "./usual";
 
-export type Situation = { profile: Profile; cart: Cart; orders: Order[]; mayPlace: boolean; alreadyAsked: boolean; mustAsk: boolean };
+type Situation = { profile: Profile; cart: Cart; orders: Order[]; mayPlace: boolean; alreadyAsked: boolean; mustAsk: boolean };
 
 const ROLE = `You are Genie, the ordering assistant of the food delivery service Twiggy. You are talking to one user, whose details are below.
 

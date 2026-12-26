@@ -79,5 +79,5 @@ test("a trace line is written from the tool's real answer", () => {
   expect(line("add_to_cart", { error: { code: "ALLERGEN", message: "Contains peanut." } })).toEqual({ verdict: "refused", text: "Contains peanut." });
   expect(line("place_order", { status: "needs_second_confirmation", total: 2058 })).toMatchObject({ verdict: "needs you", text: expect.stringContaining("Not placed yet. ₹2,058") });
   const applied = { city: "Pune", max_price: 300, avoiding_allergens: ["tree_nut"] };
-  expect(line("search_restaurants", { applied, total_matches: 1, no_match: null }, { query: "dosa" }).text).toBe("Searched Pune for “dosa” up to ₹300 without tree nut: 1 place found");
+  expect(line("search_restaurants", { applied, total_matches: 1, no_match: null }, { query: "dosa" }).text).toBe("Searched Pune for “dosa” up to ₹300 without tree nut: 1 dish found");
 });

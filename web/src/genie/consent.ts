@@ -50,9 +50,20 @@ export function allowedConfirmation(history: GenieMessage[], text: string): stri
 
 // "No, start a new cart" agrees too, so these words count whatever stands around them.
 const NEW_CART = /\b(new|fresh|naya) cart\b|\b(replace|empty|clear|drop|forget) (the |my |this |that )?(old |current )?cart\b|\bstart over\b/;
+const NO_NEW_CART = /\bno (new|fresh|naya) cart\b|\b(don'?t|do not|never|not) (\w+ ){0,4}(cart|over)\b/;
+const SWITCHES = /\b(new|other) (one|place|restaurant)\b|\bswitch\b|\breplace (it|them)\b|\bstart (a )?(new|fresh)\b/;
+const ASKS = /(?<![\p{L}\p{M}])(what|how|why|when|where|which|who|kitn[aei]|kya|kab|kaise|kyu+n?)(?![\p{L}\p{M}])|^(is|are|does|did|will|would|has|have|should)\b/u;
 const KEEPS_IT = /(?<![\p{L}\p{M}])(no|nope|not|don'?t|never|keep|cancel|wait|nahi+n?|mat|नहीं|मत)(?![\p{L}\p{M}])/u;
 export const startNewCart = (restaurant: string) => `Start a new cart with ${restaurant}.`;
 export const keepCart = (restaurant: string) => `Keep my cart from ${restaurant}.`;
+
+const plainWords = (text: string) => ` ${(text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).join(" ")} `;
+/** "Dosa Co please" names Dosa Co 25, unless the other restaurant is a Dosa Co as well. */
+function names(text: string, { from, to }: { from: string; to: string }): boolean {
+  const short = (name: string) => plainWords(name.replace(/\s+\d+$/, ""));
+  const said = plainWords(text);
+  return said.includes(plainWords(to)) || (short(from) !== short(to) && said.includes(short(to)));
+}
 
 /** The open choice between two restaurants in Genie's last message, if there is one. */
 export function openCartChoice(history: GenieMessage[]): { from: string; to: string } | null {
@@ -67,14 +78,19 @@ export function openCartChoice(history: GenieMessage[]): { from: string; to: str
  * Whether this message lets Genie throw the current cart away (M4).
  *
  * Why in code: `replace_cart` deletes what somebody chose, and a model that is told "ask, then
- * call again" sometimes only does the second half. Now the user has to have been asked.
+ * call again" sometimes only does the second half. Now the user has to have been asked, and has
+ * to have agreed: "how long would that take?" is no answer. When in doubt Genie asks again.
  */
 export function mayReplaceCart(history: GenieMessage[], text: string): boolean {
   const said = text.toLowerCase().replaceAll("’", "'");
   const last = history.at(-1);
+  if (ASKS.test(said) || NO_NEW_CART.test(said)) return false;
+  if (NEW_CART.test(said)) return true;
+  if (said.includes("?") || KEEPS_IT.test(said)) return false;
   // Models also ask in their own words, without trying first. A yes to that counts as well.
   const askedInWords = last?.role === "assistant" && /\b(new|naya|fresh|replac\w*) (your |the |my )?(current |existing )?cart\b[^?]*\?/i.test(textOf(last));
-  return NEW_CART.test(said) || ((askedInWords || openCartChoice(history) !== null) && !KEEPS_IT.test(said));
+  const choice = openCartChoice(history);
+  return ((askedInWords || choice !== null) && (YES.test(said) || SWITCHES.test(said))) || (choice !== null && names(said, choice));
 }
 
 const SAYS_NOTHING = new Set(

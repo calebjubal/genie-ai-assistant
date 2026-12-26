@@ -130,8 +130,20 @@ describe("another restaurant's cart", () => {
 
   test.each([
     ["yes", true], [startNewCart("B"), true], ["no, start a new cart", true], ["haan", true], ["B please", true],
+    ["ok, go with the new one", true], ["can you start a new cart?", true], ["haan, naya cart", true],
     [keepCart("A"), false], ["no", false], ["nahi", false], ["don't", false],
+    // Neither a yes nor a choice. Each of these once emptied the cart.
+    ["what does B charge for delivery?", false], ["does B charge for delivery", false], ["how long would that take?", false], ["ok how long would that take", false],
+    ["hmm", false], ["is my order here yet?", false], ["what happens to a new cart", false], ["don't start a new cart", false], ["no new cart", false],
   ])("after the question, %j gives %s", (text, may) => expect(mayReplaceCart(asked, text)).toBe(may));
+  test("naming the new restaurant is a choice, also without its number", () => {
+    const between = (from: string, to: string) => [genie("Start a new cart?", ["add_to_cart", { error: { ...conflict.error, cart_restaurant: from, new_restaurant: to } }])];
+    expect(mayReplaceCart(between("Spice House 7", "Dosa Co 25"), "dosa co please")).toBe(true);
+    expect(mayReplaceCart(between("Dosa Co 25", "Spice House 7"), "dosa co please")).toBe(false);
+    // Both are a "Dosa Co", so only the full name says which.
+    expect(mayReplaceCart(between("Dosa Co 7", "Dosa Co 25"), "dosa co")).toBe(false);
+    expect(mayReplaceCart(between("Dosa Co 7", "Dosa Co 25"), "dosa co 25")).toBe(true);
+  });
   test("without the question only clear words count", () => {
     expect(mayReplaceCart([], "idli from B")).toBe(false);
     expect(mayReplaceCart([], "empty my cart and get idli from B")).toBe(true);
@@ -281,4 +293,50 @@ test("a dish is added once per message, even if a model repeats itself", async (
   const { results } = await turn("make it two", [], model);
   expect(results[1].error.code).toBe("ALREADY_ADDED");
   expect(api.map((call) => call.body.dish_id)).toEqual(["D1", "D2"]);
+});
+
+describe("the guard against adding twice", () => {
+  /** The first add gets this answer. Every other call works, and the cart then holds `items`. */
+  const firstAdd = (first: () => Response, items: object[] = []) => {
+    const answer = fetch;
+    let adds = 0;
+    vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
+      const path = new URL(url).pathname;
+      const usual = await answer(url, init);
+      if (path === "/api/cart/items" && init.method === "POST" && adds++ === 0) return first();
+      if (path === "/api/cart/items" && init.method === "PATCH") return Response.json({ error: { code: "QUANTITY_LIMIT", message: "The limit is 50.", next_step: null } }, { status: 422 });
+      return path === "/api/cart" ? Response.json({ ...cart, items }) : usual;
+    });
+  };
+  const adds = () => api.filter((call) => call.method === "POST" && call.path === "/api/cart/items").length;
+  const add = () => use("add_to_cart", { dish_id: "D1" });
+  const lost = () => new Response("gateway timeout", { status: 504 });
+
+  test("holds when the first answer was lost, because the dish may be in the cart", async () => {
+    firstAdd(lost);
+    const { results } = await turn("a dosa", [], scripted("m", [add(), add(), say("ok")]));
+    expect(results[1].error.code).toBe("MAYBE_ADDED");
+    expect(adds()).toBe(1);
+  });
+  test("opens again once the cart shows that the lost add did nothing", async () => {
+    firstAdd(lost);
+    await turn("a dosa", [], scripted("m", [add(), use("view_cart"), add(), say("ok")]));
+    expect(adds()).toBe(2);
+  });
+  test("stays closed if the cart shows that it did", async () => {
+    firstAdd(lost, [{ dish_id: "D1", name: "Dosa", quantity: 1, unit_price: 100, line_total: 100, spice_level: 1, veg_type: "veg", allergens: [], problem: null }]);
+    const { results } = await turn("a dosa", [], scripted("m", [add(), use("view_cart"), add(), say("ok")]));
+    expect(results[2].error.code).toBe("ALREADY_ADDED");
+    expect(adds()).toBe(1);
+  });
+  test("is not lifted by the refusal of another tool", async () => {
+    firstAdd(() => Response.json(cart));
+    await turn("a dosa", [], scripted("m", [add(), use("update_cart_item", { dish_id: "D1", quantity: 50 }), add(), say("ok")]));
+    expect(adds()).toBe(1);
+  });
+  test("lets a refused add be tried again", async () => {
+    firstAdd(() => Response.json({ error: { code: "DIFFERENT_RESTAURANT", message: "Another cart.", next_step: null } }, { status: 422 }));
+    await turn("a dosa", [], scripted("m", [add(), add(), say("ok")]));
+    expect(adds()).toBe(2);
+  });
 });
