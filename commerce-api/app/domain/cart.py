@@ -94,10 +94,14 @@ def describe_cart(loaded: LoadedCart) -> CartView:
     )
 
 
-def empty_cart(db: Session, cart: Cart) -> None:
+def empty_cart(db: Session, ctx: Ctx, cart: Cart) -> None:
     db.execute(delete(CartItem).where(CartItem.user_id == cart.user_id))
     cart.restaurant_id = None
-    cart.avoid_allergens = []
+    # Why (M5): "I'm allergic to dairy" is still true after the order. Genie's chats are saved here, so
+    # their allergies last until a new chat (see chat.py). An outside assistant's chat is unknown to us,
+    # and its allergies would never end. Its tools tell it to pass them with every order.
+    if ctx.via not in ("web", "genie"):
+        cart.avoid_allergens = []
     cart.version += 1
 
 
@@ -186,9 +190,9 @@ def _update(db: Session, ctx: Ctx, item: UpdateItemInput) -> CartView | Refusal:
 
 
 def clear_cart(ctx: Ctx) -> CartView:
-    """Starts over, including avoided allergens. No MCP tool offers this."""
+    """Takes everything out. No MCP tool offers this."""
     with user_lock(ctx) as db:
-        empty_cart(db, load_cart(db, ctx).cart)
+        empty_cart(db, ctx, load_cart(db, ctx).cart)
         result = describe_cart(load_cart(db, ctx))
         record(db, ctx, "clear_cart", result, {})
         return result

@@ -1,10 +1,11 @@
 """Genie's conversations: private to one user, and allergies in them always count."""
 
+from dataclasses import replace
 from uuid import uuid4
 
 import pytest
 
-from app.domain.cart import add_to_cart, view_cart
+from app.domain.cart import add_to_cart, clear_cart, view_cart
 from app.domain.chat import latest_conversation, save_message, save_reply
 from app.domain.checkout import place_order, preview_order
 from app.domain.query import mentioned_allergies
@@ -65,6 +66,41 @@ def test_an_allergy_mentioned_after_the_preview_stops_the_order(new_user):
     refused = place_order(ctx, preview.confirmation_id)
     assert code(refused) in (Code.CART_CHANGED, Code.ALLERGEN)
     assert code(preview_order(ctx, PreviewInput())) == Code.ALLERGEN
+
+
+def test_an_allergy_in_a_chat_outlives_the_order_and_an_emptied_cart(new_user):
+    """It is a fact about a person and not about one cart. Forgetting it sold them the next peanut dish."""
+    ctx, chat = replace(new_user(), via="genie"), uuid4()
+    say(ctx, "I'm allergic to peanuts", chat)
+    data(add_to_cart(ctx, AddItemInput(dish_id=PLAIN)))
+    data(place_order(ctx, data(preview_order(ctx, PreviewInput())).confirmation_id))
+    assert code(add_to_cart(ctx, AddItemInput(dish_id=PEANUT))) == Code.ALLERGEN
+    # The page's own button, too.
+    assert clear_cart(replace(ctx, via="web")).avoiding_allergens == ["peanut"]
+    say(ctx, "something else then", chat)
+    assert code(add_to_cart(ctx, AddItemInput(dish_id=PEANUT))) == Code.ALLERGEN
+
+
+def test_a_new_chat_starts_without_the_last_ones_allergies_once_the_cart_is_empty(new_user):
+    ctx = replace(new_user(), via="genie")
+    say(ctx, "my guest is allergic to peanuts")
+    data(add_to_cart(ctx, AddItemInput(dish_id=PLAIN)))
+    say(ctx, "hello")
+    # That cart may still be the guest's.
+    assert view_cart(ctx).avoiding_allergens == ["peanut"]
+    clear_cart(ctx)
+    say(ctx, "hello again")
+    assert view_cart(ctx).avoiding_allergens == []
+    assert say(ctx, "no dairy, please").noted_allergens == ["dairy"]
+
+
+def test_an_outside_assistants_allergies_last_until_the_order(new_user):
+    """Its chat is unknown to us, so nothing would ever end them. The tool tells it to pass them again."""
+    ctx = new_user()
+    data(add_to_cart(ctx, AddItemInput(dish_id=PLAIN, avoid_allergens=["cashew nuts"])))
+    assert view_cart(ctx).avoiding_allergens == ["tree_nut"]
+    data(place_order(ctx, data(preview_order(ctx, PreviewInput())).confirmation_id))
+    assert view_cart(ctx).avoiding_allergens == []
 
 
 def test_a_message_without_an_allergy_keeps_the_confirmation_valid(new_user):

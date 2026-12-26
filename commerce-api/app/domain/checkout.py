@@ -164,10 +164,10 @@ def _place(db: Session, ctx: Ctx, confirmation_id: str) -> OrderPlaced | SecondC
             next_step=f"Nothing has been ordered yet. Tell the user the total is {rupees(loaded.total)} and ask them "
             "to confirm again. Place the order with this new id only after a second yes.",
         )
-    return OrderPlaced(order=describe_order(db, _create_order(db, loaded, confirmation, now), now))
+    return OrderPlaced(order=describe_order(db, _create_order(db, ctx, loaded, confirmation, now), now))
 
 
-def _create_order(db: Session, loaded: LoadedCart, confirmation: Confirmation, now: datetime) -> Order:
+def _create_order(db: Session, ctx: Ctx, loaded: LoadedCart, confirmation: Confirmation, now: datetime) -> Order:
     assert loaded.restaurant and loaded.eta_minutes is not None  # check_cart refused an empty cart
     prep = max(dish.prep_minutes for dish, _ in loaded.lines)
     order = Order(
@@ -192,5 +192,5 @@ def _create_order(db: Session, loaded: LoadedCart, confirmation: Confirmation, n
         for dish, quantity in loaded.lines
     )
     db.add(OrderEvent(order_id=order.id, status="PLACED", at=now))
-    empty_cart(db, loaded.cart)
+    empty_cart(db, ctx, loaded.cart)
     return order
