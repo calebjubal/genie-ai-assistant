@@ -35,6 +35,16 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - The dataset now lives in one git-ignored `data` folder, so a new dataset file cannot be committed by accident. `eeeedba`
 
 ### Fixed
+An audit of the whole code found these. Each has a test that failed before the fix.
+- **An allergy of two words blocked nothing (M5).** "Cashew nuts" or "dairy products", in the profile, in a token or from an assistant, was stored as an unknown name, and the dish could be ordered. Phrases are now read word by word. Names that were saved wrongly work again without a change to the database.
+- **An allergy said to Genie was forgotten after an order (M5).** It now lasts as long as the chat, also when the cart is emptied. A new chat with an empty cart starts fresh. For outside assistants it still ends with the order, and the tool now tells them to pass it again.
+- **Search phrases that meant something else (M2).** "Under ₹1,000" was read as ₹1, "not spicy" as spicy, "within 2 hours" as ₹2, and "cheap dosa" found nothing. "Jain" in a search now holds for vegetarians too.
+- **A dish could still be added twice (M4).** The guard against it was lifted when the API's answer got lost, or when another change was refused. Genie now looks at the cart first.
+- **A question counted as permission to replace the cart (M4).** "How long would that take?" is no yes. It takes a yes, the new restaurant's name or clear words.
+- **The minutes left stood still in the chat and in the phone's bar (G3).** The server now sends every minute, without asking the database.
+- A step said "14 places found" when it was 14 dishes (G1).
+- A button pressed while a very long message was waiting lost that message. It now follows in the next one.
+- The order list took three queries per order and now takes the same few for any number. The page no longer downloads the whole audit log to show that it is intact.
 - "Something nice" gets one question again (M4). With the new tool at hand, models offered dishes without asking. Code now decides this case.
 - Tool calls made at the same moment run in order. A suggestion had looked at the cart before the dish was in it.
 - An allergy mentioned late no longer adds the same dish a second time.

@@ -101,9 +101,9 @@ A FastAPI service in `commerce-api/`. Its `/docs` page is generated from the sam
 | `GET`, `DELETE /api/cart`; `POST`, `PATCH /api/cart/items` | Cart panel. Adding sums quantities, `PATCH` sets one, `DELETE` starts over |
 | `POST /api/orders/preview`, `POST /api/orders` | Checkout, with the same confirmation id as the MCP tools |
 | `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | Order history, status, cancel |
-| `GET /api/orders/:id/events` | Server-sent events for order status |
+| `GET /api/orders/:id/events` | Server-sent events for order status and the minutes left |
 | `GET /api/orders/:id/trip` | Where the simulated rider should be, and when |
-| `GET /api/audit` | The user's own trail of allowed and refused actions |
+| `GET /api/audit` | The user's own trail of allowed and refused actions. `newest` limits how many are returned, the whole chain is always checked |
 | `GET /api/health` | Whether the database answers and holds the dataset |
 
 A refusal has status 422 and the body `{"error": {"code", "message", "next_step"}}`. An assistant's token can use the cart and orders, but it cannot change the profile or create tokens.
@@ -433,7 +433,7 @@ erDiagram
 Why it is shaped this way:
 
 - **`carts.version`** goes up on every change. A confirmation stores the version it was issued for, which is how an edit voids it.
-- **`carts.avoid_allergens`** holds allergens mentioned in chat but missing from the profile. They apply until the order is placed or the user clears the cart in the web app. Removing the last dish does not clear them, because a swap is a removal followed by an add.
+- **`carts.avoid_allergens`** holds allergens mentioned in chat but missing from the profile. Said to Genie, they last as long as that chat, through orders and an emptied cart: an allergy is about a person, not about one cart. The first message of a new chat drops them if the cart is empty. From an outside assistant they last until the order is placed, because we cannot see where its chat ends.
 - **`description_untrusted`** is named so that nobody returns it to a model by accident.
 - **`access_tokens`** stores only a hash. A database leak does not leak usable tokens.
 - **`order_items`** copies the name and price, so old orders stay correct if a menu changes.
