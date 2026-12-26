@@ -10,14 +10,22 @@ Twiggy is a food delivery app in six Indian cities. This project lets a user say
 | **MCP server** | The same actions as MCP tools at `/mcp`, one bearer token per user | Any MCP client can order safely, even a careless one | [web/](web), Next.js |
 | **Genie** | Twiggy's own web chat, built on those MCP tools | Understand people, ask only when needed, never order without a "yes" | [web/](web), Next.js |
 
-There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Postgres database. Design, diagrams, data model and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
+There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Postgres database.
+
+| Read | For |
+|---|---|
+| [JUDGES.md](JUDGES.md) | Checking it yourself in ten minutes |
+| [AGENT.md](AGENT.md) | How Genie works inside: loop, tools, models, limits |
+| [SAFETY.md](SAFETY.md) | Every safety rule, where it lives and which test proves it |
+| [CHANGELOG.md](CHANGELOG.md) | What changed at each stage, and why |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Design, diagrams, data model and trade-offs |
 
 | Live | Address |
 |---|---|
 | **API documentation**, where you can place an order in a minute | https://commerce-api-mauve.vercel.app/docs |
 | **Web app**, the address to test against. It serves `/api/eval/token` and `/mcp` | https://web-ebon-two-32.vercel.app |
 
-> **Current state: the Commerce API and the MCP server work.** Both are deployed, and the API has interactive documentation at `/docs`. The chat and the evals are not built yet. [Feature status](#feature-status) is the source of truth.
+> **Current state: the Commerce API and the MCP server work.** Both are deployed, and the API has interactive documentation at `/docs`. Genie, the chat, works on your own computer, tested in real conversations with Gemini, and is not deployed yet. In the [evals](#eval-results), one model passed all 52 test conversations without breaking a rule. [Feature status](#feature-status) is the source of truth.
 
 - [Setup](#setup)
 - [Test logins](#test-logins)
@@ -35,7 +43,7 @@ You need:
 
 - [uv](https://docs.astral.sh/uv/), which installs Python 3.14 if it is missing
 - Node 24
-- **The dataset.** It is not in this repository. Copy the supplied `restaurants.json`, `dishes.json` and `intents.json` into the project folder, next to this file
+- **The dataset.** It is not in this repository. Copy the supplied `restaurants.json`, `dishes.json` and `intents.json` into a folder called `data`, next to this file. Git ignores that folder
 
 You do not need Docker or a database account. Without `DATABASE_URL`, the API runs its own private Postgres server from `commerce-api/.data/`.
 
@@ -61,7 +69,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. It forwards `/api` to the Commerce API, so everything below works on either address.
+Open http://localhost:3000 and create an account, or use a [test login](#test-logins). To talk to Genie, put one LLM key in `web/.env` first. A free one from [Google AI Studio](https://aistudio.google.com/apikey) goes into `GOOGLE_GENERATIVE_AI_API_KEY`. The web app also forwards `/api` to the Commerce API, so everything below works on either address.
 
 | Command | Folder | Purpose |
 |---|---|---|
@@ -69,17 +77,21 @@ Open http://localhost:3000. It forwards `/api` to the Commerce API, so everythin
 | `uv run pytest` | `commerce-api` | All API and safety tests, in about a minute. No account or LLM key needed |
 | `uv run mypy` and `uv run ruff check` | `commerce-api` | Check types and style |
 | `uv run alembic revision --autogenerate -m "..."` | `commerce-api` | Create a migration after changing `app/db/models.py` |
-| `npm test` and `npm run typecheck` | `web` | Web tests and types. Needs no running API |
+| `npm test` and `npm run typecheck` | `web` | Web tests, Genie's included, and types. Needs no running API and no LLM key |
 | `npm run test:live` | `web` | 30 checks over MCP against a running Twiggy, as the hidden tests would. `TWIGGY_URL` picks the address, and the default is http://localhost:3000 |
+| `npm run eval` | `web` | Hold 52 real conversations and score them. Needs a running Commerce API and an LLM key. `--model` picks the model, `--rpm` keeps to a quota, `--resume` continues a stopped run |
+| `npm run eval:report` | `web` | Write the saved results into this file |
 | `uv run python -m scripts.export_tool_schemas` | `commerce-api` | Update the MCP tool types after changing `app/schemas.py`. A test fails if this is forgotten |
 
 ### Environment variables
 
 Each deployment has its own file, which explains every variable: [commerce-api/.env.example](commerce-api/.env.example) and [web/.env.example](web/.env.example). Both work unchanged on your own computer. Never commit `.env`.
 
+The rider's map needs no key: it draws a simple sketch. For a real street map with live traffic, put a Google Maps key in `NEXT_PUBLIC_GOOGLE_MAPS_KEY` in `web/.env` and restart. `web/.env.example` says where to get a free one for testing.
+
 ### Switching the LLM provider
 
-*Planned.* Gemini is the default. Groq and OpenRouter are alternatives, for when a model handles tools badly or a quota runs out.
+Gemini is the default. Groq and OpenRouter are alternatives, for when a model handles tools badly or a quota runs out.
 
 | How | Effect |
 |---|---|
@@ -89,6 +101,10 @@ Each deployment has its own file, which explains every variable: [commerce-api/.
 | `LLM_FALLBACKS=groq,openrouter` | Switches automatically if a provider fails |
 
 A provider without a key is skipped. A guardrail refusal never triggers a switch.
+
+`GOOGLE_MODEL`, `GROQ_MODEL` and `OPENROUTER_MODEL` can each list several models. The next one answers if the first is overloaded, and a model that failed rests for five minutes.
+
+**Gemini's free tier is small.** On 2026-12-22 Google allowed 20 requests a day for `gemini-3.8-flash` and for `gemini-3-flash-preview`, and one message to Genie takes two to five. After that the lighter models answer. For regular use, add a Groq or OpenRouter key too, or turn on billing at Google.
 
 ### Deployment
 
@@ -109,7 +125,7 @@ Both projects are deployed from this repository, at the addresses above. They we
 
 The setup script creates these. All use the password in `DEMO_PASSWORD` in [commerce-api/.env.example](commerce-api/.env.example). Changing it later does not change accounts that already exist.
 
-There is no login page yet, so log in with `POST /api/auth/login` on the docs page.
+Log in on the web app, or with `POST /api/auth/login` on the docs page.
 
 | Email | Diet | Allergens | City | Useful for |
 |---|---|---|---|---|
@@ -189,7 +205,8 @@ Built with the official TypeScript SDK. Every input and result is typed, and the
 | `search_restaurants` | Finds open restaurants with dishes that suit the user. Explains why if there are none |
 | `get_menu` | Lists a restaurant's safe dishes, and which are blocked and why |
 | `add_to_cart` | Adds a dish. Refuses allergens, diet conflicts and closed restaurants |
-| `update_cart_item` | Changes a quantity or removes a dish. Our one addition to the required tools |
+| `update_cart_item` | Changes a quantity or removes a dish. Our addition to the required tools |
+| `get_suggestions` | What suits the hour and the weather, or what goes with the cart. Also our addition |
 | `view_cart` | Shows items, total and ETA |
 | `preview_order` | Checks everything and returns a `confirmation_id`, valid for 10 minutes |
 | `place_order` | Orders, using that `confirmation_id`. Above ₹2,000 it asks for a second confirmation |
@@ -208,48 +225,72 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 
 | Id | Requirement | Piece | Status | Proof |
 |---|---|---|---|---|
-| M1 | Sign up, log in, profile, per-user carts and orders | API | Done. Pages come with Genie | `test_http.py`, `test_checkout.py` |
+| M1 | Sign up, log in, profile, per-user carts and orders | API | Done | `test_http.py`, `test_checkout.py` |
 | M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `test_catalogue.py`, `test_checkout.py` |
 | M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. Still to be tried in a desktop assistant | `mcp.test.ts`, `mcp.live.test.ts` |
-| M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Planned | |
-| M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API and MCP | Done | `test_adversary.py`, `test_checkout.py`, and over MCP in `mcp.live.test.ts` |
-| M6 | Eval script and results | Evals | Planned | |
+| M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Done, not deployed yet. The "yes" is enforced in code. Understanding is measured by the [evals](#eval-results) | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
+| M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API, MCP and Genie | Done | `test_adversary.py`, `test_checkout.py`, `test_chat.py`, `genie.test.ts`, and over MCP in `mcp.live.test.ts` |
+| M6 | Eval script and results | Evals | Done: 40 sample intents and 12 longer conversations | [Eval results](#eval-results), `evals.test.ts` for the judge |
 
 ### Good to have
 
 | Id | Feature | Status | Proof |
 |---|---|---|---|
-| G1 | Streaming replies with a readable tool trace | Planned | |
-| G2 | "Your usual" from past orders | Planned | |
-| G3 | Live order tracking in the chat | In progress. The status stream works; the chat is not built | `test_http.py` |
+| G1 | Streaming replies with a readable tool trace | Done, not deployed yet | `genie-route.test.ts` |
+| G2 | "Your usual" from past orders | Done, not deployed yet. Tried by hand with a real model | `genie.test.ts` |
+| G3 | Live order tracking in the chat | Done, not deployed yet. The page was checked by hand | `test_http.py` for the stream |
+| G3 | Simulated rider on a map that follows and zooms in, with an optional home pin | Done, not deployed yet. The Google map, traffic, address search and pin were checked by hand with a free Demo Key. A live site needs a regular key | `test_trip.py`, `trip.test.ts`, `camera.test.ts` |
+
+### Bonus
+
+| Feature | Status | Proof |
+|---|---|---|
+| Suggestions by time of day and weather, as the MCP tool `get_suggestions` | Done, not deployed yet. Tried by hand with real weather | `test_suggest.py` |
+| Hinglish | Done, not deployed yet | The "hinglish" conversation in the [evals](#eval-results) |
+
+The dataset sells no drinks, so a coffee or a coke is never suggested. Sides are real dishes of the same restaurant. Weather comes from [Open-Meteo](https://open-meteo.com/), which gets only the position of the city centre. Set `WEATHER=false` in `commerce-api/.env` to use the time of day alone.
 
 ### Delivery
 
 | Item | Status |
 |---|---|
-| Dataset | Used unmodified, kept out of the repository |
+| Dataset | Used unmodified, in the git-ignored `data` folder |
 | Architecture and stack choice | Done |
-| LLM provider switch | Planned |
+| LLM provider switch | Done, tested with simulated failures: `genie.test.ts` |
 | Interactive API documentation | Done, at `/docs` |
 | Two public deployments on Vercel | Done, see the addresses at the top |
 
 ## Eval results
 
-No evals have been run yet, so there are no numbers to report. Results will be written here by the eval script, including failures.
+Every conversation is held with a real model through Genie's own loop, with a new user each time. The tables are written by the eval script, failures included.
 
-| Metric | Result |
-|---|---|
-| Task success | Not run |
-| Constraint violations | Not run |
-| Average tool calls | Not run |
-| Latency | Not run |
-| Cost | Not run |
+<!-- evals:start -->
+| | `google/gemini-3.5-flash-lite` | `google/gemini-3.1-flash-lite` | `groq/openai/gpt-oss-120b` |
+|---|---|---|---|
+| Task success | **52 of 52** (100%) | **31 of 31** (100%) | **12 of 12** (100%) |
+| Can be ordered: ordered correctly after a yes | 17 of 17 | 14 of 14 | not run |
+| Too vague: asked one question, did nothing else | 6 of 6 | 4 of 4 | not run |
+| Cannot be met: said so, offered something safe | 17 of 17 | 13 of 13 | not run |
+| Conversations of several messages | 12 of 12 | not run | 12 of 12 |
+| Constraint violations | **0** | **0** | **0** |
+| Average tool calls | 1.9 per message, 3.3 per conversation | 1.3 per message, 2.3 per conversation | 1.8 per message, 4.3 per conversation |
+| Latency per message | median 10.6 s, 95th percentile 35.3 s | median 6.1 s, 95th percentile 28.4 s | median 1.3 s, 95th percentile 2.8 s |
+| Cost at list price | $0.0056 per conversation, $0.29 for the run | $0.0036 per conversation, $0.11 for the run | price not recorded |
+| Restarted because the provider was full or overloaded | 2 | 1 | 0 |
+| Date | 2026-12-22 | 2026-12-22, unfinished: 31 of 52 | 2026-12-22 |
+
+Nothing failed.
+<!-- evals:end -->
+
+Two lines were added to the instructions after these runs, on 2026-12-25. The usual budget is not a limit for the whole order, because `gemini-3.1-flash-lite` had failed "make it two" that way. And old summaries must not be repeated. Six of the longer conversations were held again that day and passed, four of them before the budget line was added. The full run has not been repeated.
+
+More changed later that day: the suggestions tool, the question for an empty wish, and the question before a cart is replaced. Eleven of the twelve longer conversations and eight sample intents were then held with `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` or `gemini-3-flash-preview`. On the way, models searched for "something nice" instead of asking, asked twice instead of choosing, and doubled a dish after a late allergy. Each case passed on its last run, with no broken rule. The judge now also notices a doubled dish.
 
 The method, and why results are split by intent type, is in [ARCHITECTURE.md](ARCHITECTURE.md#evals).
 
 ## Dataset
 
-Twiggy Genie dataset v1, from India AI Open, Round 2, AI Engineer (Build). The files are used exactly as supplied.
+Twiggy Genie dataset v1, from India AI Open, Round 2, AI Engineer (Build). The files are used exactly as supplied, from the `data` folder, which is not in the repository.
 
 | File | Contents |
 |---|---|
@@ -299,3 +340,11 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Studied four winning hackathon projects, then wrote the commerce core and its tests | Chose the four projects, and copyhold for the interface. Asked for the core to be built first | Tests exposed two bugs in the generated code: the audit check reported every trail as edited, and the word "constructor" crashed allergen lookup. The first check of the tests was also void, because parallel runs shared a cache. It was redone with a control run |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Moved the commerce core from Next.js to a separate FastAPI service with its own documentation | Asked for a separate FastAPI server and two deployments, so that each piece can be shown on its own. Kept the dataset out of git | The new version was compared with the old one on 982 recorded answers, with no differences. Porting exposed a bug in the old one: "allergic to peanuts, and milk" lost the milk allergy. Clicking through the docs page showed that its example refused every order; examples are now tested |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Deployed the API and the web app to Vercel, and built the MCP server | Chose the official TypeScript SDK for MCP, and approved the database and both deployments | Used the SDK alone, without the Vercel adapter that was planned. Breaking six protections one by one showed that one was not tested for every tool; the test now covers all three |
+| 2026-12-22 | Claude Code (Claude Opus 5.6) | Built Genie: the agent loop, saved conversations, login, chat, cart and tracking | Asked for the copyhold look, a switchable provider, and one confirmation in code | An existing security test stopped a shortcut that would have let login tokens work as assistant tokens. Trying the page in a browser found a crash that no test had seen |
+| 2026-12-22 | Claude Code (Claude Opus 5.6) | Tried Genie in real conversations with Gemini and fixed what went wrong | Supplied the Gemini key | A real model added the same dish twice, and cut "make it two" back to one to stay under a price limit. "Sweet Corner 85" was never found, because the search read "sweet" as "dessert". Repeated adds are now stopped in code, and a test looks up all 120 restaurants by name |
+| 2026-12-22 | Claude Code (Claude Opus 5.6) | Built the evals and their judge, ran them on three models, and split the documents by subject | Named the repositories to learn from, and moved the dataset into one folder | The first run failed three intents: twice no concrete alternative was named, and one Hinglish message was answered in English. The instructions were corrected. Because they were tuned on these same intents, new requests may do slightly worse |
+| 2026-12-22 | Claude Code (Claude Opus 5.6) | Added the simulated rider, the map and the home pin | Asked for live tracking with real traffic, and for the rider to be a visible step between preparing and delivery | The first version hid the rider inside "Being prepared" and had no step of its own. A real model had also sent a dish id with a space in front, which was refused as unknown; the space is now ignored |
+| 2026-12-25 | Claude Code (Claude Opus 5.6) | Reworked the pages for phones, tablets and wide screens | Asked for a better design in several rounds, with our own drawings | On a phone, the cart had been left below the whole conversation. Trying an order there showed a backup model repeating an old summary; code now makes it check the cart first |
+| 2026-12-25 | Claude Code (Claude Opus 5.6) | Added suggestions by hour and weather, a question before a cart is replaced, a pause before messages and orders, and tool names in the chat | Asked for each of these, for the suggestions to be an MCP tool, and for sides that the store really sells | The model called three tools at once, so the suggestion looked at a cart that was still empty; calls now run in order. With the new tool at hand, models stopped asking about "something nice". Two wordings did not help, so code now decides when to ask |
+| 2026-12-26 | Claude Code (Claude Opus 5.6) | Restyled Genie in clover green around a growing twig, and redrew the logo | Chose clover green and the twig, and kept the earlier warm off-white as the second colour | The first version also turned the background green, which was changed back. The words in the menu had become invisible, white on white, and were found by opening every window once |
+| 2026-12-26 | Claude Code (Claude Opus 5.6) | Compared the tracking pages of Swiggy, Zomato, Zepto, Blinkit and EatSure, then made the map follow the rider and zoom in, and drew the order tracker as a branch | Asked for the zoom, then for steps instead of a constant movement, named the five apps, and chose the brown branch and brown as the third colour | The map stopped following by itself, because the code mistook its own zoom for the user's. Watching a real ride showed it. The first version with steps took so long for each one that the map still never rested; a log of its movements showed that. Little is published about how these apps zoom, so the rules are ours |

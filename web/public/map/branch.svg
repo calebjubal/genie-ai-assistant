@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 60" width="20" height="60" preserveAspectRatio="none">
+  <title>A piece of a branch</title>
+  <!-- It enters and leaves at the same place in the same direction, so pieces below each other join without a kink. -->
+  <g fill="none">
+    <path d="M10 -1 C3 20 17 40 10 61" stroke="#4f331c" stroke-width="7"/>
+    <path d="M10 -1 C3 20 17 40 10 61" stroke="#7d5533" stroke-width="5.400"/>
+    <path d="M8.800 -1 C1.800 20 15.800 40 8.800 61" stroke="#a67c52" stroke-width="1.500"/>
+    <!-- bark: a few cracks and one knot -->
+    <path d="M10.600 3 C9.600 7 9 10 8.800 13 M9.400 18 C9.800 22 10.500 25 11.400 28 M12 39 C12.200 42 12.100 45 11.600 48 M9.500 25 L10.200 27.500 M13.300 33 L13.200 37 M10.600 52 L9.900 56" stroke="#4f331c" stroke-width=".9" stroke-linecap="round"/>
+    <ellipse cx="11.800" cy="34" rx="1.300" ry="2" fill="#4f331c" stroke="#a67c52" stroke-width=".6"/>
+  </g>
+</svg>

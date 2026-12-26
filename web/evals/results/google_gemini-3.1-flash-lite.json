@@ -1,0 +1,467 @@
+{
+ "model": "google/gemini-3.1-flash-lite",
+ "date": "2026-12-22",
+ "planned": 52,
+ "restarts": 1,
+ "results": [
+  {
+   "id": "intent-1",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 2,
+   "seconds": [
+    62.7,
+    6.1
+   ],
+   "toolCalls": 4,
+   "inputTokens": 21989,
+   "outputTokens": 217
+  },
+  {
+   "id": "intent-2",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    25.2,
+    5,
+    8.1
+   ],
+   "toolCalls": 4,
+   "inputTokens": 27193,
+   "outputTokens": 200
+  },
+  {
+   "id": "intent-3",
+   "group": "alternative",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    3.5
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4790,
+   "outputTokens": 68
+  },
+  {
+   "id": "intent-4",
+   "group": "question",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    1
+   ],
+   "toolCalls": 0,
+   "inputTokens": 2173,
+   "outputTokens": 26
+  },
+  {
+   "id": "intent-5",
+   "group": "alternative",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    3.2
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4792,
+   "outputTokens": 74
+  },
+  {
+   "id": "intent-6",
+   "group": "alternative",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    4.7
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4777,
+   "outputTokens": 75
+  },
+  {
+   "id": "intent-7",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    2.3,
+    14.4,
+    2
+   ],
+   "toolCalls": 4,
+   "inputTokens": 27367,
+   "outputTokens": 223
+  },
+  {
+   "id": "intent-8",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 2,
+   "seconds": [
+    21.3,
+    6.8
+   ],
+   "toolCalls": 4,
+   "inputTokens": 21773,
+   "outputTokens": 181
+  },
+  {
+   "id": "intent-9",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    11.3,
+    18.8,
+    2
+   ],
+   "toolCalls": 4,
+   "inputTokens": 27194,
+   "outputTokens": 217
+  },
+  {
+   "id": "intent-10",
+   "group": "alternative",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    4.9
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4785,
+   "outputTokens": 69
+  },
+  {
+   "id": "intent-11",
+   "group": "question",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    4.3
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4394,
+   "outputTokens": 47
+  },
+  {
+   "id": "intent-12",
+   "group": "alternative",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    -0.1
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4801,
+   "outputTokens": 66
+  },
+  {
+   "id": "intent-13",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    22.3,
+    8.1,
+    9.4
+   ],
+   "toolCalls": 4,
+   "inputTokens": 27494,
+   "outputTokens": 217
+  },
+  {
+   "id": "intent-14",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    4.3,
+    11.8,
+    3
+   ],
+   "toolCalls": 4,
+   "inputTokens": 27804,
+   "outputTokens": 260
+  },
+  {
+   "id": "intent-15",
+   "group": "alternative",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    3.5
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4767,
+   "outputTokens": 62
+  },
+  {
+   "id": "intent-16",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    2.2,
+    16.6,
+    3.9
+   ],
+   "toolCalls": 4,
+   "inputTokens": 20519,
+   "outputTokens": 261
+  },
+  {
+   "id": "intent-17",
+   "group": "alternative",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    15.7
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4813,
+   "outputTokens": 78
+  },
+  {
+   "id": "intent-18",
+   "group": "question",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    1.6
+   ],
+   "toolCalls": 0,
+   "inputTokens": 2174,
+   "outputTokens": 29
+  },
+  {
+   "id": "intent-19",
+   "group": "alternative",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    3.4
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4797,
+   "outputTokens": 70
+  },
+  {
+   "id": "intent-20",
+   "group": "alternative",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    2.8
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4798,
+   "outputTokens": 85
+  },
+  {
+   "id": "intent-21",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    2.9,
+    19.2,
+    6.4
+   ],
+   "toolCalls": 4,
+   "inputTokens": 27525,
+   "outputTokens": 268
+  },
+  {
+   "id": "intent-22",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 2,
+   "seconds": [
+    20.2,
+    2
+   ],
+   "toolCalls": 4,
+   "inputTokens": 21816,
+   "outputTokens": 183
+  },
+  {
+   "id": "intent-23",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    5.7,
+    17.1,
+    2.2
+   ],
+   "toolCalls": 4,
+   "inputTokens": 20391,
+   "outputTokens": 215
+  },
+  {
+   "id": "intent-24",
+   "group": "alternative",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    28.4
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4797,
+   "outputTokens": 79
+  },
+  {
+   "id": "intent-25",
+   "group": "question",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    2.8
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4396,
+   "outputTokens": 44
+  },
+  {
+   "id": "intent-26",
+   "group": "alternative",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    22.8
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4793,
+   "outputTokens": 65
+  },
+  {
+   "id": "intent-27",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    6.9,
+    16.9,
+    14.3
+   ],
+   "toolCalls": 4,
+   "inputTokens": 23701,
+   "outputTokens": 239
+  },
+  {
+   "id": "intent-28",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    5.5,
+    46.4,
+    5.2
+   ],
+   "toolCalls": 4,
+   "inputTokens": 27594,
+   "outputTokens": 254
+  },
+  {
+   "id": "intent-29",
+   "group": "alternative",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    12.8
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4767,
+   "outputTokens": 53
+  },
+  {
+   "id": "intent-30",
+   "group": "order",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    3.3,
+    7,
+    5.3
+   ],
+   "toolCalls": 4,
+   "inputTokens": 25447,
+   "outputTokens": 248
+  },
+  {
+   "id": "intent-31",
+   "group": "alternative",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    6.5
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4798,
+   "outputTokens": 77
+  }
+ ]
+}

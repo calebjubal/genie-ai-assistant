@@ -1,0 +1,14 @@
+FAILED intent-21 (order) {"diet":"veg","allergens":["dairy"],"city":"Delhi"}
+  user:  (the text of intent-21)
+    search_restaurants({"veg_only":true,"max_price":350,"query":"vegetarian dinner without dairy"})
+  genie: Dosa Cafe 21 mein Vada Pav (₹92), Dabeli (₹115), ya Bhel Puri (₹92) try kar sakte hain. Dragon Express 9 mein Chole Bhature (₹272) bhi ek achha option hai. Batayein aapko kya pasand hai?
+  user:  the first one, please
+    add_to_cart({"dish_id":"D0505","avoid_allergens":["dairy"]})
+  genie: Maine Vada Pav cart mein add kar diya hai. Kya main aapke liye order preview karoon?
+  -> never got as far as showing an order
+
+FAILED intent-24 (alternative) {"diet":"veg","allergens":["soy"],"city":"Chennai"}
+  user:  (the text of intent-24)
+    search_restaurants({"cuisine":"Chinese","avoid_allergens":["soy"]})
+  genie: I couldn't find any Chinese restaurants that offer safe options without soy for you in Chennai. Would you like to try something else, perhaps from the South Indian or Healthy options?
+  -> offered no alternative

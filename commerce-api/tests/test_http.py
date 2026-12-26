@@ -1,66 +1,13 @@
 import json
-from itertools import count
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.db.models import AccessToken, User
-from app.db.session import get_sessions
 from app.domain.result import Refusal
 from app.domain.users import create_user, log_in
-from app.main import app
 from app.schemas import EvalProfile
-from app.settings import get_settings
-from tests.conftest import code
-
-PASSWORD = "correct horse battery"
-PROFILE = {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}
-SECRET = "s" * 32
-_addresses = count(1)
-
-
-@pytest.fixture
-def settings(monkeypatch):
-    def change(**values):
-        for name, value in values.items():
-            monkeypatch.setenv(name, value)
-        get_settings.cache_clear()
-
-    yield change
-    monkeypatch.undo()
-    get_settings.cache_clear()
-
-
-@pytest.fixture
-def new_client(sessions, monkeypatch):
-    """Every client has its own address, so rate limits do not mix."""
-    monkeypatch.setitem(app.dependency_overrides, get_sessions, lambda: sessions)
-    return lambda: TestClient(
-        app, base_url="http://localhost:8000", headers={"x-real-ip": f"10.0.0.{next(_addresses)}"}
-    )
-
-
-@pytest.fixture
-def signed_up(new_client):
-    def make(**changes):
-        client = new_client()
-        email = f"user{next(_addresses)}@x.test"
-        form = PROFILE | {"allergens": ["peanuts"], "email": email, "password": PASSWORD, "name": "Asha"}
-        answer = client.post("/api/auth/signup", json=form | {"address": "1 MG Road"} | changes)
-        assert answer.status_code == 201, answer.text
-        client.email = email
-        return client
-
-    return make
-
-
-@pytest.fixture
-def assistant(signed_up, new_client):
-    """Returns a logged-in browser and an assistant connected to the same account."""
-    browser, helper = signed_up(), new_client()
-    helper.headers["Authorization"] = f"Bearer {browser.post('/api/tokens').json()['token']}"
-    return browser, helper
+from tests.conftest import PASSWORD, PROFILE, SECRET, code
 
 
 class TestEvalToken:

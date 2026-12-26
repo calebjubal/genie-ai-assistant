@@ -3,17 +3,20 @@ import tempfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from itertools import count
 from pathlib import Path
 from typing import Any
 
 import pixeltable_pgserver
 import pytest
+from fastapi.testclient import TestClient
 
 from app.db.seed import seed_catalogue
-from app.db.session import Sessions, make_engine, make_sessions
+from app.db.session import Sessions, get_sessions, make_engine, make_sessions
 from app.domain.context import Ctx
 from app.domain.result import Refusal
 from app.domain.users import create_user
+from app.main import app
 from app.schemas import EvalProfile
 from app.settings import Settings, get_settings
 from scripts.setup_db import migrate
@@ -31,6 +34,12 @@ def _settings() -> Iterator[None]:
     get_settings.cache_clear()
     yield
     patch.undo()
+
+
+@pytest.fixture(autouse=True)
+def _no_weather(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests must not depend on today's rain, nor call another company's service."""
+    monkeypatch.setattr("app.domain.suggest.weather_in", lambda city: None)
 
 
 @pytest.fixture(scope="session")
@@ -89,7 +98,7 @@ def code(result: object) -> str:
 def _read(name: str) -> list[dict[str, Any]]:
     path = DATASET / name
     if not path.exists():
-        pytest.exit(f"{path.resolve()} is missing. Copy the supplied dataset files next to README.md.", returncode=2)
+        pytest.exit(f"{path.resolve()} is missing. Copy the supplied dataset files into the data folder.", returncode=2)
     return json.loads(path.read_text("utf-8"))
 
 
@@ -117,3 +126,52 @@ def is_safe(profile: dict[str, Any], dish_id: str) -> bool:
 
 def find_dish(test: Callable[[dict[str, Any], dict[str, Any]], bool]) -> str:
     return next(d["id"] for d in DISHES.values() if test(d, RESTAURANTS[d["restaurant_id"]]))
+
+
+PASSWORD = "correct horse battery"
+PROFILE = {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}
+SECRET = "s" * 32
+_addresses = count(1)
+
+
+@pytest.fixture
+def settings(monkeypatch):
+    def change(**values):
+        for name, value in values.items():
+            monkeypatch.setenv(name, value)
+        get_settings.cache_clear()
+
+    yield change
+    monkeypatch.undo()
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+def new_client(sessions, monkeypatch):
+    """Every client has its own address, so rate limits do not mix."""
+    monkeypatch.setitem(app.dependency_overrides, get_sessions, lambda: sessions)
+    return lambda: TestClient(
+        app, base_url="http://localhost:8000", headers={"x-real-ip": f"10.0.0.{next(_addresses)}"}
+    )
+
+
+@pytest.fixture
+def signed_up(new_client):
+    def make(**changes):
+        client = new_client()
+        email = f"user{next(_addresses)}@x.test"
+        form = PROFILE | {"allergens": ["peanuts"], "email": email, "password": PASSWORD, "name": "Asha"}
+        answer = client.post("/api/auth/signup", json=form | {"address": "1 MG Road"} | changes)
+        assert answer.status_code == 201, answer.text
+        client.email = email
+        return client
+
+    return make
+
+
+@pytest.fixture
+def assistant(signed_up, new_client):
+    """Returns a logged-in browser and an assistant connected to the same account."""
+    browser, helper = signed_up(), new_client()
+    helper.headers["Authorization"] = f"Bearer {browser.post('/api/tokens').json()['token']}"
+    return browser, helper

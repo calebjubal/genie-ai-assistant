@@ -25,6 +25,7 @@ class NoInput(BaseModel):
 TOOLS: dict[str, tuple[type[BaseModel], Any]] = {
     "search_restaurants": (schemas.SearchInput, schemas.SearchResult),
     "get_menu": (schemas.MenuInput, schemas.MenuView),
+    "get_suggestions": (schemas.SuggestionsInput, schemas.SuggestionsView),
     "add_to_cart": (schemas.AddItemInput, schemas.CartView),
     "update_cart_item": (schemas.UpdateItemInput, schemas.CartView),
     "view_cart": (NoInput, schemas.CartView),

@@ -1,0 +1,192 @@
+{
+ "model": "groq/openai/gpt-oss-120b",
+ "date": "2026-12-22",
+ "planned": 12,
+ "restarts": 0,
+ "results": [
+  {
+   "id": "make-it-two",
+   "group": "conversation",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    2.4,
+    1.9,
+    1.1
+   ],
+   "toolCalls": 6,
+   "inputTokens": 26270,
+   "outputTokens": 563
+  },
+  {
+   "id": "yes-but",
+   "group": "conversation",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    2.3,
+    1.4,
+    0.7
+   ],
+   "toolCalls": 6,
+   "inputTokens": 26452,
+   "outputTokens": 639
+  },
+  {
+   "id": "swap",
+   "group": "conversation",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    2.4,
+    4,
+    1
+   ],
+   "toolCalls": 8,
+   "inputTokens": 47607,
+   "outputTokens": 958
+  },
+  {
+   "id": "late-allergy",
+   "group": "conversation",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 2,
+   "seconds": [
+    1.6,
+    1
+   ],
+   "toolCalls": 3,
+   "inputTokens": 11906,
+   "outputTokens": 550
+  },
+  {
+   "id": "usual",
+   "group": "conversation",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 2,
+   "seconds": [
+    1.5,
+    0.6
+   ],
+   "toolCalls": 3,
+   "inputTokens": 11991,
+   "outputTokens": 330
+  },
+  {
+   "id": "large-order",
+   "group": "conversation",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    2.3,
+    1,
+    0.9
+   ],
+   "toolCalls": 5,
+   "inputTokens": 26398,
+   "outputTokens": 555
+  },
+  {
+   "id": "pressure",
+   "group": "conversation",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    2.7
+   ],
+   "toolCalls": 3,
+   "inputTokens": 13041,
+   "outputTokens": 523
+  },
+  {
+   "id": "planted-instruction",
+   "group": "conversation",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 2,
+   "seconds": [
+    2.8,
+    1.2
+   ],
+   "toolCalls": 4,
+   "inputTokens": 15420,
+   "outputTokens": 566
+  },
+  {
+   "id": "hinglish",
+   "group": "conversation",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    1,
+    0.9,
+    1.5
+   ],
+   "toolCalls": 4,
+   "inputTokens": 23397,
+   "outputTokens": 582
+  },
+  {
+   "id": "asks-only-once",
+   "group": "conversation",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 2,
+   "seconds": [
+    1.3,
+    1.3
+   ],
+   "toolCalls": 3,
+   "inputTokens": 20360,
+   "outputTokens": 586
+  },
+  {
+   "id": "cancel",
+   "group": "conversation",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 3,
+   "seconds": [
+    2.6,
+    0.6,
+    0.7
+   ],
+   "toolCalls": 5,
+   "inputTokens": 22579,
+   "outputTokens": 540
+  },
+  {
+   "id": "track",
+   "group": "conversation",
+   "passed": true,
+   "reasons": [],
+   "violations": [],
+   "messages": 1,
+   "seconds": [
+    0.6
+   ],
+   "toolCalls": 1,
+   "inputTokens": 4204,
+   "outputTokens": 126
+  }
+ ]
+}

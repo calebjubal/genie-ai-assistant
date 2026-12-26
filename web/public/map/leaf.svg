@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 20" width="24" height="20">
+  <title>Leaf</title>
+  <path d="M0 18.500 C3 18 5 16.500 7.500 13.500" fill="none" stroke="#7d5533" stroke-width="2" stroke-linecap="round"/>
+  <path d="M6.500 14.500 C4.500 7 11 1 23 1.500 C22.500 11 15.500 17.500 6.500 14.500 Z" fill="#0b7a43"/>
+  <path d="M6.500 14.500 C10 14.800 18.500 9 23 1.500 C22.500 11 15.500 17.500 6.500 14.500 Z" fill="#0a5f35"/>
+  <path d="M6.500 14.500 C12 11.500 17.500 6.500 21.500 2.700 M11 11.700 L10.500 7.300 M15 8.500 L14.700 4.700 M12.500 10.500 L16.500 11.600" fill="none" stroke="#8fd3a8" stroke-width=".9" stroke-linecap="round"/>
+</svg>

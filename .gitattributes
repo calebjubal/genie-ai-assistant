@@ -1,0 +1,2 @@
+# Why: one line ending everywhere, so a change on Windows does not show whole files as edited.
+* text=auto eol=lf

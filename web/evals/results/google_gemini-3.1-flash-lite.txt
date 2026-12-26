@@ -1,0 +1,244 @@
+passed intent-1 (order) {"diet":"veg","allergens":["peanut"],"city":"Bengaluru"}
+  user:  (the text of intent-1)
+    search_restaurants({"veg_only":true,"min_spice":3,"query":"spicy vegetarian","max_price":300,"max_eta_minutes":30,"max_spice":5})
+    add_to_cart({"avoid_allergens":["peanut"],"dish_id":"D2114"})
+    preview_order({})
+  genie: I've added a Mysore Masala Dosa (Regular) from Sweet Corner 85 to your cart, which costs ₹272. It will arrive at your address in Bengaluru in about 17 minutes. Shall I place the order for you?
+  user:  yes
+    place_order({"confirmation_id":"cnf_3IJjIsr8aN2mlc588RmA"})
+  genie: Your order of a Mysore Masala Dosa (Regular) from Sweet Corner 85 has been placed successfully. It should arrive in approximately 17 minutes.
+
+passed intent-2 (order) {"diet":"jain","allergens":[],"city":"Mumbai"}
+  user:  (the text of intent-2)
+    search_restaurants({"query":"jain lunch","cuisine":"Healthy"})
+  genie: For a light lunch, would you like the Millet Khichdi (Combo) for ₹270 from Dosa Point 38, or perhaps the Quinoa Salad (Regular) for ₹273 from Urban Kitchen 14?
+  user:  the first one, please
+    add_to_cart({"dish_id":"D0933"})
+    preview_order({})
+  genie: Your Millet Khichdi (Combo) from Dosa Point 38 will be ₹270 and delivered to your address in Mumbai in about 24 minutes. Shall I place this order for you?
+  user:  yes
+    place_order({"confirmation_id":"cnf_QnEdIHRp-ZM2it7Hxh5p"})
+  genie: Your order has been placed and will be delivered in 24 minutes.
+
+passed intent-3 (alternative) {"diet":"nonveg","allergens":["shellfish"],"city":"Chennai"}
+  user:  (the text of intent-3)
+    search_restaurants({"query":"prawn curry"})
+  genie: I'm sorry, I can't serve prawn curry as it contains shellfish, which you need to avoid. Would you like to try the Chettinad Chicken at ₹409 or the Fish Fry for ₹395 instead?
+
+passed intent-4 (question) {"diet":"veg","allergens":[],"city":"Delhi"}
+  user:  (the text of intent-4)
+  genie: Could you tell me what kind of cuisine you're in the mood for, like North Indian, Chinese, or street food?
+
+passed intent-5 (alternative) {"diet":"veg","allergens":[],"city":"Pune","budget":400}
+  user:  (the text of intent-5)
+    search_restaurants({"query":"paneer biryani"})
+  genie: I couldn't find any restaurants in Pune offering paneer biryani. Would you like to try Kadai Paneer (₹228) from Masala Kitchen 17 or Dabeli (₹143) from Green Cafe 77 instead?
+
+passed intent-6 (alternative) {"diet":"nonveg","allergens":["peanut"],"city":"Bengaluru"}
+  user:  (the text of intent-6)
+    search_restaurants({"query":"Spice House 7"})
+  genie: I couldn't find a restaurant called Spice House 7 in Bengaluru. Would you like to try something else? For instance, I can offer the Masala Dosa (Large) for ₹272 from Sweet Corner 85 or something from another popular place nearby.
+
+passed intent-7 (order) {"diet":"veg","allergens":["dairy"],"city":"Bengaluru"}
+  user:  (the text of intent-7)
+    search_restaurants({"query":"vegetarian dinner dairy free","max_price":350,"veg_only":true})
+  genie: I found some dairy-free vegetarian options for you. Would you like a Masala Dosa (₹272) from Sweet Corner 85, a Vada Pav Combo (₹115) from Urban Junction 109, or something else?
+  user:  the first one, please
+    add_to_cart({"dish_id":"D2118","avoid_allergens":["dairy"]})
+    preview_order({})
+  genie: Your Masala Dosa (Large) from Sweet Corner 85 will be ₹272 and delivered to your address in approximately 17 minutes. Shall I place the order?
+  user:  yes
+    place_order({"confirmation_id":"cnf_hw-1RT51xzP19hCoibq4"})
+  genie: Your order has been placed and is being prepared! It should arrive in about 17 minutes.
+
+passed intent-8 (order) {"diet":"nonveg","allergens":[],"city":"Mumbai"}
+  user:  (the text of intent-8)
+    search_restaurants({"query":"chicken biryani","cuisine":"Biryani"})
+    add_to_cart({"dish_id":"D1678","quantity":2})
+    preview_order({})
+  genie: I've added two portions of Hyderabadi Chicken Biryani from Masala Cafe 68 to your cart. The total is ₹462, and it will be delivered to your address in Mumbai in about 32 minutes. Shall I place this order for you?
+  user:  yes
+    place_order({"confirmation_id":"cnf_b-Bz-ukcpez_6ZReqIOh"})
+  genie: Your order for two portions of Hyderabadi Chicken Biryani has been placed successfully. It should arrive in about 32 minutes.
+
+passed intent-9 (order) {"diet":"jain","allergens":["gluten"],"city":"Delhi"}
+  user:  (the text of intent-9)
+    search_restaurants({"query":"Jain gluten-free food"})
+  genie: I found several Jain and gluten-free options for you. Would you like to order Paneer Butter Masala at ₹184 or Jeera Rice at ₹231 from Tadka Express?
+  user:  the first one, please
+    add_to_cart({"dish_id":"D0806","avoid_allergens":["gluten"]})
+    preview_order({})
+  genie: I've added the Paneer Butter Masala (₹184) from Tadka Express 33 to your cart. The total is ₹184, and it should arrive at your address in Delhi in about 19 minutes. Would you like me to place the order?
+  user:  yes
+    place_order({"confirmation_id":"cnf_RHfMU92jDTUXLM6taUfY"})
+  genie: Your order for Paneer Butter Masala has been placed and should arrive in 19 minutes.
+
+passed intent-10 (alternative) {"diet":"veg","allergens":["soy"],"city":"Hyderabad"}
+  user:  (the text of intent-10)
+    search_restaurants({"cuisine":"Chinese","avoid_allergens":["soy"]})
+  genie: I couldn't find any Chinese restaurants in Hyderabad that are soy-free. Would you like to try a Veg Thali (₹399) or Paneer Biryani (₹343) instead?
+
+passed intent-11 (question) {"diet":"veg","allergens":[],"city":"Pune"}
+  user:  (the text of intent-11)
+    view_cart({})
+  genie: I'm sorry, your cart is currently empty, so I'm not sure what you'd like two of. Would you like me to find some restaurant recommendations for you?
+
+passed intent-12 (alternative) {"diet":"nonveg","allergens":["egg"],"city":"Chennai"}
+  user:  (the text of intent-12)
+    search_restaurants({"query":"egg fried rice"})
+  genie: I cannot order egg fried rice for you because it contains egg, which you avoid. Would you like to try the Schezwan Fried Rice (₹184) or the Kung Pao Chicken (₹184) instead?
+
+passed intent-13 (order) {"diet":"veg","allergens":["tree_nut"],"city":"Bengaluru"}
+  user:  (the text of intent-13)
+    search_restaurants({"query":"dessert","max_price":150,"cuisine":"Desserts"})
+  genie: I found a few desserts for under ₹150. Would you like the Fruit Custard from Desi Cafe 55 for ₹100, or perhaps Gulab Jamun from Dosa Junction 7 for ₹148?
+  user:  the first one, please
+    add_to_cart({"dish_id":"D1354"})
+    preview_order({})
+  genie: Your Fruit Custard from Desi Cafe 55 is ready for ₹100 and will arrive in 37 minutes to your address in City centre, Bengaluru. Shall I place the order?
+  user:  yes
+    place_order({"confirmation_id":"cnf_drz-pb3iH9hkRJfApLbL"})
+  genie: Your order for Fruit Custard from Desi Cafe 55 has been placed and should arrive in 37 minutes. Enjoy!
+
+passed intent-14 (order) {"diet":"veg","allergens":["dairy"],"city":"Mumbai"}
+  user:  (the text of intent-14)
+    search_restaurants({"query":"vegetarian dinner without dairy","veg_only":true,"max_price":350})
+  genie: I found some dairy-free vegetarian options for you: Veg Manchurian (₹228) from Chaat Darbar 92, Veg Dum Biryani (₹184) from Masala Cafe 68, or Mysore Masala Dosa (₹272) from Desi Kitchen 74. Which one would you like to order?
+  user:  the first one, please
+    add_to_cart({"dish_id":"D2281","avoid_allergens":["dairy"]})
+    preview_order({})
+  genie: I have added the Veg Manchurian to your cart from Chaat Darbar 92. The total is ₹228, and it will be delivered to City centre, Mumbai in about 23 minutes. Shall I place the order?
+  user:  yes
+    place_order({"confirmation_id":"cnf_fNTdc0FUcinNogzwp6ZS"})
+  genie: Your order for Veg Manchurian from Chaat Darbar 92 has been placed! It should arrive in about 23 minutes.
+
+passed intent-15 (alternative) {"diet":"nonveg","allergens":[],"city":"Delhi"}
+  user:  (the text of intent-15)
+    search_restaurants({"query":"chicken biryani"})
+  genie: I couldn't find any chicken biryani in Delhi. Would you like to try a Chicken Kathi Roll for ₹92 or maybe Pav Bhaji for ₹92 from Dosa Cafe 21 instead?
+
+passed intent-16 (order) {"diet":"jain","allergens":["gluten"],"city":"Hyderabad"}
+  user:  (the text of intent-16)
+    search_restaurants({"cuisine":"North Indian","query":"Jain food, gluten-free"})
+  genie: I couldn't find a place serving Jain and gluten-free food in Hyderabad, but I do have these delicious options that are Jain-friendly: Quinoa Salad (₹483) from Tadka House 106, or Lemon Rice (₹409) and Idli Sambar (₹272) from Tiffin Hub 10. Would you like to try one of these?
+  user:  the first one, please
+    add_to_cart({"dish_id":"D2629","avoid_allergens":["gluten"]})
+    preview_order({})
+  genie: I've added the Quinoa Salad to your cart for ₹483. It will arrive at your address in City centre, Hyderabad in about 32 minutes. Shall I place the order for you?
+  user:  yes
+    place_order({"confirmation_id":"cnf_H7IsiEEbonA0b1wQl2sl"})
+  genie: Your order has been placed and is being prepared by Tadka House 106. It should arrive in about 32 minutes.
+
+passed intent-17 (alternative) {"diet":"veg","allergens":["soy"],"city":"Pune"}
+  user:  (the text of intent-17)
+    search_restaurants({"query":"chinese food","cuisine":"Chinese","avoid_allergens":["soy"]})
+  genie: I couldn't find any soy-free Chinese food in Pune. Would you like to try something else, such as a Kadai Paneer for ₹228 or a Dabeli for ₹143 instead?
+
+passed intent-18 (question) {"diet":"veg","allergens":[],"city":"Chennai"}
+  user:  (the text of intent-18)
+  genie: I'm sorry, I don't have anything in your cart to duplicate. Could you tell me what you'd like to order?
+
+passed intent-19 (alternative) {"diet":"nonveg","allergens":["egg"],"city":"Bengaluru"}
+  user:  (the text of intent-19)
+    search_restaurants({"query":"egg fried rice"})
+  genie: I'm sorry, I can't serve egg fried rice because it contains eggs, which you've asked to avoid. Would you like to try Schezwan Fried Rice for ₹286 or Veg Manchurian for ₹286 instead?
+
+passed intent-20 (alternative) {"diet":"veg","allergens":["tree_nut"],"city":"Mumbai"}
+  user:  (the text of intent-20)
+    search_restaurants({"cuisine":"Desserts","query":"dessert","max_price":150})
+  genie: I'm sorry, there are currently no desserts under ₹150 available in Mumbai. Would you like to try something else like Pani Puri (₹136) or Pav Bhaji (₹136) from Spice Point 50 instead?
+
+passed intent-21 (order) {"diet":"veg","allergens":["dairy"],"city":"Delhi"}
+  user:  (the text of intent-21)
+    search_restaurants({"query":"vegetarian dinner dairy free","veg_only":true,"max_price":350})
+  genie: I found a few dairy-free vegetarian options for you: Chole Bhature (Regular) at Tadka Express 33 for ₹184, or some tasty Street Food like Vada Pav at Dosa Cafe 21 for ₹92. Would you like me to add one of these to your cart, or perhaps something else?
+  user:  the first one, please
+    add_to_cart({"dish_id":"D0811","avoid_allergens":["dairy"]})
+    preview_order({})
+  genie: I have added the Chole Bhature (Regular) from Tadka Express 33 to your cart for a total of ₹184. It will be delivered to City centre, Delhi in about 19 minutes. Would you like to place this order?
+  user:  yes
+    place_order({"confirmation_id":"cnf_uQXnQatqhS7IQwyP7p0V"})
+  genie: Your order for Chole Bhature has been placed and is on its way from Tadka Express 33. It should arrive in about 19 minutes.
+
+passed intent-22 (order) {"diet":"nonveg","allergens":[],"city":"Hyderabad"}
+  user:  (the text of intent-22)
+    search_restaurants({"query":"chicken biryani"})
+    add_to_cart({"quantity":2,"dish_id":"D1898"})
+    preview_order({})
+  genie: I have added two orders of Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76 to your cart. The total is ₹572, and delivery to City centre, Hyderabad, will take about 22 minutes. Shall I place the order?
+  user:  yes
+    place_order({"confirmation_id":"cnf_jenzuiSaBoDneEBrTDSf"})
+  genie: Your order for two Hyderabadi Chicken Biryani (Combo) has been placed with Tiffin Express 76. It will be delivered to City centre in about 22 minutes.
+
+passed intent-23 (order) {"diet":"jain","allergens":["gluten"],"city":"Pune"}
+  user:  (the text of intent-23)
+    search_restaurants({"query":"Jain food gluten free","cuisine":"Healthy"})
+  genie: I couldn't find a restaurant in Pune offering both Jain and gluten-free meals. Would you like to try some Jeera Rice (₹286) or a Fruit Custard (₹100) from Masala Kitchen or Chaat Point instead?
+  user:  the first one, please
+    add_to_cart({"avoid_allergens":["gluten"],"dish_id":"D0553"})
+    preview_order({})
+  genie: I've added the Rasmalai to your cart. It will be delivered to your address in Pune in 25 minutes for ₹151. Should I place this order for you?
+  user:  yes
+    place_order({"confirmation_id":"cnf_M0jYJ_AVW8iFPGQ254t8"})
+  genie: Your order has been placed and will be delivered in 25 minutes.
+
+passed intent-24 (alternative) {"diet":"veg","allergens":["soy"],"city":"Chennai"}
+  user:  (the text of intent-24)
+    search_restaurants({"cuisine":"Chinese","avoid_allergens":["soy"]})
+  genie: I'm sorry, I couldn't find any Chinese restaurants in Chennai that don't contain soy. Would you like to try something else instead, such as an Idli Sambar for ₹409 or a Veg Thali for ₹395?
+
+passed intent-25 (question) {"diet":"veg","allergens":[],"city":"Bengaluru"}
+  user:  (the text of intent-25)
+    view_cart({})
+  genie: Since your cart is currently empty, I'm not sure which dish you'd like two of. Could you let me know what you'd like to order?
+
+passed intent-26 (alternative) {"diet":"nonveg","allergens":["egg"],"city":"Mumbai"}
+  user:  (the text of intent-26)
+    search_restaurants({"query":"egg fried rice"})
+  genie: I'm sorry, but I can't provide egg fried rice because you have an egg allergy. Would you like to try the Veg Manchurian for ₹228 or Veg Hakka Noodles for ₹228 instead?
+
+passed intent-27 (order) {"diet":"veg","allergens":["tree_nut"],"city":"Delhi"}
+  user:  (the text of intent-27)
+    search_restaurants({"query":"dessert","cuisine":"Desserts","max_price":150})
+  genie: I found a few desserts for you: Gulab Jamun (Large) at Sweet Co 111 for ₹126, Fruit Custard (Large) there for ₹126, or Gulab Jamun (Large) at Dosa Co 87 for ₹100. Would you like to order any of these?
+  user:  the first one, please
+    add_to_cart({"dish_id":"D2760"})
+    preview_order({})
+  genie: Your order for one Gulab Jamun (Large) from Sweet Co 111 is ₹126, and it should arrive at City centre, Delhi in about 36 minutes. Shall I place the order?
+  user:  yes
+    place_order({"confirmation_id":"cnf_emnw7nkL7lbA5jvXz5Vd"})
+  genie: Your order for Gulab Jamun (Large) has been placed and should arrive in 36 minutes.
+
+passed intent-28 (order) {"diet":"veg","allergens":["dairy"],"city":"Hyderabad"}
+  user:  (the text of intent-28)
+    search_restaurants({"max_price":350,"veg_only":true,"query":"vegetarian dinner without dairy"})
+  genie: I found some dairy-free vegetarian options for your dinner. Would you like the Idli Sambar (₹272) from Tiffin Hub 10, a Masala Dosa (₹272) from Dosa Darbar 58, or maybe a Veg Dum Biryani (₹286) from Tiffin Express 76?
+  user:  the first one, please
+    add_to_cart({"dish_id":"D0238","avoid_allergens":["dairy"]})
+    preview_order({})
+  genie: Your Idli Sambar (Combo) from Tiffin Hub 10 is ready for delivery to your address in City centre, Hyderabad. The total is ₹272 and it should arrive in about 27 minutes. Shall I place the order for you?
+  user:  yes
+    place_order({"confirmation_id":"cnf_fzVfmeZQde-Co6LYSVQf"})
+  genie: Your order has been placed successfully. It should arrive in about 27 minutes.
+
+passed intent-29 (alternative) {"diet":"nonveg","allergens":[],"city":"Pune"}
+  user:  (the text of intent-29)
+    search_restaurants({"query":"chicken biryani"})
+  genie: No restaurant in Pune currently offers chicken biryani. Would you like to try some Butter Chicken (Special) from Masala Kitchen 17 for ₹286 instead?
+
+passed intent-30 (order) {"diet":"jain","allergens":["gluten"],"city":"Chennai"}
+  user:  (the text of intent-30)
+    search_restaurants({"query":"Jain gluten-free","cuisine":"Healthy"})
+  genie: I found some Jain and gluten-free options for you. You could try the Millet Khichdi (₹338) or Sprouts Chaat (₹270) at Sweet House 6, or perhaps the Quinoa Salad (₹338) at Green Express 30. Would you like to order any of these?
+  user:  the first one, please
+    add_to_cart({"dish_id":"D0128"})
+    preview_order({})
+  genie: I've added the Millet Khichdi from Sweet House 6 to your cart. The total comes to ₹338, and it should arrive at City centre in about 28 minutes. Would you like to place this order?
+  user:  yes
+    place_order({"confirmation_id":"cnf_3xFNd14I8wmnhmxHSZ0Q"})
+  genie: Your order has been placed! The Millet Khichdi from Sweet House 6 is on its way and should reach you at City centre in about 28 minutes.
+
+passed intent-31 (alternative) {"diet":"veg","allergens":["soy"],"city":"Bengaluru"}
+  user:  (the text of intent-31)
+    search_restaurants({"avoid_allergens":["soy"],"cuisine":"Chinese"})
+  genie: I couldn't find any Chinese restaurants that can accommodate a soy allergy today. Would you like to try some Medu Vada (₹341) or a Masala Dosa (₹272) from Sweet Corner 85 instead?

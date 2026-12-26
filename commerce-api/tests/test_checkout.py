@@ -250,3 +250,29 @@ def test_the_audit_trail_records_refusals_and_detects_an_edit(with_cart, session
         db.execute(update(AuditEntry).where(AuditEntry.id == refused).values(outcome="allowed"))
     trail = read_audit(ctx)
     assert (trail.intact, trail.broken_at) == (False, refused)
+
+
+def test_nothing_but_a_confirmed_yes_creates_an_order(with_cart, new_user):
+    """The order trigger (M3), step by step: the number of orders moves once, and only at the end."""
+    clock = Clock()
+    ctx, stranger = with_cart(clock=clock), new_user(clock)
+
+    def orders():
+        return len(list_orders(ctx))
+
+    first = data(preview(ctx)).confirmation_id
+    assert orders() == 0, "a preview is not an order"
+    for wrong in ("yes", "", "cnf_made_up", first[:-1]):
+        assert code(place_order(ctx, wrong)) == "CONFIRMATION_INVALID"
+    assert code(place_order(stranger, first)) == "CONFIRMATION_INVALID"
+    data(set_quantity(ctx, 2))
+    assert code(place_order(ctx, first)) == "CART_CHANGED"
+    late = data(preview(ctx)).confirmation_id
+    clock.forward(minutes=11)
+    assert code(place_order(ctx, late)) == "CONFIRMATION_EXPIRED"
+    assert orders() == 0
+    good = data(preview(ctx)).confirmation_id
+    assert data(place_order(ctx, good)).status == "placed"
+    assert orders() == 1
+    assert code(place_order(ctx, good)) == "CONFIRMATION_USED"
+    assert orders() == 1

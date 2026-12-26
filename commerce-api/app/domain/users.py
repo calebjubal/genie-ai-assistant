@@ -18,14 +18,18 @@ from app.db.models import AccessToken, Cart, User
 from app.db.session import Sessions
 from app.domain.audit import record
 from app.domain.context import Ctx, user_lock
+from app.domain.eta import distance_km
 from app.domain.profile import CITIES, Diet, unverified_allergens
 from app.domain.result import Code, Refusal
-from app.schemas import EvalProfile, IssuedToken, ProfilePatch, ProfileView, Revoked, SignupInput
+from app.schemas import EvalProfile, IssuedToken, Point, ProfilePatch, ProfileView, Revoked, SignupInput
 
 TokenKind = Literal["web", "mcp", "eval"]
 """web: the browser session cookie. mcp: created by a user for an assistant. eval:
 created by the test endpoint. Kept apart so that a token given to an assistant
 cannot be used as a login."""
+CITY_RADIUS_KM = 40
+"""How far a home may be from the city centre. Every restaurant is in the city, so a pin
+further out is a mistake, and would promise a delivery that takes hours."""
 _LIFETIME = {"web": timedelta(days=7), "mcp": timedelta(days=30), "eval": timedelta(days=30)}
 
 
@@ -150,6 +154,8 @@ def _describe_profile(user: User) -> ProfileView:
         unverified_allergens=unverified_allergens(user.allergens),
         city=user.city,
         address=user.address,
+        home=Point(lat=user.lat, lng=user.lng),
+        home_is_pinned=(user.lat, user.lng) != CITIES[user.city],
         budget=user.default_budget,
     )
 
@@ -163,22 +169,28 @@ def get_profile(ctx: Ctx) -> ProfileView:
         return _describe_profile(_get_user(db, ctx))
 
 
-def update_profile(ctx: Ctx, patch: ProfilePatch) -> ProfileView:
+def update_profile(ctx: Ctx, patch: ProfilePatch) -> ProfileView | Refusal:
     """Only the web app can call this. No MCP tool changes a profile.
 
     Why (M5): if a model could edit the diet, allergens or address, injected text
     could ask it to, and every other guardrail would follow the new values.
     """
-    changes = patch.model_dump(exclude_unset=True)
+    changes = patch.model_dump(exclude_unset=True, exclude={"home"})
     with user_lock(ctx) as db:
         user = _get_user(db, ctx)
+        city = patch.city or user.city
+        lat, lng = CITIES[city]
+        if patch.home and distance_km(Point(lat=lat, lng=lng), patch.home) > CITY_RADIUS_KM:
+            return Refusal(Code.INVALID_INPUT, f"That pin is not in or near {city}.", "Move it closer to the city.")
         if patch.city and patch.city != user.city:
-            user.lat, user.lng = CITIES[patch.city]
+            user.lat, user.lng = lat, lng
             # The old street address is in another city. A new one in this patch replaces this below.
             user.address = f"City centre, {patch.city}"
         for field, value in changes.items():
             setattr(user, "default_budget" if field == "budget" else field, value)
+        if patch.home:
+            user.lat, user.lng = patch.home.lat, patch.home.lng
         result = _describe_profile(user)
         # Field names only. The audit log does not need a copy of someone's address.
-        record(db, ctx, "update_profile", result, {"changed": sorted(changes)})
+        record(db, ctx, "update_profile", result, {"changed": sorted(patch.model_fields_set)})
         return result

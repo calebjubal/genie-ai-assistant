@@ -28,12 +28,51 @@ _AVOID = re.compile(
     rf"({_WORD}(?:(?:\s*,\s*|\s+)or\s+{_WORD}|(?:\s*,\s*(?:and\s+)?|\s+and\s+){ALLERGEN_PATTERN}\b)*)",
     re.ASCII,
 )
+# --- Allergies in a chat message ---------------------------------------------
+
+_KNOWN = rf"{ALLERGEN_PATTERN}\b"
+_MORE_KNOWN = rf"(?:(?:\s*,\s*(?:and\s+)?|\s+(?:and|or|&)\s+){_KNOWN})*"
+# Names of allergens themselves. "No paneer" is a wish about one dish, not a dairy allergy.
+_NAMED = r"(?:pea|ground|tree[\s-]?)?nuts?\b|(?:gluten|dairy|lactose|milk|soya?|eggs?|shellfish)\b"
+_NOT_ALLERGIC = re.compile(
+    rf"(?:\bnot|n't|\bnever|\bno longer)\s+(?:\w+\s+)?allergic\s+to\s+{_WORD}{_MORE_KNOWN}"
+    rf"|\bno\s+{_KNOWN}{_MORE_KNOWN}\s+allerg\w*"
+)
+_ALLERGIES = [
+    re.compile(pattern)
+    for pattern in (
+        # Here the first word can be anything: an allergen we do not track must be kept too.
+        rf"\b(?:allergic|allergy|allergies)\s+to\s+(?:(?:any|all|the|most)\s+)?({_WORD}(?:\s+or\s+{_WORD})?{_MORE_KNOWN})",
+        rf"\ballerg(?:y|ies)\s*(?::|-|is|are)\s*({_KNOWN}{_MORE_KNOWN})",
+        rf"\b({_KNOWN}{_MORE_KNOWN})\s+(?:se\s+|ki\s+)?(?:allerg|intoleran)\w*",
+        rf"\b(?:can't|cant|cannot|can not)\s+(?:eat|have|take|tolerate)\s+(?:any\s+)?({_KNOWN}{_MORE_KNOWN})",
+        rf"\b(?:no|without|avoid)\s+(?:any\s+)?((?:{_NAMED}){_MORE_KNOWN})",
+        rf"\b({_NAMED})[\s-]free\b",
+    )
+]
+_NOT_A_FOOD = _FILLER | {"it", "that", "this", "them", "these", "those", "you", "anything", "nothing", "everything"}
+
+
+def mentioned_allergies(message: str) -> list[str]:
+    """Allergens a person says they must avoid, in the dataset's names.
+
+    Why in code (M5): Genie's model should pass these on by itself. If it forgets, the
+    user must still be safe, so the API reads the message too and does not rely on it.
+    """
+    text = _NOT_ALLERGIC.sub(" ", message.lower().replace("\u2019", "'"))
+    names = [match.group(1) for pattern in _ALLERGIES for match in pattern.finditer(text)]
+    words = [word for name in names for word in re.split(r"\s*,\s*(?:and\s+)?|\s+(?:and|or|&)\s+", name)]
+    return normalise_allergens(word for word in words if word not in _NOT_A_FOOD)
+
+
 _SEPARATOR = re.compile(r"\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+", re.ASCII)
 
 
 @dataclass
 class ParsedQuery:
     words: list[str] = field(default_factory=list)
+    # The same words before synonyms. Why: "Sweet Corner 85" is a name, not a wish for dessert.
+    typed: list[str] = field(default_factory=list, compare=False)
     avoid: list[str] = field(default_factory=list)
     veg_only: bool = False
     nonveg_only: bool = False
@@ -84,8 +123,23 @@ def parse_query(query: str | None) -> ParsedQuery:
     take(r"\b(mild)\b", mild)
 
     words = (singular(word) for word in re.split(r"[^a-z0-9]+", text) if word)
-    parsed.words = [_SYNONYMS.get(word, word) for word in words if word not in _FILLER]
+    parsed.typed = [word for word in words if word not in _FILLER]
+    parsed.words = with_synonyms(parsed.typed)
     return parsed
+
+
+def with_synonyms(words: Sequence[str]) -> list[str]:
+    return [_SYNONYMS.get(word, word) for word in words]
+
+
+def without_name(words: Sequence[str], name: str) -> list[str] | None:
+    """The words left once a restaurant's full name is taken out, or None if it is not all there."""
+    left = list(words)
+    for part in re.split(r"[^a-z0-9]+", name.lower()):
+        if singular(part) not in left:
+            return None
+        left.remove(singular(part))
+    return left
 
 
 def matches_words(words: Sequence[str], text: str) -> bool:

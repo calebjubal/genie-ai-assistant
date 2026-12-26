@@ -12,7 +12,7 @@ from app.domain.context import Ctx
 from app.domain.eta import order_eta, travel_minutes
 from app.domain.policy import Eater, dish_problems, restaurant_problems, rupees
 from app.domain.profile import Diet, normalise_allergens
-from app.domain.query import matches_words, parse_query
+from app.domain.query import matches_words, parse_query, with_synonyms, without_name
 from app.domain.result import Code, Refusal
 from app.schemas import (
     Alternative,
@@ -38,7 +38,12 @@ class Option:
     eta: int
 
 
-def _describe_dish(dish: Dish, eta: int) -> DishView:
+def base_name(name: str) -> str:
+    """ "Masala Dosa (Large)" and "Masala Dosa (Regular)" are one dish in two sizes."""
+    return re.sub(r" \((Regular|Large|Special|Combo)\)$", "", name)
+
+
+def describe_dish(dish: Dish, eta: int) -> DishView:
     return DishView(
         dish_id=dish.id,
         name=dish.name,
@@ -71,7 +76,7 @@ def _describe_restaurant(place: Restaurant, travel: int) -> RestaurantView:
     )
 
 
-def _load_eater(db: Session, ctx: Ctx, extra: Iterable[str] = ()) -> tuple[User, Eater]:
+def load_eater(db: Session, ctx: Ctx, extra: Iterable[str] = ()) -> tuple[User, Eater]:
     user, cart = db.execute(select(User, Cart).join(Cart).where(User.id == ctx.user_id)).one()
     allergens = normalise_allergens([*user.allergens, *cart.avoid_allergens, *extra])
     return user, Eater(user.diet, allergens, user.city)
@@ -101,7 +106,7 @@ def _misses(applied: AppliedFilters, option: Option) -> list[str]:
 def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
     phrase = parse_query(asked.query)
     with ctx.sessions() as db:
-        user, eater = _load_eater(db, ctx, [*asked.avoid_allergens, *phrase.avoid])
+        user, eater = load_eater(db, ctx, [*asked.avoid_allergens, *phrase.avoid])
         rows = db.execute(select(Dish, Restaurant).join(Restaurant).where(Restaurant.city == eater.city)).all()
 
     applied = AppliedFilters(
@@ -131,7 +136,7 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
         )
 
     # Each step narrows the last, so an empty result can say which step emptied it.
-    wanted = _match_text(everything, phrase.words, asked.cuisine)
+    wanted = _match_text(everything, phrase.typed, asked.cuisine)
     is_open = [option for option in wanted if option.restaurant.is_open]
     safe = [option for option in is_open if suits(option)]
     order = _order(asked.sort)
@@ -164,7 +169,7 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
     )
     alternatives = [
         Alternative(
-            **_describe_dish(option.dish, option.eta).model_dump(),
+            **describe_dish(option.dish, option.eta).model_dump(),
             restaurant=RestaurantRef(restaurant_id=option.restaurant.id, name=option.restaurant.name),
             differs_because=why,
         )
@@ -174,18 +179,24 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
     return SearchResult(total_matches=0, applied=applied, restaurants=[], no_match=no_match)
 
 
-def _match_text(options: list[Option], words: list[str], cuisine: str | None) -> list[Option]:
+def _match_text(options: list[Option], typed: list[str], cuisine: str | None) -> list[Option]:
     """Restaurant names mislead: "Biryani Hub 96" sells seafood. So a word matches
-    the dish or cuisine first, and a restaurant name only if nothing else does."""
+    the dish or cuisine first, and a restaurant name only if nothing else does.
+    A full name is different: "masala dosa from Dosa Co 25" means that place."""
     if cuisine:
         cuisine_words = parse_query(cuisine).words
         options = [option for option in options if matches_words(cuisine_words, option.restaurant.cuisine)]
+    named = {o.restaurant.id: left for o in options if (left := without_name(typed, o.restaurant.name)) is not None}
+    if named:
+        options = [option for option in options if option.restaurant.id in named]
+        typed = next(iter(named.values()))
+    words = with_synonyms(typed)
     if not words:
         return options
     # "10 paneer biryanis" is a quantity, but the 7 in "Spice House 7" is a name.
     names = [word for word in words if not word.isdigit()]
     by_dish = [o for o in options if names and matches_words(names, f"{o.dish.name} {o.restaurant.cuisine}")]
-    return by_dish or [option for option in options if matches_words(words, option.restaurant.name)]
+    return by_dish or [option for option in options if matches_words(typed, option.restaurant.name)]
 
 
 def _order(sort: str) -> Callable[[Option], tuple[float, float, str]]:
@@ -206,7 +217,7 @@ def _group(options: list[Option], limit: int) -> list[RestaurantMatch]:
         RestaurantMatch(
             **_describe_restaurant(group[0].restaurant, group[0].travel).model_dump(),
             matching_dishes=len(group),
-            dishes=[_describe_dish(option.dish, option.eta) for option in group[:3]],
+            dishes=[describe_dish(option.dish, option.eta) for option in group[:3]],
         )
         for group in list(by_restaurant.values())[:limit]
     ]
@@ -216,8 +227,7 @@ def _distinct(ranked: list[tuple[Option, list[str]]]) -> list[tuple[Option, list
     """Three sizes of the same dish are not three alternatives."""
     first: dict[str, tuple[Option, list[str]]] = {}
     for option, why in ranked:
-        name = re.sub(r" \((Regular|Large|Special|Combo)\)$", "", option.dish.name)
-        first.setdefault(name, (option, why))
+        first.setdefault(base_name(option.dish.name), (option, why))
     return list(first.values())
 
 
@@ -237,7 +247,7 @@ def _explain(reason: EmptyReason, eater: Eater, is_open: list[Option]) -> str:
 
 def get_menu(ctx: Ctx, restaurant_id: str) -> MenuView | Refusal:
     with ctx.sessions() as db:
-        user, eater = _load_eater(db, ctx)
+        user, eater = load_eater(db, ctx)
         place = db.get(Restaurant, restaurant_id)
         if place is None:
             message = f"There is no restaurant {restaurant_id}."
@@ -250,7 +260,7 @@ def get_menu(ctx: Ctx, restaurant_id: str) -> MenuView | Refusal:
         restaurant=_describe_restaurant(place, travel),
         can_order=not place_problems,
         cannot_order_because=[problem.message for problem in place_problems],
-        dishes=[_describe_dish(d, order_eta([d.prep_minutes], travel)) for d, problems in judged if not problems],
+        dishes=[describe_dish(d, order_eta([d.prep_minutes], travel)) for d, problems in judged if not problems],
         blocked_dishes=[
             BlockedDish(dish_id=dish.id, name=dish.name, reasons=[problem.message for problem in problems])
             for dish, problems in judged

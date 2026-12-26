@@ -47,8 +47,8 @@ class DishRow(BaseModel):
 def _read(path: Path) -> Any:
     if not path.exists():
         raise SystemExit(
-            f"{path.resolve()} is missing. The dataset is not in the repository: copy the supplied files next to "
-            "README.md, or set DATASET_DIR to their folder."
+            f"{path.resolve()} is missing. The dataset is not in the repository: copy the supplied files into "
+            "the data folder, or set DATASET_DIR to their folder."
         )
     return json.loads(path.read_text("utf-8"))
 

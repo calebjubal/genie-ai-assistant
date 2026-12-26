@@ -1,5 +1,5 @@
 /**
- * The nine Twiggy tools: what a model reads about each, and which API call it makes.
+ * The ten Twiggy tools: what a model reads about each, and which API call it makes.
  *
  * Why there are no rules here (M5): anything checked only in this file could be
  * missed by the REST API or by Genie. The input and output schemas are exported
@@ -39,6 +39,14 @@ export const tools: Record<ToolName, Tool> = {
       "Lists the dishes of one restaurant that this user can order, and the blocked ones with the reason. Never offer a blocked dish. `can_order` is false when the restaurant is closed or in another city.",
     hints: READS,
     call: ({ restaurant_id }) => ({ method: "GET", path: `/api/restaurants/${inPath(restaurant_id)}/menu` }),
+  },
+  get_suggestions: {
+    title: "Suggest something for right now",
+    description:
+      "Suggests up to three dishes that suit the time of day and the weather in the user's city, each with the reasons in `because`. With dishes in the cart, it suggests what goes with them, from the same restaurant. " +
+      "Every dish is open and safe for this user. Use it when the user leaves the choice to you or mentions the weather or the hour, or to offer one side with an order. Offer it once, and never add it without being asked.",
+    hints: READS,
+    call: (query) => ({ method: "GET", path: "/api/suggestions", query }),
   },
   add_to_cart: {
     title: "Add to cart",

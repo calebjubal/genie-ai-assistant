@@ -6,9 +6,19 @@ from fastapi import APIRouter, Query
 
 from app.domain.cart import add_to_cart, clear_cart, update_cart_item, view_cart
 from app.domain.catalogue import get_menu, search_restaurants
+from app.domain.suggest import get_suggestions
 from app.http.deps import CurrentUser
 from app.http.errors import ITEM_ERRORS, SIGNED_IN_ERRORS, unwrap
-from app.schemas import AddItemInput, CartView, MenuView, SearchInput, SearchResult, UpdateItemInput
+from app.schemas import (
+    AddItemInput,
+    CartView,
+    MenuView,
+    SearchInput,
+    SearchResult,
+    SuggestionsInput,
+    SuggestionsView,
+    UpdateItemInput,
+)
 
 router = APIRouter(responses=SIGNED_IN_ERRORS)
 
@@ -27,6 +37,12 @@ def search(ctx: CurrentUser, filters: Annotated[SearchInput, Query()]) -> Search
 def menu(restaurant_id: str, ctx: CurrentUser) -> MenuView:
     """Safe dishes, plus the blocked ones with the reason."""
     return unwrap(get_menu(ctx, restaurant_id))
+
+
+@router.get("/suggestions", tags=["Browse"])
+def suggestions(ctx: CurrentUser, asked: Annotated[SuggestionsInput, Query()]) -> SuggestionsView:
+    """What suits the hour and the weather. With a cart: what goes with it, from the same restaurant."""
+    return get_suggestions(ctx, asked)
 
 
 @router.get("/cart", tags=["Cart"])

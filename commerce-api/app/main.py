@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from app.db.models import Dish, Restaurant
 from app.http.deps import Database
 from app.http.errors import add_error_handlers
-from app.http.routes import accounts, orders, shop
+from app.http.routes import accounts, chat, orders, shop
 from app.schemas import Health
 
 DESCRIPTION = """
@@ -46,6 +46,7 @@ TAGS = [
     {"name": "Cart", "description": "One restaurant at a time. Every change is checked."},
     {"name": "Checkout", "description": "Preview, get a confirmation id, then order with it."},
     {"name": "Orders", "description": "Status, history, cancelling and live tracking."},
+    {"name": "Chat", "description": "Genie's conversations. Used by the web app."},
     {"name": "Audit", "description": "The record of what was allowed and refused."},
     {"name": "Service", "description": "For monitoring."},
 ]
@@ -88,5 +89,5 @@ def health(sessions: Database) -> Health:
     return Health(restaurants=restaurants, dishes=dishes)
 
 
-for router in (accounts.public, accounts.private, shop.router, orders.router, service):
+for router in (accounts.public, accounts.private, shop.router, orders.router, chat.router, service):
     app.include_router(router, prefix="/api")

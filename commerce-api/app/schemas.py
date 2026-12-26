@@ -4,8 +4,10 @@ Why one file: FastAPI builds the API docs from these classes, and the MCP server
 describes its tools with the same names. What a reader sees is what is enforced.
 """
 
+import json
 from datetime import datetime
 from typing import Annotated, Any, Literal, Self
+from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
 
@@ -61,7 +63,17 @@ Address = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, 
 Email = Annotated[
     str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ]
-DishId = Annotated[str, Field(max_length=40, description="Dish id from search or a menu", examples=["D0001"])]
+DishId = Annotated[
+    str,
+    # A real model once sent " D2118". That is a slip and not another dish.
+    StringConstraints(strip_whitespace=True),
+    Field(max_length=40, description="Dish id from search or a menu", examples=["D0001"]),
+]
+
+
+class Point(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
 
 
 class EvalProfile(BaseModel):
@@ -111,6 +123,7 @@ class ProfilePatch(BaseModel):
     allergens: Allergens | None = None
     city: City | None = None
     address: Address | None = None
+    home: Point | None = Field(None, description="Where the address is on the map, inside or near the city")
     budget: Budget | None = None
 
     @model_validator(mode="after")
@@ -168,6 +181,12 @@ class UpdateItemInput(BaseModel):
 PathId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")]
 
 
+class SuggestionsInput(BaseModel):
+    avoid_allergens: Annotated[Allergens, BeforeValidator(_split_commas)] = Field(
+        default=[], description="Allergies mentioned in chat, on top of the saved ones"
+    )
+
+
 class MenuInput(BaseModel):
     """The REST API takes this from the path. The MCP tool takes it as input."""
 
@@ -190,6 +209,23 @@ class PlaceInput(BaseModel):
     confirmation_id: str = Field(
         max_length=80, description="The id from the preview, used only after the user said yes"
     )
+
+
+class ChatInput(BaseModel):
+    conversation_id: UUID = Field(description="Chosen by the web app. A new one starts a new conversation")
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
+def _not_too_large(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if len(json.dumps(parts)) > 500_000:
+        raise ValueError("is too large to save")
+    return parts
+
+
+class ChatReply(BaseModel):
+    conversation_id: UUID
+    model: Annotated[str, Field(max_length=120)] | None
+    parts: Annotated[list[dict[str, Any]], AfterValidator(_not_too_large)]
 
 
 # --- Outputs ----------------------------------------------------------------
@@ -219,6 +255,8 @@ class ProfileView(BaseModel):
     unverified_allergens: list[str] = Field(description="Allergens the dataset does not track")
     city: str
     address: str
+    home: Point = Field(description="Used for delivery times")
+    home_is_pinned: bool = Field(description="False while `home` is only the city centre")
     budget: int | None
 
 
@@ -301,6 +339,32 @@ class MenuView(BaseModel):
     blocked_dishes: list[BlockedDish] = Field(description="Listed with a reason, so the gap can be explained")
 
 
+PartOfDay = Literal["breakfast", "lunch", "tea time", "dinner", "late night"]
+Sky = Literal["rain", "hot", "cold", "mild"]
+
+
+class Weather(BaseModel):
+    sky: Sky
+    temperature_c: int
+
+
+class Moment(BaseModel):
+    local_time: str = Field(description="In India, 24-hour clock")
+    part_of_day: PartOfDay
+    weather: Weather | None = Field(description="In the user's city. Null if the weather service did not answer")
+
+
+class Suggestion(DishView):
+    restaurant: RestaurantRef
+    because: list[str]
+
+
+class SuggestionsView(BaseModel):
+    moment: Moment
+    goes_with_cart: bool = Field(description="True: from the cart's restaurant. False: first ideas for an empty cart")
+    suggestions: list[Suggestion] = Field(description="Best first. May be empty")
+
+
 class CartLine(BaseModel):
     dish_id: str
     name: str
@@ -366,6 +430,25 @@ class OrderView(BaseModel):
     next_step: NextStatus | None
 
 
+class TripView(BaseModel):
+    """Where the simulated rider is supposed to be, and when.
+
+    The times come from the order's own schedule. The page works out the position in
+    between, so nothing has to run on the server while the rider moves.
+    """
+
+    restaurant: Point
+    home: Point
+    rider_starts: Point = Field(
+        description="Made up from the order id, so every look at the order shows the same rider"
+    )
+    assigned_at: datetime = Field(description="The food is nearly ready, and a rider sets off for the restaurant")
+    picks_up_at: datetime = Field(description="The rider reaches the restaurant, and the order is out for delivery")
+    delivers_at: datetime
+    travel_minutes: int = Field(description="Our own estimate from restaurant to home, without traffic")
+    now: datetime = Field(description="The server's time, because the clock of a phone or laptop may be wrong")
+
+
 class OrderPlaced(BaseModel):
     status: Literal["placed"] = "placed"
     order: OrderView
@@ -398,6 +481,23 @@ class AuditTrail(BaseModel):
     intact: bool = Field(description="False if a recorded row was changed afterwards")
     broken_at: int | None
     entries: list[AuditView]
+
+
+class ChatMessageView(BaseModel):
+    id: str
+    role: Literal["user", "assistant"]
+    model: str | None
+    parts: list[dict[str, Any]]
+
+
+class Conversation(BaseModel):
+    conversation_id: UUID | None = Field(description="Null if the user has never written to Genie")
+    messages: list[ChatMessageView]
+
+
+class ChatTurn(BaseModel):
+    history: list[ChatMessageView] = Field(description="The latest messages before this one, oldest first")
+    noted_allergens: list[str] = Field(description="Allergens found in this message. They now apply to the cart")
 
 
 class ErrorDetail(BaseModel):

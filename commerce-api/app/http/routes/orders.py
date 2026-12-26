@@ -10,11 +10,11 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.domain.checkout import place_order, preview_order
-from app.domain.orders import cancel_order, list_orders, track_order
+from app.domain.orders import cancel_order, get_trip, list_orders, track_order
 from app.domain.result import Refusal
 from app.http.deps import CurrentUser
 from app.http.errors import ITEM_ERRORS, SIGNED_IN_ERRORS, unwrap
-from app.schemas import OrderView, PlaceInput, PlaceResult, PreviewInput, PreviewView
+from app.schemas import OrderView, PlaceInput, PlaceResult, PreviewInput, PreviewView, TripView
 
 router = APIRouter(responses=SIGNED_IN_ERRORS)
 
@@ -52,6 +52,12 @@ def order_history(ctx: CurrentUser) -> list[OrderView]:
 def track(order_id: str, ctx: CurrentUser) -> OrderView:
     """Status, history and minutes remaining."""
     return unwrap(track_order(ctx, order_id))
+
+
+@router.get("/orders/{order_id}/trip", tags=["Orders"], responses=ITEM_ERRORS)
+def trip(order_id: str, ctx: CurrentUser) -> TripView:
+    """Where the simulated rider should be, and when. The map in Genie is drawn from this."""
+    return unwrap(get_trip(ctx, order_id))
 
 
 @router.post("/orders/{order_id}/cancel", tags=["Orders"], responses=ITEM_ERRORS)

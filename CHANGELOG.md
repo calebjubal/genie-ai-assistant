@@ -1,0 +1,110 @@
+# Changelog
+
+What changed in Twiggy Genie and why, newest first. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+There are no version numbers yet, so each section is one stage of the build. Codes such as M3 or G1 are the goals listed in the [README](README.md), and codes such as `bc070dc` are commits. Each commit message also says how the change was checked.
+
+## Unreleased
+
+### Added
+- **Suggestions by hour and weather (bonus), as the MCP tool `get_suggestions`.** With a cart, it finds what goes with it in the same restaurant. Without one, it offers first ideas. The cart panel shows them with an "Add" button, and Genie mentions at most one side. The dataset has no drinks, so none are suggested.
+- **Time to finish (M4).** Messages written close together become one, and Genie can be written to while it answers. After a yes there are five seconds to say "wait". Typing holds the order back.
+- **A question before a cart is lost (M4).** A dish from another restaurant now brings two buttons: start a new cart, or keep this one. Code makes sure that the user was asked.
+- **Tool names in the chat (G1).** Every step names its MCP tool, and a preview or an order shows the start of its id.
+- A test that counts orders at every step and finds exactly one, after the confirmed yes (M3).
+- **A simulated rider on a map (G3).** "Rider assigned" is now a step between "Being prepared" and "Out for delivery". The rider goes to the restaurant, picks up the food and brings it. The API still has the five statuses of the brief. A dotted curve links the restaurant and the home until pickup. Then the road appears, and its dark part shrinks as the rider gets closer. The rider and both pins are our own drawings. The map is a sketch, or a Google street map with live traffic when a key is set. If Google refuses the key, the sketch takes over; this was tried with a wrong key. A real Demo Key works too.
+- **A pin for your home (M1).** With a Google key, the profile can find your typed address and lets you mark your home there. Delivery times use the pin. Moving the pin after a preview voids that preview.
+- **Evals (M6).** `npm run eval` plays the 40 sample intents and 12 longer conversations against Genie, with a real model and the real tools. It counts success, broken rules, tool calls, time and cost. Code decides whether a conversation passed, not another model. The results are in the [README](README.md#eval-results).
+- **Automatic checks.** A GitHub workflow runs tests, types, lint and the build on every push. The API tests are left out, because they need the dataset, which is not in this repository.
+- **Shorter documents with one subject each:** [AGENT.md](AGENT.md), [SAFETY.md](SAFETY.md) and [JUDGES.md](JUDGES.md). ARCHITECTURE.md had grown too long to find anything in.
+- This changelog.
+
+### Changed
+- **The map follows the rider and comes closer (G3).** On the way home it keeps the rider and your home in view, and zooms in once every 200 metres. The bar above it says when the food arrives and how far away it is. In the last 500 metres your home gets a ring, and a line says that the rider is almost there. A tap opens a big map that can be moved. The streets now have the colours of the page, without shops and bus stops. `NEXT_PUBLIC_GOOGLE_MAP_ID` is gone: a key is enough.
+- **Clover green, bark brown and a growing twig.** Clover green replaces blue, on the same warm off-white as before, with brown as the third colour. A twig is now the motif of the whole page: the rider's road, the steps Genie takes, the logo, and the order tracker, a brown branch that grows a leaf for every stage reached. Every text and outline was measured again for contrast.
+- **A layout for every screen.** On phones and tablets a button switches between the chat and the cart with the map. Before, both were below the whole conversation. The newest message stays in view while an answer grows, when the phone is turned and when its keyboard opens. The header stays compact on small phones, and a phone on its side leaves room for the conversation.
+- Only the open question says "needs you". Earlier ones are settled.
+- **Dishes as cards.** Dishes that Genie names appear with price, time, rating, spice level and the veg mark, and a button to choose one. The numbers come from the tools, not from the model.
+- **The cart can be edited by hand**, and ordered from a bar above the message box. A summary made before a change says so and offers a new one.
+- **A window to connect Claude, Cursor and others**, with a token and settings ready to copy.
+- A "Try again" button when no model answers. It never repeats steps that already ran.
+- Easier to see and use: stronger outlines, larger fold-out lines on a phone, and a marked main area for screen readers. The line under an answer is now a plain sentence.
+- The profile opens in a window over the page, which also works on a phone.
+- **A clearer page.** The header is one row, and the model, profile and logout are in a menu. Finished tool steps fold into one line. Food on its way comes first, and past orders and old summaries are short. The sign-in page explains how Genie works.
+- The dataset now lives in one git-ignored `data` folder, so a new dataset file cannot be committed by accident. `eeeedba`
+
+### Fixed
+- "Something nice" gets one question again (M4). With the new tool at hand, models offered dishes without asking. Code now decides this case.
+- Tool calls made at the same moment run in order. A suggestion had looked at the cart before the dish was in it.
+- An allergy mentioned late no longer adds the same dish a second time.
+- **An old order summary repeated as if it were new (M4).** A backup model answered "Order this" with a summary from earlier in the chat, for another dish. Nothing could be ordered from it, but it was wrong. The button now always runs the real check first, in code.
+- "Make it two" was argued with when two dishes cost more than the usual budget (M4). A lighter model had used that budget as a limit for the whole order. It is a preference, and the instructions now say so.
+- The GitHub workflow never got as far as the tests. Its download step was too old for the SHA-256 commit ids of this repository.
+- The minutes left on an order now count down during the ride, not only when the status changes.
+- A space before or after a dish id is ignored. A real model sent one, and the dish was reported as unknown.
+- **Three habits the first eval run showed (M4).** When a request cannot be met, Genie now names one or two dishes with their prices. It shows the order right after adding a dish instead of asking whether to. It replies in the language of the latest message.
+
+## Genie, the web agent: 2026-12-22
+
+Works locally with real models. Not deployed yet.
+
+### Added
+- **The agent (M4, G2).** It uses the same MCP tools as any outside assistant. It can order only after a plain yes to the preview it just showed. Code enforces this, because a prompt can be talked out of a rule. `ff46103`
+- **Switching between models.** If a provider fails or its quota runs out, the next one continues the same step, so nothing is added twice. `ff46103`
+- **Saved conversations (M1, M5).** They come from the database, not the browser, because Genie decides from them whether it may order. An allergy mentioned in a message is noted before any model reads it. `c7e41b5`
+- **The pages (M1, G1, G3):** login, chat, a trace of every tool call, cart and live order tracking. `ed04061`
+- **Tests with a scripted model that misbehaves (M5).** A real model usually behaves, so it would rarely test the rules. `5bc9ad1`
+
+### Fixed
+Real conversations with Gemini showed these:
+- The same dish could be added twice in one message. Code now prevents it. `46ebf51`
+- Genie lowered the quantity to fit a price limit. The quantity is now the user's to choose. `46ebf51`
+- A repeated "yes" was not accepted after every model had been down. `46ebf51`
+- "Order from Sweet Corner 85" found nothing, because "sweet" was read as "dessert". A full restaurant name now picks that restaurant. `a42501e`
+
+## MCP server: 2026-12-22
+
+Live at `/mcp`.
+
+### Added
+- **Nine typed tools (M3, M5):** the eight required ones and `update_cart_item`. Every rule stays in the Commerce API. An allergy it does not recognise is refused instead of silently ignored. `bc070dc`
+- **Tool types exported from the API (M3).** A second copy written by hand would drift, so a test fails when the exported file is out of date. `cf09518`
+- **Live checks (M1, M3, M5).** `npm run test:live` tests a running Twiggy with a real MCP client and a fresh user for each check, knowing only its address. `49d7b7e`
+
+## Commerce API as its own service: 2026-12-22
+
+Live, with interactive documentation.
+
+### Added
+- **A FastAPI service with its own Postgres database (M1, M2).** The Commerce API is one of three pieces and has to stand on its own. `df24981`
+- **REST endpoints with a documentation page (M1, M2, G3).** A reader can follow an order, and try to break it, without installing anything. `46035e8`
+
+### Changed
+- **Every rule moved from TypeScript to Python (M1, M2, M3, M5).** The piece that owns the data should own the rules. 982 recorded answers of the old version were compared with the new one. `59bd97b`
+- The Next.js app became a client that forwards `/api` to the service. `006fdf0`
+
+### Fixed
+- "Allergic to peanuts, and milk" lost the milk allergy. `59bd97b`
+
+### Removed
+- The TypeScript copy of the rules. Two copies of a safety rule would drift apart. `006fdf0`
+
+## First Commerce API, inside Next.js: 2026-12-22
+
+Replaced by the service above. Its design was kept.
+
+### Added
+- **Database tables (M1, M2, M3).** The database itself allows only one order for each confirmation. `2d487d2`
+- **Guardrails in one place (M5).** Search, cart, preview and order use the same functions. `bdf061b`
+- **Accounts and tokens (M1).** Tokens are stored only as hashes and always expire. An assistant's token cannot change the profile, or it could switch off its own guardrails. `37a80dd`, `890434a`
+- **Search that explains itself (M2, M5).** An empty result says why and offers safe alternatives. Raw restaurant descriptions are never returned, because eight of them contain hidden instructions. `3a7edfa`
+- **Ordering with a confirmation id (M2, M3, M5).** The id proves that this user saw this cart at this price. Totals above ₹2,000 need a second one. `e27e0d4`
+
+## Design: 2026-12-22
+
+### Added
+- Architecture, data model and trade-offs, written before any code, because the hidden tests call the MCP server directly. `d091cbe`
+- A README with setup, test logins, feature status and an AI usage log, and a settings template without keys. `05a6daf`, `9f07b3a`
+
+### Changed
+- Moved to Next.js on Vercel. Nothing runs there between requests, so an order's status is worked out when someone asks for it. `b763253`
