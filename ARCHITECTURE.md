@@ -213,6 +213,7 @@ How a turn works, when Genie asks and when it acts, its tools, limits and models
 | A visible "Disconnect all", in the window that connects assistants | Calls `DELETE /api/tokens`, which cuts off every outside assistant |
 | Timeline with a "now" marker | Live order tracking (G3). On a phone, a bar above the message box shows the status and leads to the map |
 | A sidebar in three shapes: with labels from 1180 pixels, a narrow rail below that or by choice, and a bar at the bottom of a phone, up to 640 pixels | A menu button hides what it holds: [tests by Nielsen Norman Group](https://www.nngroup.com/articles/hamburger-menus/) found that people use hidden navigation less, most of all on a desktop. A phone's bar is within reach of the thumb. Every shape has words, because a picture alone is a guess. Profile and logout are always in view beside the page, and on a phone in a sheet behind "Profile" |
+| The address asks for the spot first, then the flat, the street and a landmark. The pin stays in the middle and the map moves under it | [Swiggy](https://hyyzo.com/blog/order-for-someone-else-on-swiggy) and [Zomato](https://newsbytesapp.com/news/science/how-to-change-your-existing-address-on-zomato/story) work this way. The pin decides the delivery time. The words are for the last metres: [Delhivery](https://delhivery.com/blog/address-quality-reduce-failed-deliveries.), a courier, advises separate fields for the house number and the landmark. It would make the landmark compulsory. Ours is optional, because a forced one [gets filled with "NA"](https://blog.tithimondal.in/address-and-delivery-step-design) |
 | "Order again" beside every earlier order | People repeat orders often, and in other apps that is several taps away. The API checks every dish again. A cart from another restaurant is replaced only after a question |
 | One layout that changes once, at 860 pixels | Wide screens show the chat beside the cart. Smaller ones show the chat, the cart or the orders, with the message box always there, so the cart is never below a long conversation. The page itself never scrolls sideways, from 320 pixels up |
 
@@ -321,6 +322,7 @@ erDiagram
     text_array allergens
     text city
     text address
+    jsonb address_parts
     float lat
     float lng
     int default_budget
@@ -564,7 +566,7 @@ Extra suites beyond the sample intents:
 - **An external assistant can confirm without asking its user.** The server cannot see that conversation. It guarantees that a preview was issued, that nothing changed since, and that large orders take two steps. In Genie we also enforce the user's "yes" in code.
 - **Allergen safety is only as good as the dataset.** It tracks seven allergens. Fish is not one of them: "Fish Fry" lists no allergens. A user who names an untracked allergen is told it cannot be verified.
 - **Changes made elsewhere show up late.** If an external assistant edits the cart while Genie is open, the panel updates on the next message or when the window regains focus.
-- **No address lookup.** Signing up picks a city and its centre, not a verified street address. With a Google Maps key, a user can put a pin on their home. The typed address is not compared with the pin.
+- **The typed address is not verified.** Without a pin, delivery times count from the city centre. The words are not compared with the pin, but the profile warns when the address changed and the pin did not. There is one address per account, and no list of Home, Work and Other.
 - **The rider is not real.** The position follows the schedule made when the order was placed. Heavy traffic on the map does not delay the delivery.
 
 - **The audit trail is not signed.** It reveals an edited row, but someone who can write to the database could rebuild the whole chain or drop the newest rows.

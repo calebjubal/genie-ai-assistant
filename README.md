@@ -225,7 +225,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 
 | Id | Requirement | Piece | Status | Proof |
 |---|---|---|---|---|
-| M1 | Sign up, log in, profile, per-user carts and orders | API | Done | `test_http.py`, `test_checkout.py` |
+| M1 | Sign up, log in, profile with address, diet, allergens and default budget, per-user carts and orders | API, Genie | Done. The new address form is not deployed yet | `test_http.py`, `test_checkout.py`, `test_address.py`, `account.test.ts` |
 | M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `test_catalogue.py`, `test_checkout.py` |
 | M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. Still to be tried in a desktop assistant | `mcp.test.ts`, `mcp.live.test.ts` |
 | M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Done, not deployed yet. The "yes" is enforced in code. Understanding is measured by the [evals](#eval-results) | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
@@ -353,3 +353,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-26 | Claude Code (Claude Opus 5.6) | Checked G1 to G3 against the brief and gave every restaurant its own "usual" | Asked whether all three were complete, with the wording of the brief | Genie knew one usual overall. Asked for the usual from another restaurant, it looked for the wrong dish there and offered a dearer one. The new eval passed that at first by luck, so it now compares the exact dish |
 | 2026-12-26 | Claude Code (Claude Opus 5.6) | Audited the whole code for bugs and duplicates, then fixed what it found | Asked for the audit, and then for the fixes | "Cashew nuts" as an allergy blocked nothing, although every test passed: they only used single words. Nine bugs were first shown to fail and then fixed, each with a test |
 | 2026-12-26 | Claude Code (Claude Opus 5.6) | Compared navigation in food apps and usability studies, then built the sidebar, the phone's bar and "Order again" | Asked for a sidebar with profile and logout, and the best design for laptops, tablets and phones | The selected row was invisible at first, because a style for the phone's sheet was stronger than intended. Looking at the page showed it, not a test |
+| 2026-12-27 | Claude Code (Claude Opus 5.6) | Fixed the profile, then compared how delivery apps ask for an address and rebuilt that part | Asked for the profile to match M1, and for the address to work as in other apps | Scrolling past the map moved the pin by a kilometre, because the wheel zooms towards the mouse. Every test passed. It showed only when a saved position was compared with the one given |

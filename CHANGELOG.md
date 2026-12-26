@@ -7,6 +7,7 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 ## Unreleased
 
 ### Added
+- **An address asked the way delivery apps ask it (M1).** First the spot: your current location, a search, or a map that moves under a fixed pin. Then the flat, the street and a landmark, each in its own field. The pin also picks the city. Signing up asks for the same. Your browser is asked for your location only after a click, and typing alone is enough. Needs migration `0004`.
 - **A sidebar for every screen.** On a laptop it shows New chat, Cart, Orders, the assistants, the model, Profile and Log out, with labels. It can be made narrow, and remembers that. On a tablet it is a narrow rail, and on a phone a bar at the bottom. It replaces the "Menu" button, which hid the profile and the logout. The numbers on it are the dishes in the cart and the minutes until the food arrives.
 - **Orders, with "Order again".** Earlier orders are listed, and one press puts the same dishes in the cart. Each is checked again, and one that is refused says why. It asks before it replaces a cart from another restaurant.
 - **Your usual from each restaurant (G2).** "My usual from Dosa Co 25" now adds what you order most there. Before, Genie knew only one usual overall and guessed. A new chat offers it as the first button, once you have ordered the same thing twice.
@@ -37,6 +38,8 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - The dataset now lives in one git-ignored `data` folder, so a new dataset file cannot be committed by accident. `eeeedba`
 
 ### Fixed
+- **The profile kept an address from another city (M1).** Changing Chennai to Pune left the street in Chennai, and an order would have shown it. The diets now have the names from the brief, saving gives an answer, and the profile says that an allergy outside the dataset can only be judged by a dish's name.
+
 An audit of the whole code found these. Each has a test that failed before the fix.
 - **An allergy of two words blocked nothing (M5).** "Cashew nuts" or "dairy products", in the profile, in a token or from an assistant, was stored as an unknown name, and the dish could be ordered. Phrases are now read word by word. Names that were saved wrongly work again without a change to the database.
 - **An allergy said to Genie was forgotten after an order (M5).** It now lasts as long as the chat, also when the cart is emptied. A new chat with an empty cart starts fresh. For outside assistants it still ends with the order, and the tool now tells them to pass it again.
