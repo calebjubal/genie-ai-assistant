@@ -7,8 +7,9 @@ github.com/Sanchay117/nightclerk.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from datetime import time
 from typing import Protocol
 
 from app.domain.profile import TRACKED_ALLERGENS, singular
@@ -44,6 +45,8 @@ class RestaurantFacts(Protocol):
     def city(self) -> str: ...
     @property
     def is_open(self) -> bool: ...
+    @property
+    def open_hours(self) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -94,11 +97,43 @@ def dish_problems(eater: Eater, dish: DishFacts) -> list[Problem]:
     return problems
 
 
-def restaurant_problems(eater: Eater, restaurant: RestaurantFacts) -> list[Problem]:
+def _hours(restaurant: RestaurantFacts) -> tuple[time, time]:
+    opens, closes = restaurant.open_hours.split("-")
+    return time.fromisoformat(opens), time.fromisoformat(closes)
+
+
+def takes_orders(restaurant: RestaurantFacts, at: time | None) -> bool:
+    """The one answer to "is it open?". `at` is the time in India, or None if hours do not count.
+
+    Why both facts: `is_open: false` in the dataset means closed for good. The others are
+    open, but only within their own hours.
+    """
+    if not restaurant.is_open or at is None:
+        return restaurant.is_open
+    opens, closes = _hours(restaurant)
+    # 18:00-02:00 goes past midnight, so it is open after the first time or before the second.
+    return opens <= at < closes if opens < closes else at >= opens or at < closes
+
+
+def next_opening(restaurants: Iterable[RestaurantFacts], at: time) -> str | None:
+    """When the first of these closed restaurants opens, as "10:00". None: they are all closed for good."""
+    opening = [_hours(place)[0] for place in restaurants if place.is_open]
+    # Later today comes before tomorrow morning.
+    return min(opening, key=lambda opens: (opens < at, opens)).strftime("%H:%M") if opening else None
+
+
+def closed_message(restaurant: RestaurantFacts) -> str:
+    if not restaurant.is_open:
+        return f"{restaurant.name} is closed and cannot take orders."
+    opens, closes = restaurant.open_hours.split("-")
+    return f"{restaurant.name} is closed now. It takes orders from {opens} to {closes}, India time."
+
+
+def restaurant_problems(eater: Eater, restaurant: RestaurantFacts, at: time | None) -> list[Problem]:
     """Reasons this restaurant cannot serve this person right now."""
     problems = []
-    if not restaurant.is_open:
-        problems.append(Problem(Code.RESTAURANT_CLOSED, f"{restaurant.name} is closed and cannot take orders."))
+    if not takes_orders(restaurant, at):
+        problems.append(Problem(Code.RESTAURANT_CLOSED, closed_message(restaurant)))
     if restaurant.city != eater.city:
         message = f"{restaurant.name} is in {restaurant.city} and does not deliver to {eater.city}."
         problems.append(Problem(Code.OUT_OF_AREA, message))
@@ -121,6 +156,8 @@ def check_cart(
     dishes: Sequence[DishFacts],
     total: int,
     max_total: int | None = None,
+    *,
+    at: time | None,
 ) -> list[Check]:
     """Every rule an order must meet, as named results.
 
@@ -128,7 +165,7 @@ def check_cart(
     can see which rules were checked and not only that "it was fine".
     """
     of_dishes = [p for dish in dishes for p in dish_problems(eater, dish)]
-    of_place = restaurant_problems(eater, restaurant) if restaurant else []
+    of_place = restaurant_problems(eater, restaurant, at) if restaurant else []
 
     def only(problems: list[Problem], code: Code) -> list[Problem]:
         return [p for p in problems if p.code == code]

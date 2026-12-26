@@ -1,8 +1,11 @@
+from datetime import UTC, datetime
+
 import pytest
 
 from app.domain.catalogue import get_menu, search_restaurants
-from app.schemas import SearchInput
-from tests.conftest import DISHES, INTENTS, RESTAURANTS, data, is_safe
+from app.domain.suggest import get_suggestions
+from app.schemas import SearchInput, SuggestionsInput
+from tests.conftest import DISHES, INTENTS, RESTAURANTS, Clock, data, is_safe
 
 
 @pytest.fixture
@@ -100,6 +103,25 @@ def test_closed_restaurants_can_be_read_but_never_appear_in_search(new_user, sea
     for city in ("Bengaluru", "Delhi", "Mumbai"):
         places = [RESTAURANTS[place.restaurant_id] for place in search({"city": city}, limit=20).restaurants]
         assert places and all(place["is_open"] for place in places)
+
+
+def test_search_menu_and_suggestions_follow_the_opening_hours(new_user):
+    def at(utc_hour, city, **asked):
+        ctx = new_user(Clock(datetime(2026, 12, 22, utc_hour, tzinfo=UTC)), city=city)
+        return ctx, search_restaurants(ctx, SearchInput(**asked))
+
+    # 23:30 in India: only the late kitchens of Mumbai are left, and Bengaluru has none.
+    late = at(18, "Mumbai", limit=20)[1].restaurants
+    assert late and {place.open_hours for place in late} == {"18:00-02:00"} and all(place.is_open for place in late)
+    ctx, none = at(18, "Bengaluru", query="masala dosa")
+    assert (none.no_match.reason, none.no_match.alternatives) == ("RESTAURANT_CLOSED", [])
+    assert "The first opens at 10:00, India time." in none.no_match.message
+    menu = data(get_menu(ctx, "R001"))
+    assert not menu.can_order and not menu.restaurant.is_open
+    assert "from 10:00 to 23:00" in menu.cannot_order_because[0]
+    assert get_suggestions(ctx, SuggestionsInput()).suggestions == []
+    # 15:30: everything but the late kitchens.
+    assert {place.open_hours for place in at(10, "Mumbai", limit=20)[1].restaurants} == {"10:00-23:00"}
 
 
 def test_every_restaurant_can_be_found_by_its_name(search):

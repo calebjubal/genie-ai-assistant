@@ -9,10 +9,10 @@ from app.domain import moment
 from app.domain.cart import add_to_cart
 from app.domain.suggest import _DISHES, get_suggestions
 from app.schemas import AddItemInput, SuggestionsInput, Weather
-from tests.conftest import DISHES, RESTAURANTS, Clock, data, find_dish, is_safe
+from tests.conftest import DISHES, RESTAURANTS, Clock, data, find_dish, is_open_at, is_safe
 
-EIGHT_AM, NOON, FIVE_PM, NINE_PM, ONE_AM = (
-    datetime(2026, 12, 22, *at, tzinfo=UTC) for at in ((2, 30), (6, 30), (11, 30), (15, 30), (19, 30))
+TEN_AM, NOON, FIVE_PM, NINE_PM, ONE_AM = (
+    datetime(2026, 12, 22, *at, tzinfo=UTC) for at in ((4, 30), (6, 30), (11, 30), (15, 30), (19, 30))
 )
 PROFILES = [
     {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500},
@@ -41,11 +41,13 @@ def test_every_dish_name_of_the_dataset_is_known():
 @pytest.mark.parametrize("sky", ["rain", "hot", "cold", "mild"])
 def test_only_safe_and_open_dishes_with_a_reason(new_user, monkeypatch, profile, sky):
     weather(monkeypatch, sky)
-    for time in (EIGHT_AM, NOON, FIVE_PM, NINE_PM, ONE_AM):
+    for time in (TEN_AM, NOON, FIVE_PM, NINE_PM, ONE_AM):
         found = suggest(new_user(Clock(time), **profile))
         assert not found.goes_with_cart
         for dish in found.suggestions:
             assert is_safe(profile, dish.dish_id)
+            at = (time.hour * 60 + time.minute + 330) % 1440
+            assert is_open_at(RESTAURANTS[dish.restaurant.restaurant_id], at)
             assert dish.because
             assert profile["budget"] is None or dish.price <= profile["budget"]
 
@@ -56,7 +58,7 @@ def test_a_side_comes_from_the_carts_restaurant_and_says_what_it_goes_with(new_u
     for dish_id, dish in DISHES.items():
         if base(dish_id) != "Masala Dosa" or not is_safe(profile, dish_id):
             continue
-        ctx = new_user(Clock(EIGHT_AM), **profile)
+        ctx = new_user(Clock(TEN_AM), **profile)
         data(add_to_cart(ctx, AddItemInput(dish_id=dish_id)))
         found = suggest(ctx)
         assert found.goes_with_cart
@@ -84,9 +86,9 @@ def test_an_allergy_from_chat_counts_here_too(new_user):
 
 
 def test_the_hour_and_the_weather_change_the_answer(new_user, monkeypatch):
-    morning, tea = suggest(new_user(Clock(EIGHT_AM), diet="veg")), suggest(new_user(Clock(FIVE_PM), diet="veg"))
+    morning, tea = suggest(new_user(Clock(TEN_AM), diet="veg")), suggest(new_user(Clock(FIVE_PM), diet="veg"))
     assert (morning.moment.part_of_day, tea.moment.part_of_day) == ("breakfast", "tea time")
-    assert (morning.moment.local_time, morning.moment.weather) == ("08:00", None)
+    assert (morning.moment.local_time, morning.moment.weather) == ("10:00", None)
     assert {d.name for d in morning.suggestions} != {d.name for d in tea.suggestions}
     weather(monkeypatch, "rain")
     wet = suggest(new_user(Clock(FIVE_PM), diet="veg"))

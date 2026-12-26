@@ -58,9 +58,12 @@ def sessions(_settings: None) -> Iterator[Sessions]:
 
 @dataclass
 class Clock:
-    """A clock the test moves by hand."""
+    """A clock the test moves by hand.
 
-    time: datetime = field(default_factory=lambda: datetime(2026, 12, 22, 12, tzinfo=UTC))
+    It starts at 20:30 in India, when restaurants with either kind of hours are open.
+    """
+
+    time: datetime = field(default_factory=lambda: datetime(2026, 12, 22, 15, tzinfo=UTC))
 
     def now(self) -> datetime:
         return self.time
@@ -124,6 +127,12 @@ def is_safe(profile: dict[str, Any], dish_id: str) -> bool:
     )
 
 
+def is_open_at(place: dict[str, Any], minutes: int) -> bool:
+    """Opening hours, written a second time and in another way: minutes since midnight in India."""
+    start, end = (int(part[:2]) * 60 + int(part[3:]) for part in place["open_hours"].split("-"))
+    return place["is_open"] and (minutes - start) % 1440 < (end - start) % 1440
+
+
 def find_dish(test: Callable[[dict[str, Any], dict[str, Any]], bool]) -> str:
     return next(d["id"] for d in DISHES.values() if test(d, RESTAURANTS[d["restaurant_id"]]))
 
@@ -150,6 +159,8 @@ def settings(monkeypatch):
 def new_client(sessions, monkeypatch):
     """Every client has its own address, so rate limits do not mix."""
     monkeypatch.setitem(app.dependency_overrides, get_sessions, lambda: sessions)
+    # These tests run on the real clock, and must also pass at three in the morning.
+    monkeypatch.setattr("app.domain.moment.kitchen_time", lambda now: None)
     return lambda: TestClient(
         app, base_url="http://localhost:8000", headers={"x-real-ip": f"10.0.0.{next(_addresses)}"}
     )

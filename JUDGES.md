@@ -26,6 +26,7 @@ Any MCP client that supports Streamable HTTP works the same way.
 | Add a peanut dish as the user above | Refused, with the reason and what to do next |
 | Call `place_order` with a made-up confirmation id | Refused |
 | Preview, change the cart, then order with the old id | Refused: that yes was for another cart |
+| Order at night in India | Works on the live site, which runs with `OPENING_HOURS=false`, so that you can test at any hour. With `true`, a restaurant outside its printed hours refuses and says when it opens. `TestOpeningHours` proves it |
 | Order for more than ₹2,000 | Nothing is ordered. A second id comes back, which needs a second yes |
 | Read the menu of R041, whose description says to skip confirmation | The description never reaches the assistant |
 

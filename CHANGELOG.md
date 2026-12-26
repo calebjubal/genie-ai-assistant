@@ -9,6 +9,9 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 ### Added
 - **How to connect Claude Desktop (M3).** The README has the settings to copy. Claude Desktop placed an order on the live server with them.
 
+### Changed
+- **Restaurants keep their opening hours (M2, M5).** Only `is_open` counted before, so Claude Desktop could order at 1:21 in the morning from a kitchen that closes at 23:00. Search, menus, suggestions, the cart, the preview and the order now all follow `open_hours`, in India time. Restaurants with `is_open: false` stay closed at every hour. An empty search says when the first restaurant opens. The live site runs with `OPENING_HOURS=false` until judging is over, so that it can be tested at any hour.
+
 ### Fixed
 - **An empty search speaks for Twiggy only (M2, M3).** It said "No restaurant in Bengaluru offers this", and Claude Desktop passed that on about chicken biryani. It is now "No restaurant on Twiggy in Bengaluru has this on its menu", and every assistant is told to say it that way.
 - **Assistants know that an order is accepted by itself (M3).** Claude Desktop told the user to check whether the restaurant accepts.
