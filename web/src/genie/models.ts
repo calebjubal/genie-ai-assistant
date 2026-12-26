@@ -1,13 +1,14 @@
 /** Which LLM answers, and what happens when it cannot. The rules are in AGENT.md, "Models". */
 import { createGoogle } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
+import { APICallError } from "ai";
 import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4StreamPart, LanguageModelV4StreamResult } from "@ai-sdk/provider";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 
 const PROVIDERS = {
   google: {
     key: () => process.env.GOOGLE_GENERATIVE_AI_API_KEY,
-    model: () => process.env.GOOGLE_MODEL || "gemini-3.8-flash",
+    model: () => process.env.GOOGLE_MODEL || "gemini-3.5-flash-lite,gemini-3.1-flash-lite",
     create: (apiKey: string, model: string): LanguageModelV4 => createGoogle({ apiKey })(model),
   },
   groq: {
@@ -51,12 +52,25 @@ export function modelsFor(chosen?: string, { only = false } = {}): NamedModel[] 
 }
 
 const REST_MS = 5 * 60_000;
+const LONGEST_REST_MS = 24 * 60 * 60_000;
 /**
- * When each model last failed. Why: without it, every step of every message would first wait
- * for the same overloaded model. It is only a hint, so it need not be shared between servers.
+ * Until when each failed model is left alone. Why: without it, every step of every message would
+ * first wait for the same overloaded model. It is only a hint, so it need not be shared between servers.
  */
-const failedAt = new Map<string, number>();
-const isResting = ({ name }: NamedModel) => Date.now() - (failedAt.get(name) ?? 0) < REST_MS;
+const restsUntil = new Map<string, number>();
+const isResting = ({ name }: NamedModel) => Date.now() < (restsUntil.get(name) ?? 0);
+
+/**
+ * How long to leave a model alone after this error.
+ * Why the provider's own time counts: with its daily quota used up, Google says "try again in 11
+ * hours". Genie asked again after five minutes, and a message could wait ten seconds for nothing.
+ */
+export function restAfter(error: unknown): number {
+  if (!APICallError.isInstance(error)) return REST_MS;
+  // Groq sends a header, Google a field in the body: "retryDelay": "38325s".
+  const seconds = Number(error.responseHeaders?.["retry-after"] ?? error.responseBody?.match(/"retryDelay":\s*"([\d.]+)s"/)?.[1]);
+  return Math.min(Math.max(seconds * 1000 || 0, REST_MS), LONGEST_REST_MS);
+}
 
 /** How long a model may take to begin. Shorter while another one is waiting to take over. */
 const PATIENCE_MS = { withBackup: 10_000, last: 30_000 };
@@ -101,15 +115,15 @@ async function start(model: LanguageModelV4, options: LanguageModelV4CallOptions
  * tool result so far. Continuing there cannot add a dish twice, and starting over could.
  */
 export function modelChain(wanted: NamedModel[]) {
-  // Resting models go last, the one that has rested longest first. They are not dropped: if all
+  // Resting models go last, the one that is ready soonest first. They are not dropped: if all
   // of them failed, trying again is all we can do.
-  const resting = wanted.filter(isResting).sort((a, b) => failedAt.get(a.name)! - failedAt.get(b.name)!);
+  const resting = wanted.filter(isResting).sort((a, b) => restsUntil.get(a.name)! - restsUntil.get(b.name)!);
   const models = [...wanted.filter((model) => !isResting(model)), ...resting];
   let current = 0;
   const now = () => models[current]!;
   function moveOn(reason: unknown): boolean {
     console.warn(`${now().name} failed:`, reason instanceof Error ? reason.message : reason);
-    failedAt.set(now().name, Date.now());
+    restsUntil.set(now().name, Date.now() + restAfter(reason));
     if (current >= models.length - 1) return false;
     current += 1;
     return true;

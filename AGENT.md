@@ -73,7 +73,7 @@ Automatic switching follows three rules:
 2. **It never switches because a tool said no.** "This dish contains peanuts" is a correct answer, not a failure to retry with another model.
 3. **It continues, it does not restart.** The next model receives the tool results so far, so nothing is added to the cart twice.
 
-One provider can list several models, because a new model is often overloaded while its neighbours are not. A model that failed rests for five minutes. Otherwise every step of every message would wait for it first.
+One provider can list several models, because a new model is often overloaded while its neighbours are not. A model that failed rests for five minutes, or for as long as its provider asks: Google says "try again in 11 hours" when the daily quota is used up. Otherwise every step of every message would wait for it first.
 
 The chat shows which model answered. Automatic switching is off during evals, so each result belongs to one model.
 

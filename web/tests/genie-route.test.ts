@@ -56,7 +56,7 @@ test("the answer is saved before the stream ends, with only our own cookie passe
   expect(text).toContain("Hello!");
   expect(text).toContain('"inputTokens":7');
   expect(saved.map((call) => call.path)).toEqual(["/api/chat/messages", "/api/chat/replies"]);
-  expect(saved[1]!.body).toMatchObject({ conversation_id: ID, model: "google/gemini-3.8-flash", parts: [{ type: "step-start" }, { type: "text", text: "Hello!" }] });
+  expect(saved[1]!.body).toMatchObject({ conversation_id: ID, model: "google/gemini-3.5-flash-lite", parts: [{ type: "step-start" }, { type: "text", text: "Hello!" }] });
   expect(new Set(saved.map((call) => call.cookie))).toEqual(new Set(["twiggy_session=twg_abc"]));
 });
 
