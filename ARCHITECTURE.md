@@ -515,7 +515,7 @@ web/                 Deployment 1, Next.js
 | Several LLM providers | A quota limit or outage does not stop the demo, and models can be compared | Models behave differently, so each one we rely on needs its own eval run |
 | Opaque tokens, not JWTs | Can be revoked at once, with nothing to decode or forge | One indexed lookup per request |
 | Bearer tokens, not full OAuth | Matches the test contract and works in clients that accept a header | Clients that only support OAuth sign-in cannot connect |
-| `is_open` blocks orders, `open_hours` is only shown | Matches the dataset README. Tests run at night do not find every restaurant shut | A restaurant can take an order outside its printed hours |
+| `is_open` blocks orders, `open_hours` is only shown | Matches the dataset README. Tests run at night do not find every restaurant shut | A restaurant can take an order outside its printed hours. Claude Desktop took that for a bug, so the server now tells every assistant which of the two counts |
 | Over-budget warns instead of blocking | A user can knowingly spend more; the brief only requires asking again above ₹2,000 | A careless external assistant could ignore the warning |
 | No taxes or delivery fee | "Under ₹300" means exactly that, and totals match the dataset | Less realistic |
 | One restaurant per cart | One ETA and one delivery, as in real apps | Two-restaurant meals need two orders |

@@ -7,7 +7,10 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 ## Unreleased
 
 ### Added
-- **How to connect Claude Desktop (M3).** The README has the settings to copy. All ten tools were tried on the live server through the same bridge.
+- **How to connect Claude Desktop (M3).** The README has the settings to copy. Claude Desktop placed an order on the live server with them.
+
+### Fixed
+- **Assistants no longer mistake the printed hours for a rule (M3).** The dataset decides with `is_open`, but the tools sent the hours along without a word about them. The server now explains both.
 
 ## Genie goes live: 2026-12-27
 
