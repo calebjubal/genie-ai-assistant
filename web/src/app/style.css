@@ -1,8 +1,10 @@
-/* Warm paper, ink and one blue. Green, red and amber mean allowed, refused and "needs you",
-   and never appear without a word or a mark. The reasons are in ARCHITECTURE.md, "Look and feel". */
+/* Clover green on warm off-white, and one growing twig: the road, the steps of Genie and the order tracker.
+   Red and amber mean refused and "needs you". No colour ever appears without a word or a mark.
+   The reasons are in ARCHITECTURE.md, "Look and feel". */
 :root {
-  --paper: #faf6ee; --card: #fffdf8; --ink: #1d1a16; --soft: #665f54; --line: #e2dac9; --edge: #8c826f; /* Anything to click or fill in: 3:1 against the page. */
-  --blue: #2347c5; --green: #1c6e3e; --red: #b0261c; --amber: #8a5800;
+  --paper: #faf6ee; --card: #fffdf8; --ink: #14231a; --soft: #50635a; --line: #e2dac9; --edge: #6f8778; /* Anything to click or fill in: 3:1 against the page. */
+  --clover: #0b7a43; --deep: #0a4d2c; --tint: #dcf0de; --stem: #7fb48f; --red: #b0261c; --amber: #855400;
+  --leaf: 1.1rem .3rem; /* Two round corners and two sharp ones, like a leaf. For what the user says or presses. */
   --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
   --side: 1.25rem; --column: max(var(--side), calc((100% - 46rem) / 2)); /* The conversation and the message box share one column. */
   color-scheme: light;
@@ -15,18 +17,18 @@ h1 { font-size: 1.35rem; } h2 { font-size: 1.1rem; } h3 { font-size: 1rem; }
 h2 small, .total small { margin-left: .5rem; color: var(--soft); font: 400 .85rem ui-sans-serif, system-ui, sans-serif; }
 .figure { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: .9em; }
 b.figure, time { white-space: nowrap; flex: none; }
-.live { border-left: 3px solid var(--blue); padding-left: .75rem; }
-.quiet { color: var(--soft); } .ok { color: var(--green); } .refused { color: var(--red); }
+.live { border-left: 3px solid var(--clover); padding-left: .75rem; }
+.quiet { color: var(--soft); } .ok { color: var(--clover); } .refused { color: var(--red); }
 .note { color: var(--amber); } .problem { color: var(--red); border-left: 3px solid; padding: .25rem .75rem; }
 ul, ol { list-style: none; padding: 0; } legend { padding: 0; }
 
 button, input, select, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--edge); border-radius: 6px; padding: .45rem .75rem; min-height: 2.5rem; }
 input:not([type="checkbox"]), textarea, .field select { width: 100%; }
 button { cursor: pointer; } button:hover:not(:disabled) { border-color: var(--ink); } button:disabled { opacity: .5; cursor: default; }
-.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+.primary { background: var(--clover); border-color: var(--clover); color: var(--card); font-weight: 600; border-radius: var(--leaf); } .primary:hover:not(:disabled) { background: var(--deep); border-color: var(--deep); }
 .danger { color: var(--red); border-color: currentColor; }
-.link { background: none; border: 0; padding: 0; color: var(--blue); text-decoration: underline; justify-self: start; }
-:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.link { background: none; border: 0; padding: 0; color: var(--clover); text-decoration: underline; justify-self: start; }
+:focus-visible { outline: 3px solid var(--clover); outline-offset: 2px; }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: grid; gap: .75rem; align-content: start; }
 
@@ -39,11 +41,13 @@ h1 { display: flex; align-items: center; gap: .6rem; } h1 img { width: 2rem; hei
 .notice { min-height: 100dvh; display: grid; gap: 1rem; place-content: center; padding: 1.25rem; }
 .how { counter-reset: step; display: grid; gap: .6rem; color: var(--soft); } .how b { color: var(--ink); }
 .how li { counter-increment: step; padding-left: 1.75rem; position: relative; }
-.how li::before { content: counter(step); position: absolute; left: 0; font: 600 .9rem/1.65 var(--mono); color: var(--blue); }
+.how li::before { content: counter(step); position: absolute; left: 0; font: 600 .9rem/1.65 var(--mono); color: var(--clover); }
 
 .scene { display: block; width: 100%; max-width: 32rem; overflow: visible; } .ride { offset-rotate: 0deg; offset-distance: 62%; }
 @media (prefers-reduced-motion: no-preference) {
   .ride { animation: ride 3.2s cubic-bezier(.3, .1, .2, 1) both; }
+  /* Each leaf opens as the rider reaches it. The delay is set on the leaf. */
+  .leaf { animation: open .7s cubic-bezier(.2, 1.4, .4, 1) both; } @keyframes open { from { transform: scale(0); } }
   @keyframes ride { from { offset-distance: 0%; } }
 }
 form { display: grid; gap: .75rem; }
@@ -51,18 +55,20 @@ form { display: grid; gap: .75rem; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 fieldset { border: 0; padding: 0; display: grid; gap: .5rem; min-width: 0; }
 .checks { display: flex; flex-wrap: wrap; gap: .4rem; } .checks label { display: flex; gap: .45rem; align-items: center; min-height: 2.4rem; padding: 0 .8rem 0 .65rem; border: 1px solid var(--edge); border-radius: 999px; cursor: pointer; }
-.checks label:has(:checked) { border-color: var(--blue); background: #edf0fb; font-weight: 600; } .checks label:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
-.checks input { min-height: 0; width: 1.05rem; height: 1.05rem; accent-color: var(--blue); outline: none; }
-dialog { margin: auto; width: min(38rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow-y: auto; scrollbar-width: thin; background: var(--paper); color: inherit; border: 1px solid var(--ink); border-radius: 12px; padding: 1.25rem 1.5rem 0; } dialog::backdrop { background: rgb(29 26 22 / .45); }
+.checks label:has(:checked) { border-color: var(--clover); background: var(--tint); font-weight: 600; } .checks label:has(:focus-visible) { outline: 3px solid var(--clover); outline-offset: 2px; }
+.checks input { min-height: 0; width: 1.05rem; height: 1.05rem; accent-color: var(--clover); outline: none; }
+dialog { margin: auto; width: min(38rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow-y: auto; scrollbar-width: thin; background: var(--paper); color: inherit; border: 1px solid var(--ink); border-radius: 12px; padding: 1.25rem 1.5rem 0; } dialog::backdrop { background: rgb(10 45 27 / .5); }
 .profile h2 { font-size: 1.5rem; } .profile .map { height: 13rem; }
 .end-of-form { position: sticky; bottom: 0; justify-content: flex-end; background: var(--paper); border-top: 1px solid var(--line); margin-inline: -1.5rem; padding: .75rem 1.5rem; }
 
 .page { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(18rem, 27vw, 25rem); }
-header { grid-column: 1 / -1; min-width: 0; display: flex; gap: .5rem 1.25rem; align-items: center; padding: .6rem max(var(--side), env(safe-area-inset-right)) .6rem max(var(--side), env(safe-area-inset-left)); border-bottom: 1px solid var(--line); }
+header { grid-column: 1 / -1; min-width: 0; display: flex; gap: .5rem 1.25rem; align-items: center; padding: .6rem max(var(--side), env(safe-area-inset-right)) .6rem max(var(--side), env(safe-area-inset-left)); background: var(--deep); color: var(--card); }
+/* Only the bar itself is dark. The menu is a child of it, and keeps the colours of the page. */
+header > .buttons button { background: none; border-color: #8fc7a3; } header > .buttons button:hover { border-color: var(--card); background: var(--clover); } header > .buttons :focus-visible { outline-color: var(--card); }
 header h1, header button { white-space: nowrap; } header .buttons { flex-wrap: nowrap; }
-.rules { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: .35rem; font-size: .85rem; color: var(--soft); }
-.rules li { border: 1px solid var(--line); border-radius: 999px; padding: .1rem .65rem; white-space: nowrap; } .rules .ok { color: var(--green); } .rules .refused { color: var(--red); }
-#menu { position: fixed; inset: 3.9rem var(--side) auto auto; width: min(17rem, calc(100vw - 2 * var(--side))); max-height: calc(100dvh - 4.5rem); overflow-y: auto; background: var(--card); color: inherit; border: 1px solid var(--ink); border-radius: 10px; padding: .75rem; gap: .6rem; } #menu:popover-open { display: grid; }
+.rules { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: .35rem; font-size: .85rem; color: #dcf0de; }
+.rules li { border: 1px solid #3f7d5b; border-radius: 999px; padding: .1rem .65rem; white-space: nowrap; } .rules .ok { color: #a9ecbf; } .rules .refused { color: #ffc9c1; }
+#menu { position: fixed; inset: 3.9rem var(--side) auto auto; width: min(17rem, calc(100vw - 2 * var(--side))); max-height: calc(100dvh - 4.5rem); overflow-y: auto; background: var(--card); color: var(--ink); border: 1px solid var(--ink); border-radius: 10px; padding: .75rem; gap: .6rem; } #menu:popover-open { display: grid; }
 aside { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 1rem; display: grid; gap: 1rem; align-content: start; border-left: 1px solid var(--line); }
 .items { display: grid; gap: .8rem; } .items li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .3rem 1rem; }
 .stepper { display: inline-flex; align-items: center; justify-self: start; border: 1px solid var(--edge); border-radius: 999px; } .stepper button { border: 0; background: none; min-height: 2.25rem; width: 2.5rem; padding: 0; border-radius: 999px; font-size: 1.15rem; line-height: 1; } .stepper output { min-width: 1.5rem; text-align: center; font-weight: 600; }
@@ -70,11 +76,14 @@ aside { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; p
 .items em { display: block; font-size: .85rem; } .total { border-top: 1px solid var(--line); padding-top: .5rem; font-weight: 600; }
 summary { cursor: pointer; }
 
-.timeline li { position: relative; display: flex; justify-content: space-between; padding: 0 0 .9rem 1.5rem; color: var(--soft); }
-.timeline li::before { content: ""; position: absolute; left: 0; top: .4rem; width: .7rem; height: .7rem; border: 2px solid var(--edge); border-radius: 50%; background: var(--card); z-index: 1; }
-.timeline li:not(:last-child)::after { content: ""; position: absolute; left: .3rem; top: .8rem; bottom: -.4rem; border-left: 2px solid var(--line); }
-.timeline .past, .timeline .now { color: var(--ink); } .timeline .past::before { background: var(--ink); border-color: var(--ink); }
-.timeline .now { font-weight: 600; } .timeline .now::before { background: var(--blue); border-color: var(--blue); }
+/* A twig that grows with the order: a step still to come is a bud, a reached one a leaf, and the newest is the clover. */
+details .timeline { margin-top: .6rem; }
+.timeline li { position: relative; display: flex; justify-content: space-between; gap: .5rem; padding: 0 0 .95rem 2.1rem; color: var(--soft); }
+.timeline li::before { content: ""; position: absolute; z-index: 1; left: .5rem; top: .45rem; width: .6rem; height: .6rem; border: 2px solid var(--edge); border-radius: 50%; background: var(--card); }
+.timeline li:not(:last-child)::after { content: ""; position: absolute; left: .7rem; top: .75rem; bottom: -.75rem; border-left: 3px solid var(--line); }
+.timeline .past, .timeline .now { color: var(--ink); } .timeline .past:not(:last-child)::after { border-color: var(--stem); }
+.timeline .past::before { left: .8rem; top: .1rem; width: .85rem; height: .85rem; border: 0; border-radius: 100% 0; background: var(--clover); } .timeline .past:nth-child(even)::before { left: -.05rem; border-radius: 0 100%; }
+.timeline .now { font-weight: 600; } .timeline .now::before { left: 0; top: 0; width: 1.6rem; height: 1.6rem; border: 0; border-radius: 0; background: url("/map/clover.svg") center / contain no-repeat; }
 
 /* The rider's map. The sketch uses the same colours when there is no street map. */
 .map { height: 18rem; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #f3ecdd; }
@@ -89,13 +98,14 @@ summary { cursor: pointer; }
    grows, when a phone is turned and when its keyboard opens. Someone reading further up is left alone. */
 .talk { flex: none; min-height: 100%; display: flex; flex-direction: column; gap: 1.25rem; }
 .empty { margin: auto 0; display: grid; gap: 1rem; } .empty h2 { font-size: 1.9rem; text-wrap: balance; }
-.ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .6rem; } .ideas button { text-align: left; padding: .8rem 1rem; }
+.ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .6rem; } .ideas button { text-align: left; padding: .8rem 1rem; border-radius: var(--leaf); } .ideas button:hover { background: var(--tint); border-color: var(--clover); }
 article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } article .primary { justify-self: start; }
-.user { justify-self: end; align-self: flex-end; max-width: 80%; background: #efe7d6; border-radius: 10px; padding: .5rem .9rem; }
-.trace { border-left: 2px solid var(--line); padding-left: .75rem; font-size: .9rem; color: var(--soft); }
+.user { justify-self: end; align-self: flex-end; max-width: 80%; background: var(--tint); border-radius: var(--leaf); padding: .5rem .9rem; }
+.trace { border-left: 2px solid var(--stem); border-bottom-left-radius: .5rem; padding-left: 1rem; font-size: .9rem; color: var(--soft); }
+.trace li { position: relative; } .trace li::before { content: ""; position: absolute; left: -1.05rem; top: .25rem; width: .75rem; height: .65rem; border: solid var(--stem); border-width: 0 0 2px 2px; border-bottom-left-radius: 100%; }
 .trace summary { list-style: none; display: flex; gap: .5rem; padding: .15rem 0; } .trace summary::-webkit-details-marker { display: none; }
 .trace i { font-style: normal; font-weight: 700; width: 1rem; text-align: center; flex: none; } .trace b { margin-left: auto; white-space: nowrap; }
-.trace .done i { color: var(--green); } .trace .refused { color: var(--red); } .trace .needs-you { color: var(--amber); }
+.trace .done i { color: var(--clover); } .trace .refused { color: var(--red); } .trace .needs-you { color: var(--amber); }
 .trace code, .steps > summary code { font: .75rem/1.6 var(--mono); color: var(--soft); } .trace code { margin-left: .35rem; opacity: .85; } .steps > summary code { display: block; margin-left: 1rem; }
 .steps { font-size: .9rem; color: var(--soft); } .steps > summary small { font-size: inherit; margin-left: .6rem; white-space: nowrap; } .steps > .trace { margin-top: .4rem; font-size: inherit; }
 .steps > summary:hover { color: var(--ink); } .steps b { font-weight: 600; } .steps .refused { color: var(--red); }
@@ -105,11 +115,11 @@ article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } 
 .dishes li { display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto auto; gap: .15rem .8rem; align-items: center; padding: .7rem .9rem; } .dishes li + li { border-top: 1px solid var(--line); }
 .dishes p { font-size: .875rem; color: var(--soft); } .food-mark { width: 1rem; height: 1rem; align-self: start; margin-top: .25rem; }
 .about { display: flex; flex-wrap: wrap; gap: 0 .9rem; align-items: center; } .spice { display: inline-flex; gap: 3px; } .spice i { width: .45rem; height: .45rem; border-radius: 50%; border: 1px solid var(--edge); } .spice .on { background: #d9480f; border-color: #d9480f; }
-.waiting { opacity: .75; } .waiting small { color: var(--soft); } .hold { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; border: 1px solid var(--blue); border-radius: 10px; background: #edf0fb; padding: .5rem .75rem; } .hold span { flex: 1 1 8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.waiting { opacity: .75; } .waiting small { color: var(--soft); } .hold { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; border: 1px solid var(--clover); border-radius: 10px; background: var(--tint); padding: .5rem .75rem; } .hold span { flex: 1 1 8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .extras { border-top: 1px solid var(--line); padding-top: .75rem; display: grid; gap: .5rem; } .extras h3 small { margin-left: .5rem; color: var(--soft); font: 400 .85rem ui-sans-serif, system-ui, sans-serif; } .extras ul { display: grid; gap: .6rem; }
 .extras li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .6rem; align-items: center; } .extras li p { font-size: .85rem; color: var(--soft); } .extras li button { min-height: 2.25rem; } .extras a { color: inherit; }
-.thinking { display: flex; align-items: center; gap: .6rem; color: var(--soft); } .thinking img { width: 1.75rem; height: 1.75rem; }
-@media (prefers-reduced-motion: no-preference) { .thinking img { animation: rub .7s ease-in-out infinite alternate; } @keyframes rub { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } } }
+.thinking { display: flex; align-items: center; gap: .6rem; color: var(--soft); } .thinking svg { width: 2.25rem; height: 1.75rem; flex: none; overflow: visible; }
+@media (prefers-reduced-motion: no-preference) { .thinking .leaf { animation: unfurl 1.8s ease-in-out infinite; } @keyframes unfurl { 0%, 90%, 100% { transform: scale(0); } 30%, 70% { transform: scale(1); } } }
 .problem button { margin-top: .6rem; }
 .connect { padding-bottom: 0; } .connect[open] { display: grid; gap: .8rem; align-content: start; } .connect h2 { font-size: 1.5rem; } .connect h3 { margin-top: .4rem; } .connect > button { justify-self: start; } .connect > * { min-width: 0; }
 .connect details { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .7rem .9rem; } .connect details[open] > * + * { margin-top: .7rem; }
@@ -125,7 +135,7 @@ article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } 
 
 /* One column: the chat, or the cart and the map in its place. The message box stays in both, so
    nothing is ever below a long conversation. The hidden view keeps its size and its scroll position. */
-.to-aside, .new-chat-entry { display: none; } .count { margin-left: .45rem; padding: .05rem .45rem; border-radius: 999px; background: var(--blue); color: #fff; font: 600 .8rem/1.4 var(--mono); }
+.to-aside, .new-chat-entry { display: none; } .count { margin-left: .45rem; padding: .05rem .45rem; border-radius: 999px; background: var(--card); color: var(--deep); font: 600 .8rem/1.4 var(--mono); }
 @media (max-width: 860px) {
   .page { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
   .chat { grid-area: 2 / 1 / 4 / 2; grid-template-rows: subgrid; }
@@ -137,7 +147,7 @@ article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } 
   .dishes li { grid-template-columns: 1rem minmax(0, 1fr) auto; } .dishes li > div { grid-row: span 2; } .dishes li > .figure { text-align: right; } .dishes button { grid-column: 3; }
   .welcome { grid-template-columns: minmax(0, 1fr); max-width: 34rem; padding-block: 1.5rem; align-content: start; } .how { display: none; }
   summary { min-height: 2rem; align-content: center; } .welcome.new .scene { display: none; }
-  .on-way { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .3rem 0; border: 0; border-radius: 0; background: none; text-align: left; font-size: .9rem; } .on-way img { width: 2rem; height: 2rem; } .on-way b { margin-left: auto; color: var(--blue); white-space: nowrap; }
+  .on-way { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .3rem 0; border: 0; border-radius: 0; background: none; text-align: left; font-size: .9rem; } .on-way img { width: 2rem; height: 2rem; } .on-way b { margin-left: auto; color: var(--clover); white-space: nowrap; }
   .show-aside .on-way { display: none; }
 }
 @media (max-width: 640px) {

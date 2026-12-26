@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <title>Clover</title>
+  <path d="M16 15 C16.500 21 18.500 26 22 30" fill="none" stroke="#0a4d2c" stroke-width="2.400" stroke-linecap="round"/>
+  <g fill="#0b7a43" stroke="#fffdf8" stroke-width="1" stroke-linejoin="round">
+    <path id="heart" d="M16 16 C9.500 11.500 7.500 7 9.500 3.800 C11.500 1 15 1.800 16 5 C17 1.800 20.500 1 22.500 3.800 C24.500 7 22.500 11.500 16 16 Z"/>
+    <use href="#heart" transform="rotate(112 16 16)"/>
+    <use href="#heart" transform="rotate(-112 16 16)"/>
+  </g>
+  <path d="M16 14 V7.500 M17.800 16.800 L23.800 19.200 M14.200 16.800 L8.200 19.200" stroke="#8fd3a8" stroke-width="1.200" stroke-linecap="round"/>
+</svg>

@@ -18,7 +18,7 @@ import { riderAt, viewAt, type View } from "./trip";
 const KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY;
 const MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "DEMO_MAP_ID";
 export const hasMapKey = Boolean(KEY);
-const [INK, PALE] = ["#1d1a16", "#b9b2a4"];
+const [INK, PALE] = ["#0a4d2c", "#a3bfab"];
 
 let loading: Promise<void> | undefined;
 const refused = new Set<() => void>();

@@ -20,6 +20,7 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - This changelog.
 
 ### Changed
+- **Clover green and a growing twig.** Clover green replaces blue, on the same warm off-white as before. A twig is now the motif of the whole page: the rider's road, the steps Genie takes, the order tracker, which grows a leaf for every stage reached, and the logo. Every text and outline was measured again for contrast.
 - **A layout for every screen.** On phones and tablets a button switches between the chat and the cart with the map. Before, both were below the whole conversation. The newest message stays in view while an answer grows, when the phone is turned and when its keyboard opens. The header stays compact on small phones, and a phone on its side leaves room for the conversation.
 - Only the open question says "needs you". Earlier ones are settled.
 - **Dishes as cards.** Dishes that Genie names appear with price, time, rating, spice level and the veg mark, and a button to choose one. The numbers come from the tools, not from the model.

@@ -197,13 +197,14 @@ How a turn works, when Genie asks and when it acts, its tools, limits and models
 
 | Element | In Genie |
 |---|---|
-| Warm paper background, near-black ink, one blue accent, hairline borders | Food and prices stand out, not the chrome. Text has a contrast of at least 4.5:1, and anything to click or fill in has an outline of at least 3:1 |
-| Green, red and amber only for allowed, refused and "needs you" | Colour always carries meaning, and always comes with a word or icon |
+| Clover green for the brand and everything to press, warm off-white behind it, hairline borders | One colour says where to act, and food and prices stand out on the quiet background. Text has a contrast of at least 4.5:1, and anything to click or fill in has an outline of at least 3:1 |
+| One growing twig: the road on the first page, the steps of Genie, the order tracker and the picture beside "Genie is thinking" | It says "this is moving forward" without words. In the tracker a step still to come is a bud, a reached one a leaf and the newest the clover. Leaf-shaped corners mark what the user says or presses. It stands still for people who ask for less motion |
+| Red and amber only for refused and "needs you". Allowed has a ✓ in the brand's green | No colour ever stands alone: each comes with a word or a mark |
 | Monospaced, equal-width digits for prices, times and ids | Totals line up and are easy to compare |
 | Header facts: city, diet, allergens, budget, audit trail intact. The latest answer names its model | The state of the system is visible at a glance |
 | Decision list with a reason on each row | The readable tool trace (G1). Code writes each line from the tool's real answer, so the model cannot claim something that did not happen. Each line names the MCP tool, and a preview or an order shows the start of its id. It is open while Genie works, then folds into one line that still counts refusals |
 | Dish cards under an answer | Easier to compare than a sentence. A card appears only for a dish the answer names, and its price, spice level and time come from the tool, so a wrong number in the text cannot reach a card |
-| Our own drawings: rider, restaurant, home and a lamp | The one playful part. The same pictures appear on the sign-in page, in an empty chat and on the map |
+| Our own drawings: rider, restaurant, home, a clover, and a lamp with a twig rising from it | The one playful part. The same pictures appear on the sign-in page, in an empty chat and on the map |
 | "Try again" after a failure | Repeating "add a dosa" could add a second one. If some steps already ran, it asks Genie to go on instead |
 | A visible "Disconnect all", in the window that connects assistants | Calls `DELETE /api/tokens`, which cuts off every outside assistant |
 | Timeline with a "now" marker | Live order tracking (G3). On a phone, a bar above the message box shows the status and leads to the map |

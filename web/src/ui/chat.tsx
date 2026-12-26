@@ -9,7 +9,7 @@ import { describe, rupees } from "@/genie/trace";
 import { textOf, toolCalls, type Cart, type Dish, type GenieMessage, type Order, type Preview, type ToolCall } from "@/genie/types";
 import { decide, type Written } from "./outbox";
 import { isActive, statusOf } from "./panels";
-import { Scene } from "./scene";
+import { Scene, Sprig } from "./scene";
 
 const IDEAS = ["Something spicy under ₹300", "Order my usual", "A light dinner that arrives fast", "Where is my order?"];
 const MARKS = { working: "…", done: "✓", refused: "✕", "needs you": "!" };
@@ -253,7 +253,7 @@ export function Chat({ conversationId, saved, provider, order, cart, name, onToo
             </article>
           );
         })}
-        {waiting && <p className="thinking" role="status"><img src="/map/lamp.svg" alt="" />Genie is thinking…</p>}
+        {waiting && <p className="thinking" role="status"><Sprig />Genie is thinking…</p>}
         {written.length > 0 && (
           <article className="user waiting" aria-label="You, not sent yet">
             <p className="text">{written.map((piece) => piece.text).join("\n")}</p>

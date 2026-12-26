@@ -6,31 +6,31 @@
     <feFlood flood-color="#fff"/><feComposite in2="wide" operator="in" result="white"/>
     <feMerge><feMergeNode in="white"/><feMergeNode in="SourceGraphic"/></feMerge>
   </filter>
-  <ellipse cx="48" cy="87" rx="38" ry="4" fill="#1d1a16" opacity=".2"/>
+  <ellipse cx="48" cy="87" rx="38" ry="4" fill="#14231a" opacity=".2"/>
   <g filter="url(#edge)" stroke-linecap="round" stroke-linejoin="round">
     <!-- wheels -->
-    <g fill="#1d1a16"><circle cx="24" cy="75" r="10"/><circle cx="77" cy="75" r="10"/></g>
+    <g fill="#14231a"><circle cx="24" cy="75" r="10"/><circle cx="77" cy="75" r="10"/></g>
     <g fill="#d8d0c0"><circle cx="24" cy="75" r="4.5"/><circle cx="77" cy="75" r="4.5"/></g>
     <!-- scooter -->
     <path d="M70 41 L77 73" stroke="#a63208" stroke-width="5"/>
     <path d="M10 71 C10 59 18 54 29 54 H47 C50 54 51 57 52 61 L53 66 H62 C65 66 66 64 66 61 L65 42 C65 39 72 38 73 42 L76 58 C83 59 89 64 90 71 C85 66 71 64 66 74 H37 C36 62 13 60 10 71 Z" fill="#d9480f"/>
     <path d="M10 71 C10 59 18 54 29 54 H36 C24 56 15 60 10 71 Z" fill="#f0703a"/>
-    <path d="M70 41 L63 37" stroke="#1d1a16" stroke-width="4"/>
+    <path d="M70 41 L63 37" stroke="#14231a" stroke-width="4"/>
     <circle cx="74.500" cy="47" r="3.200" fill="#ffd66b"/>
     <!-- delivery box -->
-    <path d="M10 52 H32" stroke="#1d1a16" stroke-width="3"/>
+    <path d="M10 52 H32" stroke="#14231a" stroke-width="3"/>
     <rect x="6" y="25" width="25" height="25" rx="3.500" fill="#f2a516"/>
     <path d="M6 33 V28.500 A3.500 3.500 0 0 1 9.500 25 H27.500 A3.500 3.500 0 0 1 31 28.500 V33 Z" fill="#c97f06"/>
     <path d="M13 38 V41 A2.500 2.500 0 0 0 18 41 V38 M15.500 38 V46 M23 46 V38 C25.500 39 25.500 42 23 43" fill="none" stroke="#fff" stroke-width="1.800"/>
     <!-- seat, then the rider: far to near -->
-    <rect x="30" y="49" width="21" height="6" rx="3" fill="#1d1a16"/>
+    <rect x="30" y="49" width="21" height="6" rx="3" fill="#14231a"/>
     <path d="M41 47 L56 50 L56 65" fill="none" stroke="#33384a" stroke-width="8.500"/>
-    <path d="M55.500 66.500 H61.500" stroke="#1d1a16" stroke-width="5"/>
-    <path d="M40 45 L46 30" stroke="#2347c5" stroke-width="14"/>
-    <path d="M47 31 L54 40 L64 37.500" fill="none" stroke="#17318f" stroke-width="6"/>
+    <path d="M55.500 66.500 H61.500" stroke="#14231a" stroke-width="5"/>
+    <path d="M40 45 L46 30" stroke="#0b7a43" stroke-width="14"/>
+    <path d="M47 31 L54 40 L64 37.500" fill="none" stroke="#075a30" stroke-width="6"/>
     <circle cx="64.500" cy="37.300" r="3.200" fill="#9a5f3a"/>
     <path d="M48 17 H57 V20 C57 24 54 26 50 26 H47 Z" fill="#9a5f3a"/>
-    <path d="M38.500 18 A10.500 10.500 0 0 1 59.500 15 C59.800 17 59 18 57 18 H50 V21 C50 24 48 25.500 45.500 25.500 C41 25.500 38.500 22 38.500 18 Z" fill="#2347c5"/>
-    <path d="M41.500 14 A8 8 0 0 1 48 9.500" fill="none" stroke="#8fa4ee" stroke-width="2"/>
+    <path d="M38.500 18 A10.500 10.500 0 0 1 59.500 15 C59.800 17 59 18 57 18 H50 V21 C50 24 48 25.500 45.500 25.500 C41 25.500 38.500 22 38.500 18 Z" fill="#0b7a43"/>
+    <path d="M41.500 14 A8 8 0 0 1 48 9.500" fill="none" stroke="#8fd3a8" stroke-width="2"/>
   </g>
 </svg>
