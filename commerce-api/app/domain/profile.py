@@ -22,10 +22,11 @@ _ALLERGEN_WORDS: dict[str, tuple[str, ...]] = {
     "seafood": ("shellfish", "fish"),
     **{word: ("peanut",) for word in ("peanut", "groundnut", "moongphali")},
     **{word: ("tree_nut",) for word in (
-        "tree_nut", "treenut", "cashew", "almond", "walnut", "pistachio", "kaju", "badam")},
+        "tree_nut", "treenut", "cashew", "almond", "walnut", "pistachio", "hazelnut", "pecan", "kaju", "badam")},
     **{word: ("dairy",) for word in (
-        "dairy", "milk", "lactose", "cheese", "butter", "ghee", "curd", "cream", "paneer")},
-    **{word: ("gluten",) for word in ("gluten", "wheat", "maida", "atta")},
+        "dairy", "milk", "lactose", "cheese", "butter", "ghee", "curd", "cream", "paneer", "yogurt", "yoghurt",
+        "dahi", "buttermilk", "whey", "casein")},
+    **{word: ("gluten",) for word in ("gluten", "wheat", "maida", "atta", "flour", "barley", "semolina")},
     **{word: ("soy",) for word in ("soy", "soya", "soybean", "tofu")},
     **{word: ("egg",) for word in ("egg", "anda")},
     **{word: ("shellfish",) for word in ("shellfish", "shrimp", "prawn", "crab", "lobster")},
@@ -39,18 +40,46 @@ def singular(word: str) -> str:
     return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
 
 
+# Names of two words, joined before the words are looked up one by one.
+_JOINED = (
+    (re.compile(r"\b(pea|ground|hazel|wal) ?nuts?\b"), r"\1nut"),
+    (re.compile(r"\b(cashew|almond|walnut|pistachio|pecan|kaju|badam) nuts?\b"), r"\1"),
+    (re.compile(r"\btree nuts?\b"), "tree_nut"),
+    (re.compile(r"\b(shell|sea) (fish|food)\b"), r"\1\2"),
+    # Peanut butter and almond milk are not dairy.
+    (re.compile(r"\b(peanut|cashew|almond|soya?|coconut|oat) (?:butter|milk|cream|cheese|flour)\b"), r"\1"),
+)
+# Words around an allergen that name none themselves.
+_AROUND = frozenset(
+    "a an any all the my some no not with of to is am i none nil free product item food thing stuff based contain "
+    "containing allergy allergie allergic allergen intolerant intolerance severe severely mild flour sauce powder "
+    "oil seed white yolk raw".split()
+)
+
+
 def normalise_allergens(words: Iterable[str]) -> list[str]:
-    """Maps "Peanuts", "tree nuts" or "milk" to the dataset's names.
+    """Maps "Peanuts", "cashew nuts" or "eggs and dairy products" to the dataset's names.
 
     Why (M5): a word we do not know is kept, never dropped. Silently ignoring an
-    allergy is the one mistake here that could hurt somebody.
+    allergy is the one mistake here that could hurt somebody. Phrases are read word
+    by word for the same reason: "dairy_product" is a name no dish has.
     """
     found: set[str] = set()
-    for raw in words:
-        word = singular(re.sub(r"[\s-]+", "_", raw.strip().lower()))
-        if word and word != "none":
-            found.update(_ALLERGEN_WORDS.get(word, (word,)))
+    for phrase in words:
+        for part in re.split(r"[,;/&+\n]|[\s_](?:and|or|aur)[\s_]", phrase.lower()):
+            found.update(_read_allergen(re.sub(r"[\s_.()-]+", " ", part).strip()))
     return sorted(found)
+
+
+def _read_allergen(text: str) -> set[str]:
+    if whole := _ALLERGEN_WORDS.get(singular(text)):
+        return set(whole)
+    for pattern, name in _JOINED:
+        text = pattern.sub(name, text)
+    names = [singular(word) for word in text.split()]
+    found = {allergen for name in names for allergen in _ALLERGEN_WORDS.get(name, ()) if name not in _AROUND}
+    unknown = [name for name in names if name not in _ALLERGEN_WORDS and name not in _AROUND]
+    return found | ({"_".join(unknown)} if unknown else set())
 
 
 def unverified_allergens(allergens: Iterable[str]) -> list[str]:

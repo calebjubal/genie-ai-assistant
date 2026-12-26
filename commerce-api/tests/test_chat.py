@@ -32,6 +32,12 @@ def say(ctx, text, conversation_id=None):
         ("I can't eat eggs", ["egg"]),
         ("spicy dosa under 300, no peanuts", ["peanut"]),
         ("something nut-free", ["peanut", "tree_nut"]),
+        # The second word of a name must not hide what comes after it.
+        ("allergic to dairy products and nuts", ["dairy", "peanut", "tree_nut"]),
+        ("I'm allergic to cashew nuts, prawns and egg whites", ["egg", "shellfish", "tree_nut"]),
+        ("allergic to shell fish", ["shellfish"]),
+        ("allergic to peanut butter and eggs", ["egg", "peanut"]),
+        ("no dairy products or nuts please", ["dairy", "peanut", "tree_nut"]),
         # A wish about one dish, or no allergy at all.
         ("no paneer today", []),
         ("no, butter chicken please", []),

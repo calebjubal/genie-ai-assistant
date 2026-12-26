@@ -61,6 +61,21 @@ def test_the_profile_budget_is_the_default_cap(search):
     assert search({"budget": 200}, max_price=400).applied.max_price == 400
 
 
+def test_jain_in_the_words_holds_for_a_vegetarian_too(search):
+    for asked in ({"query": "jain paneer"}, {"query": "paneer", "cuisine": "jain"}):
+        found = search({"diet": "veg", "city": "Bengaluru"}, limit=20, **asked)
+        assert found.applied.diet == "jain"
+        assert matched(found) and all(DISHES[dish]["jain_friendly"] for dish in matched(found))
+
+
+def test_words_about_price_and_speed_sort_instead_of_matching_nothing(search):
+    for query, sort in (("cheap dosa", "price"), ("dosa, fast please", "eta")):
+        found = search({}, query=query, limit=20)
+        assert matched(found) == matched(search({}, query="dosa", sort=sort, limit=20)) != []
+    # A chosen order wins over a word.
+    assert search({}, query="cheap dosa", sort="rating") == search({}, query="dosa", sort="rating")
+
+
 def test_the_same_search_gives_the_same_answer(search):
     assert search({}, query="dosa") == search({}, query="dosa")
 
