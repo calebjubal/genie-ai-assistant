@@ -1,38 +1,21 @@
 "use client";
 /** Sign-up, login and the profile (M1). The rules for each field are in the API, which also words the errors. */
-import { useState, type FormEvent, type ReactNode } from "react";
-import type { Point, Profile } from "@/genie/types";
+import { useState, type FormEvent } from "react";
+import type { Profile } from "@/genie/types";
+import { AddressFields, readAddress } from "./address";
 import { openDialog } from "./dialog";
-import { hasMapKey, PinMap } from "./map";
+import { Field } from "./field";
 import { messageOf, request } from "./request";
 import { Scene } from "./scene";
 
 const DIETS = [["veg", "Veg"], ["nonveg", "Non-veg"], ["jain", "Jain"], ["eggetarian", "Eggetarian"]] as const;
 /** The names of the brief (M1), and not the API's codes. */
 export const dietWords = (diet: string) => DIETS.find(([value]) => value === diet)?.[1] ?? diet;
-const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
 const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
 
-const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}</label>;
-
-/** An address belongs to its city. A saved one must not go along to another, or an order would be sent to a street that is not there. */
-export function addressIn(city: string, typed: string, saved?: Pick<Profile, "city" | "address">): string {
-  if (!saved) return typed;
-  if (city === saved.city) return typed || saved.address;
-  return typed === saved.address ? "" : typed;
-}
-
 /** The profile of M1: address, diet, allergies and a default budget. Signing up asks for the same. */
-export function ProfileFields({ profile, onPick }: { profile?: Profile; onPick?: (point: Point | null) => void }) {
+export function ProfileFields({ profile }: { profile?: Profile }) {
   const other = profile?.allergens.filter((name) => !ALLERGENS.includes(name)).join(", ");
-  const [city, setCity] = useState(profile?.city ?? "Bengaluru");
-  const [address, setAddress] = useState(profile?.address ?? "");
-  const moved = profile !== undefined && city !== profile.city;
-  function changeCity(next: string) {
-    setCity(next);
-    setAddress(addressIn(next, address, profile));
-    onPick?.(null); // A pin in the other city would be refused.
-  }
   return (
     <div className="profile-fields">
       <section aria-labelledby="fields-food">
@@ -59,11 +42,8 @@ export function ProfileFields({ profile, onPick }: { profile?: Profile; onPick?:
         <small id="budget-note" className="quiet">Searches stay under it unless you ask for more. A bigger order warns you first.</small>
       </section>
       <section aria-labelledby="fields-home">
-        <h3 id="fields-home">Where to deliver</h3>
-        <Field label="City"><select name="city" value={city} onChange={(event) => changeCity(event.target.value)}>{CITIES.map((name) => <option key={name}>{name}</option>)}</select></Field>
-        <Field label="Address"><input name="address" required minLength={3} maxLength={200} autoComplete="street-address" placeholder="House, street and area" value={address} onChange={(event) => setAddress(event.target.value)} /></Field>
-        {onPick && moved && <p className="note" role="status">Type your address in {city} and save. After that you can mark your home on the map.</p>}
-        {onPick && !moved && hasMapKey && profile && <PinMap home={profile.home} pinned={profile.home_is_pinned} onPick={onPick} />}
+        <h3 id="fields-home">Delivery address</h3>
+        <AddressFields profile={profile} />
       </section>
     </div>
   );
@@ -73,7 +53,7 @@ function readProfile(form: FormData) {
   const text = (name: string) => String(form.get(name) ?? "").trim();
   const other = text("other").split(",").map((word) => word.trim()).filter(Boolean);
   return {
-    name: text("name"), diet: text("diet"), city: text("city"), address: text("address"),
+    name: text("name"), diet: text("diet"), ...readAddress(form),
     allergens: [...form.getAll("allergens").map(String), ...other],
     budget: text("budget") ? Number(text("budget")) : null,
   };
@@ -132,9 +112,8 @@ export function Welcome({ onDone }: { onDone: () => void }) {
 
 /** A window over the page, so the chat stays where it was. */
 export function ProfileDialog({ profile, onSaved, onClose }: { profile: Profile; onSaved: () => void; onClose: () => void }) {
-  const [pin, setPin] = useState<Point | null>(null);
   const { submit, busy, problem } = useForm(async (form) => {
-    await request("/api/profile", "PATCH", { ...readProfile(form), ...(pin && { home: pin }) });
+    await request("/api/profile", "PATCH", readProfile(form));
     onSaved();
   });
   return (
@@ -142,7 +121,7 @@ export function ProfileDialog({ profile, onSaved, onClose }: { profile: Profile;
       <form onSubmit={submit}>
         <h2 id="profile-title">Your profile</h2>
         <p className="quiet">{profile.email && <>Logged in as {profile.email}. </>}Genie and every connected assistant keep to this.</p>
-        <ProfileFields profile={profile} onPick={setPin} />
+        <ProfileFields profile={profile} />
         {problem}
         <div className="buttons end-of-form"><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={busy}>Save</button></div>
       </form>

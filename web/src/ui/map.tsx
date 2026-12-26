@@ -282,62 +282,55 @@ function Sketch({ trip, draw }: { trip: Trip; draw: RefObject<Draw | null> }) {
   );
 }
 
-/** Lets the user put their home on the map (M1). Only this page can: no assistant's tool changes a profile. */
-export function PinMap({ home, pinned, onPick }: { home: Point; pinned: boolean; onPick: (point: Point) => void }) {
+/** Where the picker's map starts. A new object moves the map there. */
+export type Spot = { point: Point; zoom: number };
+
+/**
+ * A pin that stays in the middle while the map moves under it, as in the delivery apps.
+ *
+ * Why not a pin to drag: a finger covers the pin that it drags, and this way the arrow keys work too.
+ */
+export function PinPicker({ spot, onMove, onFail }: { spot: Spot; onMove: (point: Point) => void; onFail: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const [failed, setFailed] = useState(false);
   const map = useRef<google.maps.Map | null>(null);
-  const [found, setFound] = useState("");
-  const pick = useRef(onPick);
-  pick.current = onPick;
+  const placed = useRef(spot);
+  const tell = useRef({ onMove, onFail });
+  tell.current = { onMove, onFail };
   useEffect(() => {
     let gone = false;
-    const giveUp = () => setFailed(true);
+    const giveUp = () => { if (!gone) tell.current.onFail(); };
     refused.add(giveUp);
     void (async () => {
       await loadGoogle();
       const { Map: GoogleMap } = (await google.maps.importLibrary("maps")) as google.maps.MapsLibrary;
       if (gone || !box.current) return;
-      const shown = new GoogleMap(box.current, { styles: MAP_STYLE, backgroundColor: "#f5efe2", disableDefaultUI: true, zoomControl: true, clickableIcons: false, center: home, zoom: pinned ? 15 : 12 });
+      // No zooming with the wheel: it zooms towards the mouse, so scrolling past the map moved a home by a kilometre.
+      const shown = new GoogleMap(box.current, { styles: MAP_STYLE, backgroundColor: "#f5efe2", disableDefaultUI: true, zoomControl: true, clickableIcons: false, gestureHandling: "greedy", scrollwheel: false, center: placed.current.point, zoom: placed.current.zoom });
       map.current = shown;
-      const marker = drawingsOn(shown)("home");
-      marker.show(home);
-      shown.addListener("click", ({ latLng }: google.maps.MapMouseEvent) => {
-        if (!latLng) return;
-        marker.show(latLng.toJSON());
-        pick.current(latLng.toJSON());
-        setFound("Your home is here now. Save to keep it.");
+      shown.addListener("idle", () => {
+        const middle = shown.getCenter()?.toJSON();
+        // The first rest, and the one after a search, are ours and not the user's choice.
+        if (!middle || away(middle, placed.current.point) < 3) return;
+        placed.current = { point: middle, zoom: shown.getZoom() ?? 16 };
+        tell.current.onMove(middle);
       });
     })().catch((error) => { console.warn(error); giveUp(); });
     return () => { gone = true; refused.delete(giveUp); };
-  }, [home, pinned]);
-  /**
-   * Moves the map to the typed address. The user still places the pin: an address search
-   * is often a street off, and Google's terms do not allow its result to be kept.
-   */
-  const findAddress = async (form: HTMLFormElement | null) => {
-    const typed = new FormData(form ?? undefined);
-    try {
-      // Place search and not the Geocoder, which refuses Google's free Demo Key.
-      const { Place } = (await google.maps.importLibrary("places")) as google.maps.PlacesLibrary;
-      const { places } = await Place.searchByText({ textQuery: `${typed.get("address")}, ${typed.get("city")}, India`, fields: ["location"], maxResultCount: 1 });
-      const spot = places[0]?.location;
-      if (!spot) return setFound("That address was not found. Find it on the map by hand.");
-      map.current?.setCenter(spot);
-      map.current?.setZoom(16);
-      setFound("Now click your building.");
-    } catch (error) {
-      console.warn(error);
-      setFound("The address search is not available. Find your home on the map by hand.");
-    }
-  };
-  if (failed) return null;
-  return (
-    <div className="field">
-      <span>Home on the map</span>
-      <div className="map" ref={box} />
-      <p><button type="button" onClick={(event) => void findAddress(event.currentTarget.form)}>Find my address</button> <span role="status">{found}</span></p>
-      <small className="quiet">{pinned ? "Click to move it." : "This is the city centre. Click where you live for a better delivery time."} Google receives the address you search for, and this position to work out routes.</small>
-    </div>
-  );
+  }, []);
+  useEffect(() => {
+    placed.current = spot;
+    map.current?.setCenter(spot.point);
+    map.current?.setZoom(spot.zoom);
+  }, [spot]);
+  return <div className="map pick"><div ref={box} /><img src="/map/home.svg" alt="" /></div>;
+}
+
+export type Found = { id: string; name: string; address: string; point: Point };
+
+/** Place search and not the Geocoder, which refuses Google's free Demo Key. */
+export async function searchPlaces(words: string): Promise<Found[]> {
+  await loadGoogle();
+  const { Place } = (await google.maps.importLibrary("places")) as google.maps.PlacesLibrary;
+  const { places } = await Place.searchByText({ textQuery: words, fields: ["location", "displayName", "formattedAddress"], region: "in", maxResultCount: 4 });
+  return places.flatMap(({ id, displayName, formattedAddress, location }) => (location ? [{ id, name: displayName ?? words, address: formattedAddress ?? "", point: location.toJSON() }] : []));
 }
