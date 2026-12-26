@@ -64,6 +64,7 @@ test("offers exactly the ten tools, fully typed, with no way to override a rule"
 test("tells every assistant that is_open counts, and not the printed hours", async () => {
   const { client } = await twiggy();
   expect(client.getInstructions()).toMatch(/is_open alone says.*open_hours is only information/);
+  expect(client.getInstructions()).toMatch(/no restaurant on Twiggy in that city.*Never say that the city has none/);
   const { tools } = await client.listTools();
   const search = JSON.stringify(tools.find((tool) => tool.name === "search_restaurants")?.outputSchema);
   expect(search).toContain("They do not decide whether it takes orders");

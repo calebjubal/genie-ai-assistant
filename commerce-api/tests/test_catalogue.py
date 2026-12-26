@@ -41,6 +41,12 @@ def test_an_empty_search_says_why(search, query, profile, reason):
     assert search(profile, query=query).no_match.reason == reason
 
 
+def test_an_empty_search_speaks_for_twiggy_and_not_for_the_whole_city(search):
+    # An assistant repeats the sentence. "No restaurant in Bengaluru offers this" would be untrue.
+    message = search({"city": "Bengaluru", "diet": "veg"}, query="chicken biryani").no_match.message
+    assert message == "No restaurant on Twiggy in Bengaluru has this on its menu."
+
+
 def test_every_filter_holds(search):
     result = search({}, cuisine="south indian", max_price=300, min_rating=4, min_spice=3, max_eta_minutes=45, limit=20)
     assert result.total_matches > 0

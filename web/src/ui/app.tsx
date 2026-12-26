@@ -133,7 +133,7 @@ function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProf
       {/* Always there, because a screen reader only notices a change inside it. */}
       <p className="saved" role="status">{saved && <span>✓ Profile saved. Genie keeps to it from now on.</span>}</p>
       {connecting && <ConnectDialog onClose={() => setConnecting(false)} />}
-      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} cart={cart} name={profile.is_guest ? null : profile.name} visitor={profile.is_guest ? { city: profile.city, diet } : undefined} first={first} onAccount={onAccount} usual={habit && habit.times_ordered > 1 ? habit.restaurant : undefined} onToolResult={onToolResult} onSend={() => setView("chat")} onTrack={() => setView("orders")} /> : <section className="chat" aria-busy />}
+      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} cart={cart} name={profile.is_guest ? null : profile.name} city={profile.city} visitor={profile.is_guest ? { city: profile.city, diet } : undefined} first={first} onAccount={onAccount} usual={habit && habit.times_ordered > 1 ? habit.restaurant : undefined} onToolResult={onToolResult} onSend={() => setView("chat")} onTrack={() => setView("orders")} /> : <section className="chat" aria-busy />}
       <aside key={view === "orders" ? "orders" : "cart"} aria-label={view === "orders" ? "Orders" : "Cart"}>
         {models?.length === 0 && <p className="problem" role="alert">Genie has no LLM key yet. Add one to web/.env and restart.</p>}
         {view === "orders" ? (

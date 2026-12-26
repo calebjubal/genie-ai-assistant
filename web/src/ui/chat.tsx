@@ -130,9 +130,9 @@ function Account({ start, onDone }: { start: Start; onDone: (cartKept: boolean) 
   );
 }
 
-type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; cart: Cart | null; /** Null for a visitor. */ name: string | null; usual?: string; visitor?: { city: string; diet?: string }; /** What was typed on the home page. It is given out once. */ first: () => string | null; onAccount: () => Promise<void>; onToolResult: () => void; onSend: () => void; onTrack: () => void };
+type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; cart: Cart | null; /** Null for a visitor. */ name: string | null; city: string; usual?: string; visitor?: { city: string; diet?: string }; /** What was typed on the home page. It is given out once. */ first: () => string | null; onAccount: () => Promise<void>; onToolResult: () => void; onSend: () => void; onTrack: () => void };
 
-export function Chat({ conversationId, saved, provider, order, cart, name, usual, visitor, first, onAccount, onToolResult, onSend, onTrack }: Props) {
+export function Chat({ conversationId, saved, provider, order, cart, name, city, usual, visitor, first, onAccount, onToolResult, onSend, onTrack }: Props) {
   const [draft, setDraft] = useState("");
   const chosen = useRef(provider);
   chosen.current = provider;
@@ -248,7 +248,7 @@ export function Chat({ conversationId, saved, provider, order, cart, name, usual
           <div className="empty">
             <h2>What do you feel like eating{name && `, ${name}`}?</h2>
             <FirstWords>{visitor ? "Look around and fill a cart. I ask for your details only when you order, right here in the chat." : "I keep to your diet and allergies, and order only after your yes."}</FirstWords>
-            <Ideas ideas={[...(usual ? [["cutlery", `Order my usual from ${usual}`] as const] : []), ...ideasAt(new Date().getHours()).slice(0, usual ? 3 : 4)]} onChoose={send} />
+            <Ideas ideas={[...(usual ? [["cutlery", `Order my usual from ${usual}`] as const] : []), ...ideasAt(new Date().getHours(), city).slice(0, usual ? 3 : 4)]} onChoose={send} />
           </div>
         )}
         {messages.map((message, index) => {

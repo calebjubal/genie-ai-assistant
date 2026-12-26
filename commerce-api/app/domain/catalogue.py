@@ -236,15 +236,16 @@ def _distinct(ranked: list[tuple[Option, list[str]]]) -> list[tuple[Option, list
 
 
 def _explain(reason: EmptyReason, eater: Eater, is_open: list[Option]) -> str:
+    # Why "on Twiggy": without it, an assistant told the user that no restaurant in the whole city has the dish.
     match reason:
         case "NOT_AVAILABLE_IN_CITY":
-            return f"No restaurant in {eater.city} offers this."
+            return f"No restaurant on Twiggy in {eater.city} has this on its menu."
         case "RESTAURANT_CLOSED":
-            return "The restaurants that offer this are closed right now."
+            return "The restaurants on Twiggy that have this are closed right now."
         case "FILTERS_TOO_TIGHT":
             return "This is available, but nothing meets every limit. The closest options are listed."
         case "NOT_SAFE_FOR_PROFILE":
-            text = f"This is sold in {eater.city}, but nothing suits this diet and these allergens."
+            text = f"Twiggy has this in {eater.city}, but nothing suits this diet and these allergens."
             example = next((p.message for option in is_open for p in dish_problems(eater, option.dish)), None)
             return f"{text} For example: {example}" if example else text
 

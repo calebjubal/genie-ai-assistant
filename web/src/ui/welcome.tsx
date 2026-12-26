@@ -51,7 +51,7 @@ export function Landing({ onStart }: { onStart: (city: string, text: string) => 
       <main>
         <h2>Say what you feel like eating.</h2>
         <FirstWords>{greetingAt(hour)}! I&apos;m Genie. Name a dish, a taste or a budget. I look through the restaurants in your city, keep out what you can&apos;t eat, and order only after your yes.</FirstWords>
-        <Ideas ideas={ideasAt(hour)} busy={busy} onChoose={(text) => void start(text)} />
+        <Ideas ideas={ideasAt(hour, city)} busy={busy} onChoose={(text) => void start(text)} />
         <form className="ask" onSubmit={(event) => { event.preventDefault(); void start(draft); }}>
           <textarea aria-label="Message to Genie" rows={2} maxLength={1000} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Spicy dosa under ₹300, no peanuts"
             onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void start(draft); } }} />
