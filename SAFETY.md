@@ -13,7 +13,7 @@ The one idea behind all of it: **a prompt is a request, and a model can be talke
 | `jain` | Only `veg` dishes marked `jain_friendly` |
 | `eggetarian` | `veg` and `egg` dishes |
 | `nonveg` | All dishes, still subject to allergens |
-| Closed restaurants | `is_open: false` in the dataset means closed for good. The others take orders only within their own `open_hours`, 10:00-23:00 or 18:00-02:00 in India. Add, preview and place all refuse, so a preview from 22:55 cannot be placed at 23:01. The cart is kept, and tracking and cancelling still work |
+| Closed restaurants | `is_open: false` in the dataset means closed for good. The others take orders only within their own `open_hours`, 10:00-23:00 or 18:00-02:00 in India. Add, preview and place all refuse, so a preview from 22:55 cannot be placed at 23:01. The cart is kept, and tracking and cancelling still work. On the live site the hours are off until judging is over (`OPENING_HOURS=false`); the nine that are closed for good still refuse |
 | Other cities | A restaurant delivers only within its own city |
 | Above ₹2,000 | A second, separate confirmation id is needed |
 | Profile budget | Used as the default price cap in search. Going over it adds a clear warning to the preview but does not block |

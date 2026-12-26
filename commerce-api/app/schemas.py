@@ -323,10 +323,8 @@ class RestaurantView(RestaurantRef):
     rating: float
     price_band: int
     # Why both are explained: an assistant saw "10:00-23:00" at one in the morning and reported a bug.
-    is_open: bool = Field(
-        description="Whether it takes orders right now. False outside open_hours, or if closed for good"
-    )
-    open_hours: str = Field(description="When it takes orders, in India time. 18:00-02:00 ends after midnight")
+    is_open: bool = Field(description="Whether it takes orders right now. Always right, whatever open_hours says")
+    open_hours: str = Field(description="Usual hours, in India time. is_open decides whether it takes orders now")
     travel_minutes: int
 
 
