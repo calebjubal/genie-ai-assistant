@@ -4,7 +4,9 @@ What changed in Twiggy Genie and why, newest first. The layout follows [Keep a C
 
 There are no version numbers yet, so each section is one stage of the build. Codes such as M3 or G1 are the goals listed in the [README](README.md), and codes such as `bc070dc` are commits. Each commit message also says how the change was checked.
 
-## Unreleased
+## Genie goes live: 2026-12-27
+
+Everything below is on the live sites, with the database at migration `0005`.
 
 ### Added
 - **Order first, sign up when it matters (M1, M4).** The home page takes your first message. Choose dishes and fill a cart without an account. When you order, Genie opens the sign-up form in the chat, filled in with what you wrote. The password goes into the form only, never to a model. Then comes a new summary, and your yes. Logging in there works too, and brings the cart and the chat along. Needs migration `0005`.
@@ -68,7 +70,7 @@ An audit of the whole code found these. Each has a test that failed before the f
 
 ## Genie, the web agent: 2026-12-22
 
-Works locally with real models. Not deployed yet.
+Worked locally with real models. Deployed on 2026-12-27.
 
 ### Added
 - **The agent (M4, G2).** It uses the same MCP tools as any outside assistant. It can order only after a plain yes to the preview it just showed. Code enforces this, because a prompt can be talked out of a rule. `ff46103`

@@ -2,7 +2,7 @@
 
 This document says what we are building, how it fits together, and why each choice was made. It was written before the code. When the code has to differ, this file is updated with it.
 
-**Status:** the Commerce API is built, tested and deployed. So is the MCP server. Genie is built, tested in real conversations with Gemini, and not deployed yet. The evals run against real models. See [feature status](README.md#feature-status) for what works today.
+**Status:** the Commerce API, the MCP server and Genie are built, tested and deployed. The evals run against real models. See [feature status](README.md#feature-status) for what works today.
 
 - [Goals](#goals)
 - [System overview](#system-overview)
