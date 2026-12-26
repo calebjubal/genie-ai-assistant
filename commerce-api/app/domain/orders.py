@@ -6,6 +6,7 @@ the order first applies the steps that are due, with the time they were due. The
 history is the same as if a worker had been running.
 """
 
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from hashlib import sha256
 from math import ceil, cos, pi, radians, sin
@@ -78,9 +79,26 @@ def _can_cancel(order: Order) -> bool:
 
 
 def describe_order(db: Session, order: Order, now: datetime) -> OrderView:
-    restaurant = db.get_one(Restaurant, order.restaurant_id)
-    items = db.scalars(select(OrderItem).where(OrderItem.order_id == order.id).order_by(OrderItem.dish_id))
-    events = db.scalars(select(OrderEvent).where(OrderEvent.order_id == order.id).order_by(OrderEvent.at))
+    return describe_orders(db, [order], now)[0]
+
+
+def describe_orders(db: Session, orders: Sequence[Order], now: datetime) -> list[OrderView]:
+    """Three queries, however many orders there are. Genie reads the list for every message."""
+    ids = [order.id for order in orders]
+    places = db.scalars(select(Restaurant).where(Restaurant.id.in_({order.restaurant_id for order in orders})))
+    restaurants = {place.id: place for place in places}
+    items: dict[str, list[OrderItem]] = {order_id: [] for order_id in ids}
+    for item in db.scalars(select(OrderItem).where(OrderItem.order_id.in_(ids)).order_by(OrderItem.dish_id)):
+        items[item.order_id].append(item)
+    events: dict[str, list[OrderEvent]] = {order_id: [] for order_id in ids}
+    for event in db.scalars(select(OrderEvent).where(OrderEvent.order_id.in_(ids)).order_by(OrderEvent.at)):
+        events[event.order_id].append(event)
+    return [_view(order, restaurants[order.restaurant_id], items[order.id], events[order.id], now) for order in orders]
+
+
+def _view(
+    order: Order, restaurant: Restaurant, items: list[OrderItem], events: list[OrderEvent], now: datetime
+) -> OrderView:
     steps = _remaining_steps(order)
     remaining = ceil((_due_at(order, "DELIVERED") - now) / _simulated_minute()) if steps else 0
     return OrderView(
@@ -97,6 +115,17 @@ def describe_order(db: Session, order: Order, now: datetime) -> OrderView:
         history=[StatusChange.model_validate(event, from_attributes=True) for event in events],
         next_step=NextStatus(status=steps[0], due_at=_due_at(order, steps[0])) if steps else None,
     )
+
+
+def next_minute_at(order: OrderView) -> datetime:
+    """When `minutes_remaining` drops by one."""
+    return order.placed_at + (order.eta_minutes - order.minutes_remaining + 1) * _simulated_minute()
+
+
+def count_down(order: OrderView, now: datetime) -> OrderView:
+    """The same order with fresh minutes, without asking the database."""
+    left = ceil(order.eta_minutes - (now - order.placed_at) / _simulated_minute())
+    return order.model_copy(update={"minutes_remaining": max(0, left)})
 
 
 def track_order(ctx: Ctx, order_id: str) -> OrderView | Refusal:
@@ -150,7 +179,7 @@ def list_orders(ctx: Ctx, limit: int = 20) -> list[OrderView]:
         found = db.scalars(query.with_for_update()).all()
         for order in found:
             _apply_due_steps(db, order, ctx.now())
-        return [describe_order(db, order, ctx.now()) for order in found]
+        return describe_orders(db, found, ctx.now())
 
 
 def cancel_order(ctx: Ctx, order_id: str) -> OrderView | Refusal:

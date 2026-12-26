@@ -1,6 +1,6 @@
 /** When a written message goes out: patient with people who write in pieces, and more so before an order. */
 import { expect, test } from "vitest";
-import { decide, PAUSE_MS, TYPING_MS, YES_MS, type Written } from "@/ui/outbox";
+import { bundle, decide, PAUSE_MS, TYPING_MS, YES_MS, type Written } from "@/ui/outbox";
 
 const at = (now: number, more: Partial<Parameters<typeof decide>[1]> = {}) => ({ draft: "", typedAt: 0, asked: false, now, ...more });
 const said = (...texts: (string | Written)[]): Written[] => texts.map((text, i) => (typeof text === "string" ? { text, at: i * 100 } : text));
@@ -42,4 +42,16 @@ test("a yes written before the summary could be read is handed back", () => {
 
 test("what does not fit into one message follows in the next", () => {
   expect(decide(said("a".repeat(900), "b".repeat(200)), at(10_000))).toMatchObject({ do: "send", count: 1 });
+});
+
+test("a yes is no order while a longer message still waits behind it", () => {
+  const long = "b".repeat(1_000);
+  expect(decide(said("yes", long), at(PAUSE_MS + 100, { asked: true }))).toEqual({ do: "send", text: long, count: 2 });
+});
+
+test("a button takes along what was waiting, if it fits", () => {
+  expect(bundle(said("a dosa", "no peanuts"), "Order this")).toEqual({ text: "a dosa\nno peanuts\nOrder this", rest: [] });
+  // The API refuses more than 1,000 characters, and the whole message was lost.
+  const [long] = said("a".repeat(995));
+  expect(bundle([long!], "Order this")).toEqual({ text: "Order this", rest: [{ ...long, early: true }] });
 });

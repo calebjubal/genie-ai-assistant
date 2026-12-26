@@ -52,7 +52,7 @@ def read_cart(ctx: CurrentUser) -> CartView:
 
 @router.delete("/cart", tags=["Cart"])
 def start_over(ctx: CurrentUser) -> CartView:
-    """Empties the cart and forgets allergens that were mentioned only for this order."""
+    """Empties the cart. An outside assistant's extra allergens end here, those said to Genie end with that chat."""
     return clear_cart(ctx)
 
 

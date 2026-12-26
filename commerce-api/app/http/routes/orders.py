@@ -10,7 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.domain.checkout import place_order, preview_order
-from app.domain.orders import cancel_order, get_trip, list_orders, track_order
+from app.domain.orders import cancel_order, count_down, get_trip, list_orders, next_minute_at, track_order
 from app.domain.result import Refusal
 from app.http.deps import CurrentUser
 from app.http.errors import ITEM_ERRORS, SIGNED_IN_ERRORS, unwrap
@@ -72,16 +72,20 @@ async def live_status(
     order: Annotated[OrderView, Depends(track)],
     ctx: CurrentUser,
 ) -> AsyncIterable[ServerSentEvent]:
-    """Server-sent events: one `status` event now, then one for each change until the order is finished."""
+    """Server-sent events: one `status` event now, then one for each new status or minute until it is finished."""
     ends_at = monotonic() + STREAM_SECONDS
     yield ServerSentEvent(event="status", data=order)
     while order.next_step and monotonic() < ends_at:
-        # Why: sleeps until the next step is due and does not poll the database.
-        wait = (order.next_step.due_at - ctx.now()).total_seconds() + 0.02
-        await asyncio.sleep(min(max(wait, 0), max(ends_at - monotonic(), 0)))
-        latest = await run_in_threadpool(track_order, ctx, order.order_id)
+        # Why: sleeps until something changes and does not poll the database. Between two steps
+        # only the minutes change, and those follow from the clock.
+        due = order.next_step.due_at
+        change = min(due, next_minute_at(order)) if order.minutes_remaining else due
+        wait = max((change - ctx.now()).total_seconds(), 0) + 0.02
+        await asyncio.sleep(min(wait, max(ends_at - monotonic(), 0)))
+        now = ctx.now()
+        latest = count_down(order, now) if now < due else await run_in_threadpool(track_order, ctx, order.order_id)
         if isinstance(latest, Refusal):
             return
-        if latest.status != order.status:
+        if (latest.status, latest.minutes_remaining) != (order.status, order.minutes_remaining):
             yield ServerSentEvent(event="status", data=latest)
         order = latest

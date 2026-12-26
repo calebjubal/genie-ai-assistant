@@ -1,5 +1,6 @@
 """The cart: one per user, one restaurant at a time."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from sqlalchemy import delete, select
@@ -26,6 +27,14 @@ class LoadedCart:
     eta_minutes: int | None
 
 
+def eater_of(user: User, cart: Cart, extra: Iterable[str] = ()) -> Eater:
+    """Whom the rules protect: the profile, what was said in chat, and what this one request adds.
+
+    Normalised again on every read, so names that an older version saved wrongly work too.
+    """
+    return Eater(user.diet, normalise_allergens([*user.allergens, *cart.avoid_allergens, *extra]), user.city)
+
+
 def load_cart(db: Session, ctx: Ctx) -> LoadedCart:
     # Every user has a cart row from sign-up, so .one() only fails if the user is gone.
     user, cart = db.execute(select(User, Cart).join(Cart).where(User.id == ctx.user_id)).one()
@@ -39,7 +48,7 @@ def load_cart(db: Session, ctx: Ctx) -> LoadedCart:
         cart=cart,
         restaurant=restaurant,
         lines=lines,
-        eater=Eater(user.diet, sorted({*user.allergens, *cart.avoid_allergens}), user.city),
+        eater=eater_of(user, cart),
         total=sum(dish.price * quantity for dish, quantity in lines),
         eta_minutes=order_eta((d.prep_minutes for d, _ in lines), travel_minutes(restaurant, user))
         if restaurant
@@ -85,10 +94,14 @@ def describe_cart(loaded: LoadedCart) -> CartView:
     )
 
 
-def empty_cart(db: Session, cart: Cart) -> None:
+def empty_cart(db: Session, ctx: Ctx, cart: Cart) -> None:
     db.execute(delete(CartItem).where(CartItem.user_id == cart.user_id))
     cart.restaurant_id = None
-    cart.avoid_allergens = []
+    # Why (M5): "I'm allergic to dairy" is still true after the order. Genie's chats are saved here, so
+    # their allergies last until a new chat (see chat.py). An outside assistant's chat is unknown to us,
+    # and its allergies would never end. Its tools tell it to pass them with every order.
+    if ctx.via not in ("web", "genie"):
+        cart.avoid_allergens = []
     cart.version += 1
 
 
@@ -177,9 +190,9 @@ def _update(db: Session, ctx: Ctx, item: UpdateItemInput) -> CartView | Refusal:
 
 
 def clear_cart(ctx: Ctx) -> CartView:
-    """Starts over, including avoided allergens. No MCP tool offers this."""
+    """Takes everything out. No MCP tool offers this."""
     with user_lock(ctx) as db:
-        empty_cart(db, load_cart(db, ctx).cart)
+        empty_cart(db, ctx, load_cart(db, ctx).cart)
         result = describe_cart(load_cart(db, ctx))
         record(db, ctx, "clear_cart", result, {})
         return result

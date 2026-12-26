@@ -24,7 +24,8 @@ The one idea behind all of it: **a prompt is a request, and a model can be talke
 | Rule | Code | Test |
 |---|---|---|
 | Allergens, diet, closed, other city | `policy.py` | `test_adversary.py`: all 3,000 dishes against four profiles in six cities |
-| An allergy mentioned in chat sticks | `cart.py` | `test_checkout.py`, `TestCart` |
+| An allergy mentioned in chat sticks, also after an order | `cart.py`, `chat.py` | `test_checkout.py`, `test_chat.py` |
+| An allergy counts however it is written: "cashew nuts", "eggs and dairy products" | `profile.py` | `test_words.py` |
 | An allergy in a message to Genie counts, even if the model forgets it | `chat.py`, `query.py` | `test_chat.py` |
 | Genie orders only after a "yes" to the preview it showed | `web/src/genie/consent.ts`, `agent.ts` | `web/tests/genie.test.ts` |
 | Conversations are private, also from connected assistants | `chat.py`, `app/http/deps.py`, `chat_user` | `test_chat.py` |

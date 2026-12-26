@@ -53,7 +53,8 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
     // Each part may fail on its own. The next tool call or a return to this window tries again.
     void request<Cart>("/api/cart").then(setCart, console.warn);
     void request<Order[]>("/api/orders").then((orders) => { setOrderId(orders[0]?.order_id ?? null); setHabit(usualOrders(orders)[0]); }, console.warn);
-    void request<{ intact: boolean }>("/api/audit").then((audit) => setIntact(audit.intact), console.warn);
+    // The API checks the whole record. Its entries are not shown here, so they stay there.
+    void request<{ intact: boolean }>("/api/audit?newest=0").then((audit) => setIntact(audit.intact), console.warn);
   }, []);
 
   useEffect(() => {

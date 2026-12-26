@@ -79,7 +79,7 @@ def _contains(dish: DishFacts, allergen: str) -> bool:
     if allergen in TRACKED_ALLERGENS:
         return allergen in dish.allergens
     # The dataset has no "fish" allergen, but "Fish Fry" is still a clear no.
-    return allergen in {singular(word) for word in re.split(r"[^a-z]+", dish.name.lower())}
+    return set(allergen.split("_")) <= {singular(word) for word in re.split(r"[^a-z]+", dish.name.lower())}
 
 
 def dish_problems(eater: Eater, dish: DishFacts) -> list[Problem]:

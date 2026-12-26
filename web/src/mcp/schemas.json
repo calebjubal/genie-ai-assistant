@@ -826,7 +826,7 @@
         },
         "avoid_allergens": {
           "default": [],
-          "description": "Allergens mentioned in chat. They apply until this order is placed",
+          "description": "Allergens mentioned in chat. They apply until this order is placed, so pass them again for the next one",
           "items": {
             "maxLength": 40,
             "type": "string"

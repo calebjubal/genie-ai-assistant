@@ -81,7 +81,9 @@ export function CartPanel({ cart, onChanged }: { cart: Cart | null; onChanged: (
 }
 
 const STEPS: Order["status"][] = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
-export const statusOf = (order: Order) => STATUS_WORDS[order.status] + (order.minutes_remaining > 0 ? `, about ${order.minutes_remaining} min left` : "");
+/** The server sends an update for every minute, so this counts down by itself. */
+export const timeLeft = (order: Order) => (order.minutes_remaining > 0 ? `, about ${order.minutes_remaining} min left` : "");
+export const statusOf = (order: Order) => STATUS_WORDS[order.status] + timeLeft(order);
 export const isActive = (order: Order) => order.status !== "DELIVERED" && order.status !== "CANCELLED";
 const clock = (at: string) => new Date(at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 

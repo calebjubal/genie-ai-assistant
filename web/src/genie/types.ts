@@ -1,8 +1,8 @@
 /** The parts of the API's answers that Genie and the chat page read. The full types are in the API's /docs. */
 import type { UIMessage } from "ai";
+import type { Refusal } from "../mcp/api";
 
-export type Refusal = { code: string; message: string; next_step?: string | null; cart_restaurant?: string; new_restaurant?: string };
-export type Item = { dish_id: string; name: string; quantity: number; unit_price: number; line_total?: number; problem?: string | null };
+type Item = { dish_id: string; name: string; quantity: number; unit_price: number; line_total?: number; problem?: string | null };
 export type Dish = {
   dish_id: string; name: string; price: number; veg_type: string; spice_level: number; rating: number; eta_minutes: number;
   allergens: string[]; restaurant: { restaurant_id: string; name: string };

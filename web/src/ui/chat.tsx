@@ -5,10 +5,10 @@ import { DefaultChatTransport } from "ai";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { keepCart, openCartChoice, ORDER_CART, shownConfirmation, startNewCart } from "@/genie/consent";
 import { namedDishes } from "@/genie/dishes";
-import { describe, rupees } from "@/genie/trace";
+import { describe, rupees, STATUS_WORDS } from "@/genie/trace";
 import { textOf, toolCalls, type Cart, type Dish, type GenieMessage, type Order, type Preview, type ToolCall } from "@/genie/types";
-import { decide, type Written } from "./outbox";
-import { isActive, statusOf } from "./panels";
+import { bundle, decide, type Written } from "./outbox";
+import { isActive, statusOf, timeLeft } from "./panels";
 import { Scene, Sprig } from "./scene";
 
 const IDEAS = ["Something spicy under ₹300", "A light dinner that arrives fast", "Where is my order?"];
@@ -161,8 +161,9 @@ export function Chat({ conversationId, saved, provider, order, cart, name, usual
   /** A button says something complete, so it needs no pause. What was still waiting goes along. */
   function send(text: string) {
     if (busy) return;
-    post([...written.map((piece) => piece.text), text].join("\n"));
-    setWritten([]);
+    const next = bundle(written, text);
+    post(next.text);
+    setWritten(next.rest);
   }
   /** Everything typed, and every yes, waits a moment first. See outbox.ts. */
   function write(text: string) {
@@ -247,8 +248,8 @@ export function Chat({ conversationId, saved, provider, order, cart, name, usual
                   <button onClick={() => send(keepCart(choice.from))}>Keep my cart from {choice.from}</button>
                 </div>
               )}
-              {/* Pushed by the server, so the status changes here without asking Genie (G3). */}
-              {order && calls.some((call) => (call.output?.order as Order | undefined)?.order_id === order.order_id) && <p className="live" role="status">{statusOf(order)}</p>}
+              {/* Pushed by the server, so it changes here without asking Genie (G3). Only a new status is read aloud, not every minute. */}
+              {order && calls.some((call) => (call.output?.order as Order | undefined)?.order_id === order.order_id) && <p className="live"><span role="status">{STATUS_WORDS[order.status]}</span><span aria-live="off">{timeLeft(order)}</span></p>}
               {/* Under every answer it was noise. */}
               {last && <Facts message={message} />}
             </article>
