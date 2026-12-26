@@ -214,7 +214,7 @@ Claude Desktop reads servers like this one through [mcp-remote](https://www.npmj
 }
 ```
 
-Tested with the official TypeScript and Python clients and with MCP Inspector. On 2026-12-27 a new user on the live server used all ten tools through that bridge: two orders, one cancelled, and seven refusals that must happen. The app itself has not been tried yet.
+Tested with the official TypeScript and Python clients and with MCP Inspector. On 2026-12-27 a new user on the live server used all ten tools through that bridge: two orders, one cancelled, and seven refusals that must happen. On the same day, Claude Desktop itself searched, filled the cart, suggested a side, showed the summary, waited for a yes and placed the order.
 
 A signed-in user can also create one with `POST /api/tokens`, and `DELETE /api/tokens` disconnects every assistant at once.
 
@@ -249,7 +249,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 |---|---|---|---|---|
 | M1 | Sign up, log in, profile with address, diet, allergens and default budget, per-user carts and orders | API, Genie | Done and deployed | `test_http.py`, `test_checkout.py`, `test_address.py`, `test_guests.py`, `account.test.ts`, `signup.test.ts` |
 | M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `test_catalogue.py`, `test_checkout.py` |
-| M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. All ten tools were tried on the live server through the bridge that Claude Desktop uses, not yet in the app itself | `mcp.test.ts`, `mcp.live.test.ts` |
+| M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. Tried on the live server from Claude Desktop, and all ten tools with a test client | `mcp.test.ts`, `mcp.live.test.ts` |
 | M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Done and deployed. The "yes" is enforced in code. Understanding is measured by the [evals](#eval-results) | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
 | M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API, MCP and Genie | Done | `test_adversary.py`, `test_checkout.py`, `test_chat.py`, `genie.test.ts`, and over MCP in `mcp.live.test.ts` |
 | M6 | Eval script and results | Evals | Done: 40 sample intents and 12 longer conversations | [Eval results](#eval-results), `evals.test.ts` for the judge |
@@ -379,3 +379,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | Split sign-up into three pages on `/login`, and let visitors order through the chat | Asked for the pages, for the login button on the home page, and for Genie to collect the details in the chat when somebody orders without an account | The message typed on the home page got lost, because a second, empty chat replaced the first. Every test passed; trying it in a browser showed it. The progress bar of the sign-up pages also shared a style name with Genie's folded steps |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | Made the home page the beginning of a chat, drew the food wallpaper, and turned the sidebar into a strip that opens on hover | Asked for a real chat assistant on the first page, food doodles as in WhatsApp, and a sidebar of pictures only | The first wallpaper stood in visible rows, so it was drawn again, closer and less regular. Genie also claimed to search 120 restaurants, which is the number for all six cities together |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | Updated the live database, deployed the API and then the web app, and tried both as a visitor | Asked for the deployment, and entered the LLM keys in Vercel in person | The first upload failed, because it started from the wrong folder. Genie answered only after a second deployment, since a new key is not read by a version that is already running |
+| 2026-12-27 | Claude Code (Claude Opus 5.6) and Claude Desktop | Tested the live MCP server, first with a script and then from Claude Desktop | Ran the conversation in Claude Desktop, and gave the "yes" in person | The first setup command changed a settings file that the app no longer reads. Claude Desktop reported an order at 01:21 from a restaurant with the hours 10:00 to 23:00. The order is right by the rule of the dataset, but nothing told the assistant so |
