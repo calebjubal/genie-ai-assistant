@@ -1,0 +1,10 @@
+# Why: this repository is public and .env holds real keys.
+.env
+.env.*
+!.env.example
+
+node_modules/
+dist/
+
+# Local PGlite database
+.data/
