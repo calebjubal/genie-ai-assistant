@@ -381,9 +381,11 @@
               "type": "integer"
             },
             "is_open": {
+              "description": "Whether it takes orders now. Only this decides",
               "type": "boolean"
             },
             "open_hours": {
+              "description": "Usual hours, for information. They do not decide whether it takes orders",
               "type": "string"
             },
             "travel_minutes": {
@@ -575,9 +577,11 @@
               "type": "integer"
             },
             "is_open": {
+              "description": "Whether it takes orders now. Only this decides",
               "type": "boolean"
             },
             "open_hours": {
+              "description": "Usual hours, for information. They do not decide whether it takes orders",
               "type": "string"
             },
             "travel_minutes": {
