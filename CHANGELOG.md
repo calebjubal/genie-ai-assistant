@@ -13,6 +13,7 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - **Restaurants keep their opening hours (M2, M5).** Only `is_open` counted before, so Claude Desktop could order at 1:21 in the morning from a kitchen that closes at 23:00. Search, menus, suggestions, the cart, the preview and the order now all follow `open_hours`, in India time. Restaurants with `is_open: false` stay closed at every hour. An empty search says when the first restaurant opens. The live site runs with `OPENING_HOURS=false` until judging is over, so that it can be tested at any hour.
 
 ### Fixed
+- **Genie no longer waits for a model that has no quota left (M4).** Google allows 20 free requests a day for `gemini-3.8-flash`, and the live site used them up. Genie asked again every five minutes, and one message waited ten seconds for nothing. It now rests a model for as long as the provider says, and the two lite models that passed the evals answer first.
 - **An empty search speaks for Twiggy only (M2, M3).** It said "No restaurant in Bengaluru offers this", and Claude Desktop passed that on about chicken biryani. It is now "No restaurant on Twiggy in Bengaluru has this on its menu", and every assistant is told to say it that way.
 - **Assistants know that an order is accepted by itself (M3).** Claude Desktop told the user to check whether the restaurant accepts.
 - **The home page offers only what the city has (M4).** "Biryani for two" was the first button in Bengaluru, where no restaurant on Twiggy sells any, and samosas and burgers are sold in no city.

@@ -1,11 +1,11 @@
 /** Genie with a scripted stand-in for the model and for the API: what code guarantees, whatever a model does. */
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
-import { simulateReadableStream } from "ai";
+import { APICallError, simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { runTurn } from "@/genie/agent";
 import { allowedConfirmation, alreadyAsked, isPlainYes, keepCart, mayReplaceCart, ORDER_CART, saysNothing, startNewCart } from "@/genie/consent";
-import { modelsFor, type NamedModel } from "@/genie/models";
+import { modelsFor, restAfter, type NamedModel } from "@/genie/models";
 import { SIGNED_UP } from "@/genie/signup";
 import { usualOrders } from "@/genie/usual";
 import type { GenieMessage, Order } from "@/genie/types";
@@ -257,6 +257,7 @@ describe("switching models", () => {
     vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "k");
     vi.stubEnv("GROQ_API_KEY", "k");
     vi.stubEnv("OPENROUTER_API_KEY", "");
+    vi.stubEnv("GOOGLE_MODEL", "one");
     vi.stubEnv("LLM_FALLBACKS", "groq,openrouter");
     const names = (...args: Parameters<typeof modelsFor>) => modelsFor(...args).map((entry) => entry.name.split("/")[0]);
     expect(names()).toEqual(["google", "groq"]);
@@ -312,6 +313,34 @@ test("one key can cover several models, and a model that failed rests for a whil
   const second = await turn("hi", [], busy, calm);
   expect(second.facts).toMatchObject({ model: "calm", switched: true });
   expect((busy.model as MockLanguageModelV4).doStreamCalls).toHaveLength(1);
+});
+
+test("a model with no quota left rests for as long as its provider says", async () => {
+  const refused = (extra: object) => new APICallError({ message: "429", url: "", requestBodyValues: {}, statusCode: 429, ...extra });
+  const google = refused({ responseBody: '{"error":{"details":[{"retryDelay": "38325s"}]}}' });
+  const minutes = (error: unknown) => restAfter(error) / 60_000;
+  expect(minutes(google)).toBe(38325 / 60);
+  expect(minutes(refused({ responseHeaders: { "retry-after": "7200" } }))).toBe(120);
+  // A short wait, no wait, an unreadable one or another kind of error: five minutes, as before. Never more than a day.
+  for (const error of [refused({ responseBody: '{"retryDelay":"2s"}' }), refused({}), refused({ responseHeaders: { "retry-after": "soon" } }), new Error("slow")]) expect(minutes(error)).toBe(5);
+  expect(minutes(refused({ responseHeaders: { "retry-after": "9999999" } }))).toBe(24 * 60);
+
+  const full = scripted("full", [google]);
+  const calm = scripted("calm-too", [say("Hello")]);
+  const asked = () => (full.model as MockLanguageModelV4).doStreamCalls.length;
+  const start = Date.now();
+  const clock = vi.spyOn(Date, "now");
+  try {
+    await turn("hi", [], full, calm);
+    clock.mockReturnValue(start + 10 * 60 * 60_000);
+    await turn("hi", [], full, calm);
+    expect(asked()).toBe(1);
+    clock.mockReturnValue(start + 11 * 60 * 60_000);
+    await turn("hi", [], full, calm);
+    expect(asked()).toBe(2);
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 test("a dish is added once per message, even if a model repeats itself", async () => {
