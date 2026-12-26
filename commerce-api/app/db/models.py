@@ -33,7 +33,9 @@ class User(Base):
     diet: Mapped[str]
     allergens: Mapped[list[str]]
     city: Mapped[str]
+    # The one line that orders and assistants use. The parts are only kept to edit it again.
     address: Mapped[str]
+    address_parts: Mapped[dict[str, Any] | None]
     lat: Mapped[float]
     lng: Mapped[float]
     default_budget: Mapped[int | None]
