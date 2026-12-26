@@ -4,14 +4,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, test } from "vitest";
 import type { Profile } from "@/genie/types";
 import { addressIn, CENTRES, cityAt, readAddress, typedFrom } from "@/ui/address";
-import { dietWords, ProfileFields } from "@/ui/account";
+import { dietWords, ProfileFields, SignUp } from "@/ui/account";
 
 const saved = { name: "Asha", diet: "nonveg", allergens: ["peanut", "sesame"], city: "Chennai", address: "12 Mount Road", address_parts: null, budget: 500 } as Profile;
 
+const draw = (profile?: Profile) => renderToStaticMarkup(profile ? createElement(ProfileFields, { profile }) : createElement(SignUp, { onDone: () => {}, onLogIn: () => {} }));
+
 describe("the profile (M1)", () => {
   it.each([["changed", saved], ["signed up with", undefined]])("can be %s with address, diet, allergies and a default budget", (_, profile) => {
-    const html = renderToStaticMarkup(createElement(ProfileFields, { profile }));
-    for (const words of ["Delivery address", "Diet", "Veg", "Non-veg", "Jain", "Allergies", "Default budget"]) expect(html).toContain(words);
+    const html = draw(profile);
+    for (const words of ["address", "diet", "veg<", "non-veg", "jain", "allergies", "default budget"]) expect(html.toLowerCase()).toContain(words);
   });
 
   it("shows what is saved, also an allergy that is not in the list", () => {
@@ -22,13 +24,27 @@ describe("the profile (M1)", () => {
   });
 
   it("never names a diet by its code", () => expect(["veg", "nonveg", "jain", "eggetarian"].map(dietWords)).toEqual(["Veg", "Non-veg", "Jain", "Eggetarian"]));
+});
 
+describe("signing up in three pages", () => {
+  const pages = draw().split(/(?=<div class="step")/).slice(1);
+  const names = (html: string) => [...new Set([...html.matchAll(/ name="(\w+)"/g)].map(([, name]) => name))];
+
+  it("asks for the account, then the food, then the address", () => expect(pages.map(names)).toEqual([
+    ["name", "email", "password"], ["diet", "allergens", "other", "budget"], ["city", "flat", "area", "landmark"],
+  ]));
+  it("shows only the first page, and keeps the others in the form", () => expect(pages.map((page) => /^<div[^>]* hidden/.test(page))).toEqual([false, true, true]));
+
+  // The API refuses these. Without the same rule here, that would only show after the last page.
+  test.each([["name", "   ", false], ["name", "Asha", true], ["email", "asha@example", false], ["email", "asha@example.com", true]])("%s “%s” passes the first page: %s", (name, value, passes) => {
+    const pattern = pages[0]!.match(new RegExp(`<input[^>]*>`, "g"))!.find((input) => input.includes(`name="${name}"`))!.match(/pattern="([^"]+)"/)![1]!;
+    expect(new RegExp(`^(?:${pattern})$`, "v").test(value)).toBe(passes);
+  });
 });
 
 const parts = { flat: "4B, Lotus Heights", area: "12 Mount Road", landmark: "Opposite the SBI bank" };
 const home = { ...saved, address: "4B, Lotus Heights, 12 Mount Road", address_parts: parts };
 const typed = (flat: string, area: string) => ({ flat, area, landmark: "" });
-const draw = (profile?: Profile) => renderToStaticMarkup(createElement(ProfileFields, { profile }));
 
 describe("the address, asked as delivery apps do", () => {
   it("asks for the spot, the door, the street and a landmark, also while signing up", () => {

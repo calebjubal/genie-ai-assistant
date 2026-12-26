@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { rupees } from "@/genie/trace";
 import type { Cart, GenieMessage, Order, Profile } from "@/genie/types";
-import { dietWords, ProfileDialog, Welcome } from "./account";
+import { dietWords, ProfileDialog } from "./account";
 import { Chat } from "./chat";
 import { ConnectDialog } from "./connect";
 import { usualOrders } from "@/genie/usual";
 import { CartPanel, isActive, OrderPanel, PastOrders, useLiveOrder } from "./panels";
 import { messageOf, request, RequestError } from "./request";
 import { Icon, Sidebar, useMedia, useShape, type Model, type View } from "./sidebar";
+import { Landing } from "./welcome";
 
 type SavedMessage = Pick<GenieMessage, "id" | "role" | "parts"> & { model: string | null };
 type Talk = { id: string; saved: GenieMessage[] };
@@ -31,7 +32,7 @@ export function App() {
 
   if (problem) return <main className="notice"><p className="problem" role="alert">{problem}</p><button onClick={loadProfile}>Try again</button></main>;
   if (profile === "loading") return <main className="notice"><p className="quiet" role="status">Loading…</p></main>;
-  if (!profile) return <Welcome onDone={loadProfile} />;
+  if (!profile) return <Landing />;
   return <Table profile={profile} reloadProfile={loadProfile} />;
 }
 

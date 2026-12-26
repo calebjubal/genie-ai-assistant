@@ -37,8 +37,21 @@ details.card { display: block; } details.card > * + * { margin-top: .75rem; }
 
 h1 { display: flex; align-items: center; gap: .6rem; } h1 img { width: 2rem; height: 2rem; }
 .welcome { min-height: 100dvh; max-width: 64rem; margin: 0 auto; padding: 2.5rem 1.25rem; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 25rem); gap: 2.5rem 4rem; align-content: center; align-items: center; }
+.button { display: inline-flex; white-space: nowrap; align-items: center; justify-content: center; min-height: 2.5rem; padding: .45rem 1.1rem; border: 1px solid var(--edge); border-radius: var(--leaf); background: var(--card); color: var(--ink); font-weight: 600; text-decoration: none; } .button:hover { border-color: var(--ink); }
+.button.primary { background: var(--clover); border-color: var(--clover); color: var(--card); } .button.primary:hover { background: var(--deep); }
+/* The home page of a visitor. */
+.landing { min-height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); } .landing > header { grid-area: auto; display: flex; justify-content: space-between; padding: .75rem max(1.25rem, 50vw - 36rem); border-bottom: 3px solid var(--bark); } .landing header h1 { margin: 0; } .landing header .button:focus-visible { outline-color: var(--card); }
+.landing > main { display: grid; gap: 1.5rem; align-content: center; justify-items: center; width: min(100%, 42rem); margin: 0 auto; padding: 2rem 1.25rem; } .landing .promise { text-align: center; } .landing .scene { width: 100%; } .landing .how { display: grid; } .landing main .button { min-height: 3rem; padding-inline: 1.6rem; }
+.brand { justify-self: start; color: inherit; text-decoration: none; }
 .welcome > section { display: grid; gap: 1.25rem; } .promise { font: 600 clamp(2rem, 4.6vw, 3.1rem)/1.08 Georgia, "Iowan Old Style", serif; text-wrap: balance; }
-.welcome form { padding: 1.5rem; }
+.welcome form { padding: 1.5rem; } .welcome h2:focus { outline: none; }
+/* Signing up: three pages on one twig. The part behind you is grown. */
+.step { display: grid; gap: .75rem; } .step[hidden] { display: none; }
+.steps { list-style: none; margin: 0 0 .25rem; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); font-size: .85rem; color: var(--soft); }
+.steps li { position: relative; display: grid; justify-items: center; gap: .25rem; } .steps li + li::before { content: ""; position: absolute; top: .9rem; right: 50%; width: 100%; height: 3px; border-radius: 3px; background: var(--line); }
+.steps span { position: relative; z-index: 1; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 2px solid var(--edge); border-radius: .9rem .25rem; background: var(--card); font-weight: 600; }
+.steps :is(.now, .done) { color: var(--ink); font-weight: 600; } .steps .done + li::before { background: var(--bark); } .steps :is(.now, .done) span { background: var(--clover); border-color: var(--clover); color: var(--card); }
+.turn { display: flex; gap: .5rem; } .turn .primary { flex: 1; }
 .notice { min-height: 100dvh; display: grid; gap: 1rem; place-content: center; padding: 1.25rem; }
 .how { counter-reset: step; display: grid; gap: .6rem; color: var(--soft); } .how b { color: var(--ink); }
 .how li { counter-increment: step; padding-left: 1.75rem; position: relative; }
