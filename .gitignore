@@ -1,10 +1,28 @@
-# Why: this repository is public and .env holds real keys.
+# Secrets
 .env
 .env.*
 !.env.example
 
-node_modules/
-dist/
-
-# Local PGlite database
+# Local database
 .data/
+
+# Next.js and TypeScript
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
+# Python
+.venv/
+__pycache__/
+.*_cache/
+
+# Vercel project links
+.vercel/
+
+# The supplied dataset stays out of the repository
+/dishes.csv
+/dishes.json
+/intents.json
+/restaurants.csv
+/restaurants.json

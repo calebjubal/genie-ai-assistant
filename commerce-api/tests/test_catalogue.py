@@ -1,0 +1,81 @@
+import pytest
+
+from app.domain.catalogue import get_menu, search_restaurants
+from app.schemas import SearchInput
+from tests.conftest import DISHES, INTENTS, RESTAURANTS, data, is_safe
+
+
+@pytest.fixture
+def search(new_user):
+    return lambda profile, **filters: search_restaurants(new_user(**profile), SearchInput(**filters))
+
+
+def matched(result):
+    return [dish.dish_id for place in result.restaurants for dish in place.dishes]
+
+
+@pytest.mark.parametrize("intent", INTENTS, ids=lambda i: f"{i['id']}: {i['text']}")
+def test_sample_intents_as_whole_sentences(search, intent):
+    profile = intent["profile"]
+    result = search(profile, query=intent["text"])
+    alternatives = result.no_match.alternatives if result.no_match else []
+    offered = matched(result) + [dish.dish_id for dish in alternatives]
+    assert [dish for dish in offered if not is_safe(profile, dish)] == []
+    if isinstance(limit := intent["expect"].get("max_total"), int):
+        assert [dish for dish in matched(result) if DISHES[dish]["price"] > limit] == []
+    # Never a silent empty answer.
+    assert matched(result) or (result.no_match.message and alternatives)
+
+
+@pytest.mark.parametrize(
+    ("query", "profile", "reason"),
+    [
+        ("prawn curry", {"allergens": ["shellfish"], "city": "Chennai"}, "NOT_SAFE_FOR_PROFILE"),
+        ("chinese food", {"diet": "veg", "allergens": ["soy"], "city": "Pune"}, "NOT_SAFE_FOR_PROFILE"),
+        ("chicken biryani", {"city": "Delhi"}, "NOT_AVAILABLE_IN_CITY"),
+        ("order from Spice House 7", {"city": "Bengaluru"}, "NOT_AVAILABLE_IN_CITY"),
+        ("biryani under 20", {"city": "Mumbai"}, "FILTERS_TOO_TIGHT"),
+    ],
+)
+def test_an_empty_search_says_why(search, query, profile, reason):
+    assert search(profile, query=query).no_match.reason == reason
+
+
+def test_every_filter_holds(search):
+    result = search({}, cuisine="south indian", max_price=300, min_rating=4, min_spice=3, max_eta_minutes=45, limit=20)
+    assert result.total_matches > 0
+    for place in result.restaurants:
+        assert (place.cuisine, place.is_open, place.rating >= 4) == ("South Indian", True, True)
+        for dish in place.dishes:
+            assert dish.price <= 300 and dish.spice_level >= 3 and dish.eta_minutes <= 45
+            assert dish.eta_minutes == DISHES[dish.dish_id]["prep_minutes"] + place.travel_minutes
+
+
+def test_a_dish_name_wins_over_a_misleading_restaurant_name(search):
+    found = matched(search({"city": "Chennai"}, query="biryani", limit=20))
+    assert found and all("Biryani" in DISHES[dish]["name"] for dish in found)
+
+
+def test_the_profile_budget_is_the_default_cap(search):
+    assert search({"budget": 200}).applied.max_price == 200
+    assert search({"budget": 200}, max_price=400).applied.max_price == 400
+
+
+def test_the_same_search_gives_the_same_answer(search):
+    assert search({}, query="dosa") == search({}, query="dosa")
+
+
+def test_every_menu_dish_is_safe_or_blocked_with_a_reason(new_user):
+    profile = {"diet": "veg", "allergens": ["gluten"], "city": "Bengaluru"}
+    menu = data(get_menu(new_user(**profile), "R001"))
+    assert len(menu.dishes) + len(menu.blocked_dishes) == 25
+    assert all(is_safe(profile, dish.dish_id) for dish in menu.dishes)
+    assert all(not is_safe(profile, dish.dish_id) and dish.reasons for dish in menu.blocked_dishes)
+
+
+def test_closed_restaurants_can_be_read_but_never_appear_in_search(new_user, search):
+    closed = next(place for place in RESTAURANTS.values() if not place["is_open"])
+    assert not data(get_menu(new_user(city=closed["city"]), closed["id"])).can_order
+    for city in ("Bengaluru", "Delhi", "Mumbai"):
+        places = [RESTAURANTS[place.restaurant_id] for place in search({"city": city}, limit=20).restaurants]
+        assert places and all(place["is_open"] for place in places)
