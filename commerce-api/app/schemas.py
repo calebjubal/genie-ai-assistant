@@ -323,8 +323,8 @@ class RestaurantView(RestaurantRef):
     rating: float
     price_band: int
     # Why both are explained: an assistant saw "10:00-23:00" at one in the morning and reported a bug.
-    is_open: bool = Field(description="Whether it takes orders now. Only this decides")
-    open_hours: str = Field(description="Usual hours, for information. They do not decide whether it takes orders")
+    is_open: bool = Field(description="Whether it takes orders right now. Always right, whatever open_hours says")
+    open_hours: str = Field(description="Usual hours, in India time. is_open decides whether it takes orders now")
     travel_minutes: int
 
 
@@ -403,7 +403,7 @@ class Suggestion(DishView):
 class SuggestionsView(BaseModel):
     moment: Moment
     goes_with_cart: bool = Field(description="True: from the cart's restaurant. False: first ideas for an empty cart")
-    suggestions: list[Suggestion] = Field(description="Best first. May be empty")
+    suggestions: list[Suggestion] = Field(description="Best first. Empty if nothing fits or nothing is open")
 
 
 class CartLine(BaseModel):

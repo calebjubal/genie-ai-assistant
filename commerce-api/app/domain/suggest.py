@@ -11,11 +11,12 @@ can be is what the same kitchen really sells: a vada with a dosa, rice with a cu
 from sqlalchemy import select
 
 from app.db.models import CartItem, Dish, Restaurant
+from app.domain import moment
 from app.domain.catalogue import Option, base_name, describe_dish, load_eater
 from app.domain.context import Ctx
 from app.domain.eta import order_eta, travel_minutes
 from app.domain.moment import local_time, part_of_day, weather_in
-from app.domain.policy import dish_problems, rupees
+from app.domain.policy import dish_problems, rupees, takes_orders
 from app.schemas import Moment, PartOfDay, RestaurantRef, Sky, Suggestion, SuggestionsInput, SuggestionsView
 
 MOST = 3
@@ -118,13 +119,14 @@ def get_suggestions(ctx: Ctx, asked: SuggestionsInput) -> SuggestionsView:
         cart = db.execute(
             select(Dish, CartItem.quantity).join(CartItem).where(CartItem.user_id == ctx.user_id).order_by(Dish.id)
         ).all()
-        query = select(Dish, Restaurant).join(Restaurant).where(Restaurant.city == eater.city, Restaurant.is_open)
+        query = select(Dish, Restaurant).join(Restaurant).where(Restaurant.city == eater.city)
         if cart:
             # An order comes from one restaurant, so a side from anywhere else would empty the cart.
             query = query.where(Restaurant.id == cart[0][0].restaurant_id)
         rows = db.execute(query).all()
 
     now = ctx.now()
+    at = moment.kitchen_time(now)
     part, weather = part_of_day(now), weather_in(eater.city)
     in_cart = [base_name(dish.name) for dish, _ in cart]
     total = sum(dish.price * quantity for dish, quantity in cart)
@@ -133,7 +135,7 @@ def get_suggestions(ctx: Ctx, asked: SuggestionsInput) -> SuggestionsView:
     ranked: list[tuple[tuple[float, ...], str, Option, list[str]]] = []
     for dish, place in rows:
         name = base_name(dish.name)
-        if name not in _DISHES or dish_problems(eater, dish):
+        if name not in _DISHES or not takes_orders(place, at) or dish_problems(eater, dish):
             continue
         because = _reasons(name, part, weather.sky if weather else None)
         score = len(because)

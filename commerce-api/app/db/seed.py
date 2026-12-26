@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel, Field, TypeAdapter
 from sqlalchemy.dialects.postgresql import insert
 
 from app.db.models import Base, Dish, Restaurant
@@ -26,7 +26,7 @@ class RestaurantRow(BaseModel):
     lat: float
     lng: float
     rating: float
-    open_hours: str
+    open_hours: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$")
     is_open: bool
     price_band: int
 

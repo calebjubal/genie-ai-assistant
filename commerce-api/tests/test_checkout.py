@@ -1,6 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import UTC, datetime, time
 from threading import Barrier
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import update
@@ -11,9 +13,11 @@ from app.domain.audit import read_audit
 from app.domain.cart import add_to_cart, update_cart_item, view_cart
 from app.domain.checkout import place_order, preview_order
 from app.domain.orders import cancel_order, list_orders, track_order
+from app.domain.policy import takes_orders
 from app.domain.users import update_profile
 from app.schemas import AddItemInput, PreviewInput, ProfilePatch, UpdateItemInput
-from tests.conftest import Clock, code, data, find_dish
+from app.settings import Settings
+from tests.conftest import RESTAURANTS, Clock, code, data, find_dish, is_open_at
 
 # A ₹343 veg dish with no allergens at R001 in Bengaluru.
 DISH = "D0001"
@@ -307,3 +311,84 @@ def test_nothing_but_a_confirmed_yes_creates_an_order(with_cart, new_user):
     assert orders() == 1
     assert code(place_order(ctx, good)) == "CONFIRMATION_USED"
     assert orders() == 1
+
+
+def india(hour, minute=0, second=0):
+    """A clock that shows this time in India, which is five and a half hours ahead."""
+    clock = Clock(datetime(2026, 12, 22, tzinfo=UTC))
+    clock.forward(hours=hour - 5.5, minutes=minute, seconds=second)
+    return clock
+
+
+# R001 in Bengaluru opens 10:00-23:00, R020 in Mumbai 18:00-02:00.
+LATE = find_dish(lambda d, r: r["id"] == "R020")
+
+
+class TestOpeningHours:
+    @pytest.mark.parametrize(
+        ("dish", "city", "time", "answer"),
+        [
+            (DISH, "Bengaluru", (9, 59, 59), "RESTAURANT_CLOSED"),
+            (DISH, "Bengaluru", (10,), "ok"),
+            (DISH, "Bengaluru", (22, 59, 59), "ok"),
+            (DISH, "Bengaluru", (23,), "RESTAURANT_CLOSED"),
+            (LATE, "Mumbai", (17, 59, 59), "RESTAURANT_CLOSED"),
+            (LATE, "Mumbai", (18,), "ok"),
+            (LATE, "Mumbai", (0, 30), "ok"),
+            (LATE, "Mumbai", (1, 59, 59), "ok"),
+            (LATE, "Mumbai", (2,), "RESTAURANT_CLOSED"),
+        ],
+    )
+    def test_to_the_second(self, new_user, dish, city, time, answer):
+        assert code(add(new_user(india(*time), city=city), dish)) == answer
+
+    def test_every_restaurant_at_every_hour(self):
+        for place in RESTAURANTS.values():
+            for minutes in range(0, 24 * 60, 30):
+                open_now = takes_orders(SimpleNamespace(**place), time(minutes // 60, minutes % 60))
+                assert open_now == is_open_at(place, minutes), (place["id"], minutes)
+                assert not (open_now and 2 * 60 <= minutes < 10 * 60), "nobody cooks between 2 and 10"
+
+    def test_closed_for_good_stays_closed_at_every_hour(self, new_user):
+        closed = find_dish(lambda d, r: not r["is_open"] and r["city"] == "Bengaluru")
+        for hour in range(24):
+            refused = add(new_user(india(hour)), closed)
+            assert code(refused) == "RESTAURANT_CLOSED" and "from" not in refused.message
+
+    def test_a_preview_from_before_closing_cannot_be_placed_after_it(self, with_cart):
+        clock = india(22, 55)
+        ctx = with_cart(clock=clock)
+        confirmation = data(preview(ctx)).confirmation_id
+        clock.forward(minutes=6)
+        refused = place_order(ctx, confirmation)
+        assert code(refused) == "RESTAURANT_CLOSED" and "from 10:00 to 23:00" in refused.message
+        assert code(preview(ctx)) == "RESTAURANT_CLOSED"
+        assert list_orders(ctx) == []
+        # The cart is kept for the morning, and says why it has to wait.
+        shown = view_cart(ctx)
+        assert shown.items and "is closed now" in shown.warnings[0]
+        clock.forward(hours=11)
+        assert order_now(ctx).status == "PLACED"
+
+    def test_the_second_yes_of_a_large_order_cannot_come_after_closing(self, with_cart):
+        clock = india(22, 55)
+        ctx = with_cart(6, clock=clock, budget=5000)
+        first = data(place_order(ctx, data(preview(ctx)).confirmation_id))
+        assert first.status == "needs_second_confirmation"
+        clock.forward(minutes=6)
+        assert code(place_order(ctx, first.confirmation_id)) == "RESTAURANT_CLOSED"
+
+    def test_an_order_from_before_closing_is_still_tracked_and_cancelled(self, with_cart):
+        clock = india(22, 59, 58)
+        ctx = with_cart(clock=clock)
+        order = order_now(ctx)
+        clock.forward(seconds=4)
+        assert data(track_order(ctx, order.order_id)).status == "PLACED"
+        assert data(cancel_order(ctx, order.order_id)).status == "CANCELLED"
+
+    def test_can_be_switched_off_for_evals_and_is_on_otherwise(self, new_user, settings):
+        assert Settings.model_fields["opening_hours"].default is True
+        settings(OPENING_HOURS="false")
+        assert code(add(new_user(india(3)))) == "ok"
+        closed = find_dish(lambda d, r: not r["is_open"] and r["city"] == "Bengaluru")
+        assert code(add(new_user(india(12)), closed)) == "RESTAURANT_CLOSED"
