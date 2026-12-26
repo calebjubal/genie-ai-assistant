@@ -69,6 +69,15 @@ class TestAccounts:
         statuses = [new_client().post("/api/auth/login", json=guess).status_code for _ in range(22)]
         assert statuses[:10] == [401] * 10 and 429 in statuses
 
+    def test_spoken_messages_need_a_login_and_are_counted_for_each_user(self, new_client):
+        assert new_client().post("/api/chat/recordings").status_code == 401
+        talkative, other = new_client(), new_client()
+        for client in (talkative, other):
+            assert client.post("/api/auth/guest", json={"city": "Pune"}).status_code == 201
+        statuses = [talkative.post("/api/chat/recordings").status_code for _ in range(22)]
+        assert statuses[:10] == [200] * 10 and 429 in statuses
+        assert other.post("/api/chat/recordings").status_code == 200
+
     def test_a_user_without_a_password_cannot_be_logged_into(self, sessions):
         create_user(sessions, EvalProfile.model_validate(PROFILE), name="Eval user")
         assert isinstance(log_in(sessions, "", ""), Refusal)

@@ -29,6 +29,7 @@ def say(ctx, text, conversation_id=None):
         ("my friend is allergic to sesame", ["sesame"]),
         ("peanut and soy allergy here", ["peanut", "soy"]),
         ("mujhe moongphali se allergy hai", ["peanut"]),
+        ("Mujhe mungfali se allergy hai.", ["peanut"]),
         ("lactose intolerant", ["dairy"]),
         ("I can't eat eggs", ["egg"]),
         ("spicy dosa under 300, no peanuts", ["peanut"]),
