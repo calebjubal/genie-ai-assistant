@@ -7,6 +7,7 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 ## Unreleased
 
 ### Added
+- **Voice ordering (bonus).** Press "Talk" and speak, also in Hinglish. Genie answers aloud, reads the order summary from the preview, and listens again. A spoken yes has the same rules as a typed one, and is withdrawn if anything after it was not understood. The peanut allergy is now also found in the spellings speech recognition uses, such as "mungfali".
 - **How to connect Claude Desktop (M3).** The README has the settings to copy. Claude Desktop placed an order on the live server with them.
 
 ### Changed

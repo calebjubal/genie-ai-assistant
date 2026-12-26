@@ -83,8 +83,20 @@ The chat shows which model answered. Automatic switching is off during evals, so
 |---|---|---|
 | Steps per message | 10, and the last must be an answer | A model that loops still ends with a sentence |
 | Messages | 20 a minute for each user, and five new visitors a minute from one address | One user cannot use up the model quota |
+| Spoken messages | 10 a minute for each user, up to 20 seconds each | The speech service takes few recordings a day |
 | Waiting for the first word | 10 seconds with a backup, 30 without | A stuck provider should cost seconds, not the conversation |
 | History | The last 20 messages | Enough for "swap the paneer", without paying for old ones |
+
+## Voice
+
+Voice is a second way in and out of the same agent. Nothing about ordering is decided here.
+
+1. The browser finds where somebody speaks and sends only that, as a WAV file (`web/src/ui/voice/ear.ts`).
+2. `/genie/voice` lets Groq's Whisper write it down and rejects doubtful words (`web/src/genie/hear.ts`). A short style text makes Whisper write Hinglish in Latin letters. The API needs those to find an allergy.
+3. The words go into the outbox like typed ones, and from there to Genie. Genie is told that its answer will be heard, so it names two dishes at most.
+4. The browser reads the answer aloud, and the order summary straight from the preview (`aloud.ts`). Then it listens again.
+
+Why not one model that hears and speaks: the tools, the "yes" in code and the evals all work on text. What keeps a misheard word from ordering is in [SAFETY.md](SAFETY.md#a-spoken-yes).
 
 ## Memory
 
