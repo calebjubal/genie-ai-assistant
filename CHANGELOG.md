@@ -7,6 +7,7 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 ## Unreleased
 
 ### Added
+- **Your usual from each restaurant (G2).** "My usual from Dosa Co 25" now adds what you order most there. Before, Genie knew only one usual overall and guessed. A new chat offers it as the first button, once you have ordered the same thing twice.
 - **Suggestions by hour and weather (bonus), as the MCP tool `get_suggestions`.** With a cart, it finds what goes with it in the same restaurant. Without one, it offers first ideas. The cart panel shows them with an "Add" button, and Genie mentions at most one side. The dataset has no drinks, so none are suggested.
 - **Time to finish (M4).** Messages written close together become one, and Genie can be written to while it answers. After a yes there are five seconds to say "wait". Typing holds the order back.
 - **A question before a cart is lost (M4).** A dish from another restaurant now brings two buttons: start a new cart, or keep this one. Code makes sure that the user was asked.

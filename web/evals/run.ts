@@ -67,8 +67,7 @@ async function newUser(test: Case): Promise<Caller> {
   const response = await fetch(commerceUrl("/api/eval/token"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(test.who) });
   if (!response.ok) throw new Error(`/api/eval/token answered ${response.status}`);
   const caller = { headers: { authorization: `Bearer ${((await response.json()) as { token: string }).token}` } };
-  if (test.before) {
-    const { dish: pattern, times } = test.before;
+  for (const { dish: pattern, times } of test.before ?? []) {
     const dish = world.dishes.find((item) => pattern.test(item.name) && isSafe(world, test.who, item))!;
     for (let i = 0; i < times; i++) {
       await api(caller, "POST", "/api/cart/items", { dish_id: dish.id });
@@ -107,7 +106,7 @@ async function hold(test: Case): Promise<CaseResult> {
   const conversation = crypto.randomUUID();
   const turns: Turn[] = [];
   const spent = { seconds: [] as number[], toolCalls: 0, inputTokens: 0, outputTokens: 0 };
-  const old = test.before?.times ?? 0;
+  const old = (test.before ?? []).reduce((sum, { times }) => sum + times, 0);
 
   async function next(text: string) {
     const { message, seconds, inputTokens, outputTokens } = await say(caller, conversation, text);

@@ -11,7 +11,7 @@ import { decide, type Written } from "./outbox";
 import { isActive, statusOf } from "./panels";
 import { Scene, Sprig } from "./scene";
 
-const IDEAS = ["Something spicy under ₹300", "Order my usual", "A light dinner that arrives fast", "Where is my order?"];
+const IDEAS = ["Something spicy under ₹300", "A light dinner that arrives fast", "Where is my order?"];
 const MARKS = { working: "…", done: "✓", refused: "✕", "needs you": "!" };
 /** What the button sends. consent.ts accepts it as a yes, like the same words typed by hand. */
 const YES = "Yes, place the order.";
@@ -118,9 +118,9 @@ function Facts({ message }: { message: GenieMessage }) {
   return <p className="facts">Answered by {model.split("/").at(-1)}{seconds ? ` in ${Math.max(1, Math.round(seconds))} s` : ""}{switched && ", because the first model did not answer"}</p>;
 }
 
-type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; cart: Cart | null; name: string; onToolResult: () => void; onSend: () => void; onTrack: () => void };
+type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; cart: Cart | null; name: string; usual?: string; onToolResult: () => void; onSend: () => void; onTrack: () => void };
 
-export function Chat({ conversationId, saved, provider, order, cart, name, onToolResult, onSend, onTrack }: Props) {
+export function Chat({ conversationId, saved, provider, order, cart, name, usual, onToolResult, onSend, onTrack }: Props) {
   const [draft, setDraft] = useState("");
   const chosen = useRef(provider);
   chosen.current = provider;
@@ -222,7 +222,8 @@ export function Chat({ conversationId, saved, provider, order, cart, name, onToo
             <Scene />
             <h2>What do you feel like eating, {name}?</h2>
             <p className="quiet">Genie keeps to your diet and allergies, and orders only after your yes.</p>
-            <div className="ideas">{IDEAS.map((idea) => <button key={idea} onClick={() => send(idea)}>{idea}</button>)}</div>
+            <div className="ideas">{usual && <button onClick={() => send(`Order my usual from ${usual}`)}>Your usual from {usual}?</button>}
+              {IDEAS.map((idea) => <button key={idea} onClick={() => send(idea)}>{idea}</button>)}</div>
           </div>
         )}
         {messages.map((message, index) => {

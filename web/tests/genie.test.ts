@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { runTurn } from "@/genie/agent";
 import { allowedConfirmation, alreadyAsked, isPlainYes, keepCart, mayReplaceCart, ORDER_CART, saysNothing, startNewCart } from "@/genie/consent";
 import { modelsFor, type NamedModel } from "@/genie/models";
-import { usualOrder } from "@/genie/prompt";
+import { usualOrders } from "@/genie/usual";
 import type { GenieMessage, Order } from "@/genie/types";
 
 const caller = { headers: { cookie: "twiggy_session=x", "x-twiggy-channel": "genie" } };
@@ -251,10 +251,16 @@ test("a clarifying question is recognised, so that Genie asks only once", () => 
 });
 
 test("the usual is what was ordered most often, not what was cancelled", () => {
-  const order = (dish_id: string, status = "DELIVERED") => ({ status, restaurant: { name: "R" }, items: [{ dish_id, name: dish_id, quantity: 1 }] }) as Order;
-  expect(usualOrder([order("A"), order("B"), order("B"), order("C", "CANCELLED"), order("C", "CANCELLED"), order("C", "CANCELLED")])).toMatchObject({ times_ordered: 2, items: [{ dish_id: "B" }] });
-  expect(usualOrder([order("A"), order("B")])?.items[0]?.dish_id).toBe("A");
-  expect(usualOrder([])).toBeNull();
+  const order = (dish_id: string, status = "DELIVERED", place = "R") => ({ status, restaurant: { restaurant_id: place, name: place }, items: [{ dish_id, name: dish_id, quantity: 1 }] }) as Order;
+  expect(usualOrders([order("A"), order("B"), order("B"), order("C", "CANCELLED"), order("C", "CANCELLED"), order("C", "CANCELLED")])).toMatchObject([{ times_ordered: 2, items: [{ dish_id: "B" }] }]);
+  expect(usualOrders([order("A"), order("B")])[0]?.items[0]?.dish_id).toBe("A");
+  expect(usualOrders([])).toEqual([]);
+});
+
+test("every restaurant has its own usual, and the biggest habit comes first", () => {
+  const order = (place: string, ...dishes: string[]) => ({ status: "DELIVERED", restaurant: { restaurant_id: place, name: place }, items: dishes.map((dish_id) => ({ dish_id, name: dish_id, quantity: 1 })) }) as Order;
+  const usuals = usualOrders([order("Meghana's", "biryani"), order("Dosa Co", "dosa", "vada"), order("Meghana's", "kebab"), order("Dosa Co", "vada", "dosa"), order("Meghana's", "kebab"), order("Dosa Co", "dosa", "vada")]);
+  expect(usuals.map(({ restaurant, items, times_ordered }) => [restaurant, items.map((item) => item.dish_id).join("+"), times_ordered])).toEqual([["Dosa Co", "dosa+vada", 3], ["Meghana's", "kebab", 2]]);
 });
 
 test("one key can cover several models, and a model that failed rests for a while", async () => {

@@ -1,6 +1,7 @@
 /** What Genie's model is told. Nothing here is a safety rule: those are in the API and in consent.ts. */
 import { instructions as toolRules } from "../mcp/tools";
 import type { Cart, Order, Profile } from "./types";
+import { usualOrders } from "./usual";
 
 export type Situation = { profile: Profile; cart: Cart; orders: Order[]; mayPlace: boolean; alreadyAsked: boolean; mustAsk: boolean };
 
@@ -16,7 +17,7 @@ Ask or act:
 While ordering:
 - When the user asks you to order or add something, search and add the best match yourself. When they only ask what there is, suggest up to three dishes with prices and let them choose.
 - "The paneer", "that one" and "it" mean things in the cart or in this conversation. To swap a dish, find the new one first, then remove the old one and add the new one.
-- "My usual" is the usual order below. Add exactly that. If there is none, say so.
+- "My usual" is the first of the usual orders below. "My usual from" a restaurant is the one of that restaurant. Add exactly those dishes and quantities, without searching. If times_ordered is 1, say that it is what they had last time. If there is none, say so and offer something from there.
 - A price such as "under 300" is a limit for each dish: use it when searching. Pass max_total only if the user limits the whole order, as in "300 in total" or "for the three of us under 900". The usual budget below is never a max_total.
 - The quantity the user asked for is theirs. Never change it to fit a limit: tell them the total and let them decide.
 - Pass every allergy mentioned in chat as avoid_allergens. If it comes up when the cart is already filled, look with view_cart: it marks what is no longer safe. Replace only that. Never add a dish again that is already there, because that doubles it.
@@ -33,25 +34,11 @@ Style: one to three short sentences, no headings or tables. Prices as ₹120. Ne
 
 const line = (item: { name: string; quantity: number; dish_id: string }) => ({ dish_id: item.dish_id, name: item.name, quantity: item.quantity });
 
-/** The combination ordered most often, or the newest of those that tie. Needs two orders of the same thing to be a habit. */
-export function usualOrder(orders: Order[]) {
-  const counts = new Map<string, { times: number; order: Order }>();
-  // Newest first, as the API returns them.
-  for (const order of orders) {
-    if (order.status === "CANCELLED") continue;
-    const key = order.items.map((item) => `${item.dish_id}x${item.quantity}`).sort().join();
-    const seen = counts.get(key);
-    counts.set(key, { times: (seen?.times ?? 0) + 1, order: seen?.order ?? order });
-  }
-  const best = [...counts.values()].reduce<{ times: number; order: Order } | null>((a, b) => (a && a.times >= b.times ? a : b), null);
-  return best && { restaurant: best.order.restaurant.name, items: best.order.items.map(line), times_ordered: best.times };
-}
-
 export function instructionsFor({ profile, cart, orders, mayPlace, alreadyAsked, mustAsk }: Situation): string {
   const facts = {
     user: { diet: profile.diet, allergens: profile.allergens, city: profile.city, usual_budget: profile.budget },
     cart: { restaurant: cart.restaurant?.name ?? null, items: cart.items.map(line), total: cart.total, avoiding_allergens: cart.avoiding_allergens },
-    usual_order: usualOrder(orders),
+    usual_orders: usualOrders(orders).slice(0, 5),
     recent_orders: orders.slice(0, 3).map((order) => ({ order_id: order.order_id, status: order.status, restaurant: order.restaurant.name, items: order.items.map(line) })),
   };
   const now = [

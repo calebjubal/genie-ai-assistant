@@ -6,6 +6,7 @@ import type { Cart, GenieMessage, Order, Profile } from "@/genie/types";
 import { ProfileDialog, Welcome } from "./account";
 import { Chat } from "./chat";
 import { ConnectDialog } from "./connect";
+import { usualOrders, type Usual } from "@/genie/usual";
 import { AssistantsPanel, CartPanel, isActive, OrderPanel, useLiveOrder } from "./panels";
 import { messageOf, request, RequestError } from "./request";
 
@@ -38,6 +39,7 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
   const [talk, setTalk] = useState<Talk | null>(null);
   const [cart, setCart] = useState<Cart | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
+  const [habit, setHabit] = useState<Usual | undefined>();
   const [intact, setIntact] = useState<boolean | null>(null);
   const [models, setModels] = useState<Model[] | null>(null);
   const [provider, setProvider] = useState<string>();
@@ -50,7 +52,7 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
   const refresh = useCallback(() => {
     // Each part may fail on its own. The next tool call or a return to this window tries again.
     void request<Cart>("/api/cart").then(setCart, console.warn);
-    void request<Order[]>("/api/orders").then((orders) => setOrderId(orders[0]?.order_id ?? null), console.warn);
+    void request<Order[]>("/api/orders").then((orders) => { setOrderId(orders[0]?.order_id ?? null); setHabit(usualOrders(orders)[0]); }, console.warn);
     void request<{ intact: boolean }>("/api/audit").then((audit) => setIntact(audit.intact), console.warn);
   }, []);
 
@@ -105,7 +107,7 @@ function Table({ profile, reloadProfile }: { profile: Profile; reloadProfile: ()
       </header>
       {editing && <ProfileDialog profile={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); void reloadProfile(); refresh(); }} />}
       {connecting && <ConnectDialog onClose={() => setConnecting(false)} />}
-      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} cart={cart} name={profile.name} onToolResult={refresh} onSend={() => setAside(false)} onTrack={() => setAside(true)} /> : <section className="chat" aria-busy />}
+      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} cart={cart} name={profile.name} usual={habit && habit.times_ordered > 1 ? habit.restaurant : undefined} onToolResult={refresh} onSend={() => setAside(false)} onTrack={() => setAside(true)} /> : <section className="chat" aria-busy />}
       <aside id="aside" aria-label="Cart and orders">
         {models?.length === 0 && <p className="problem" role="alert">Genie has no LLM key yet. Add one to web/.env and restart.</p>}
         {/* Food on its way comes first. Afterwards the next cart matters more. */}

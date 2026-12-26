@@ -79,7 +79,7 @@ Open http://localhost:3000 and create an account, or use a [test login](#test-lo
 | `uv run alembic revision --autogenerate -m "..."` | `commerce-api` | Create a migration after changing `app/db/models.py` |
 | `npm test` and `npm run typecheck` | `web` | Web tests, Genie's included, and types. Needs no running API and no LLM key |
 | `npm run test:live` | `web` | 30 checks over MCP against a running Twiggy, as the hidden tests would. `TWIGGY_URL` picks the address, and the default is http://localhost:3000 |
-| `npm run eval` | `web` | Hold 52 real conversations and score them. Needs a running Commerce API and an LLM key. `--model` picks the model, `--rpm` keeps to a quota, `--resume` continues a stopped run |
+| `npm run eval` | `web` | Hold 53 real conversations and score them. Needs a running Commerce API and an LLM key. `--model` picks the model, `--rpm` keeps to a quota, `--resume` continues a stopped run |
 | `npm run eval:report` | `web` | Write the saved results into this file |
 | `uv run python -m scripts.export_tool_schemas` | `commerce-api` | Update the MCP tool types after changing `app/schemas.py`. A test fails if this is forgotten |
 
@@ -237,7 +237,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 | Id | Feature | Status | Proof |
 |---|---|---|---|
 | G1 | Streaming replies with a readable tool trace | Done, not deployed yet | `genie-route.test.ts` |
-| G2 | "Your usual" from past orders | Done, not deployed yet. Tried by hand with a real model | `genie.test.ts` |
+| G2 | "Your usual" from past orders, also "my usual from Dosa Co 25" | Done, not deployed yet. Checked with a real model | `genie.test.ts`, evals `usual` and `usual-from-place` |
 | G3 | Live order tracking in the chat | Done, not deployed yet. The page was checked by hand | `test_http.py` for the stream |
 | G3 | Simulated rider on a map that follows and zooms in, with an optional home pin | Done, not deployed yet. The Google map, traffic, address search and pin were checked by hand with a free Demo Key. A live site needs a regular key | `test_trip.py`, `trip.test.ts`, `camera.test.ts` |
 
@@ -285,6 +285,8 @@ Nothing failed.
 Two lines were added to the instructions after these runs, on 2026-12-25. The usual budget is not a limit for the whole order, because `gemini-3.1-flash-lite` had failed "make it two" that way. And old summaries must not be repeated. Six of the longer conversations were held again that day and passed, four of them before the budget line was added. The full run has not been repeated.
 
 More changed later that day: the suggestions tool, the question for an empty wish, and the question before a cart is replaced. Eleven of the twelve longer conversations and eight sample intents were then held with `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` or `gemini-3-flash-preview`. On the way, models searched for "something nice" instead of asking, asked twice instead of choosing, and doubled a dish after a late allergy. Each case passed on its last run, with no broken rule. The judge now also notices a doubled dish.
+
+A 53rd conversation, `usual-from-place`, was added on 2026-12-26. It and `usual` passed with `gemini-3.1-flash-lite`. The full set was not repeated, so the table above still counts 52.
 
 The method, and why results are split by intent type, is in [ARCHITECTURE.md](ARCHITECTURE.md#evals).
 
@@ -348,3 +350,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-25 | Claude Code (Claude Opus 5.6) | Added suggestions by hour and weather, a question before a cart is replaced, a pause before messages and orders, and tool names in the chat | Asked for each of these, for the suggestions to be an MCP tool, and for sides that the store really sells | The model called three tools at once, so the suggestion looked at a cart that was still empty; calls now run in order. With the new tool at hand, models stopped asking about "something nice". Two wordings did not help, so code now decides when to ask |
 | 2026-12-26 | Claude Code (Claude Opus 5.6) | Restyled Genie in clover green around a growing twig, and redrew the logo | Chose clover green and the twig, and kept the earlier warm off-white as the second colour | The first version also turned the background green, which was changed back. The words in the menu had become invisible, white on white, and were found by opening every window once |
 | 2026-12-26 | Claude Code (Claude Opus 5.6) | Compared the tracking pages of Swiggy, Zomato, Zepto, Blinkit and EatSure, then made the map follow the rider and zoom in, and drew the order tracker as a branch | Asked for the zoom, then for steps instead of a constant movement, named the five apps, and chose the brown branch and brown as the third colour | The map stopped following by itself, because the code mistook its own zoom for the user's. Watching a real ride showed it. The first version with steps took so long for each one that the map still never rested; a log of its movements showed that. Little is published about how these apps zoom, so the rules are ours |
+| 2026-12-26 | Claude Code (Claude Opus 5.6) | Checked G1 to G3 against the brief and gave every restaurant its own "usual" | Asked whether all three were complete, with the wording of the brief | Genie knew one usual overall. Asked for the usual from another restaurant, it looked for the wrong dish there and offered a dearer one. The new eval passed that at first by luck, so it now compares the exact dish |
