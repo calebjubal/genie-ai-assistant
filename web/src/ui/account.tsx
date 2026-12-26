@@ -2,6 +2,7 @@
 /** Sign-up, login and the profile (M1). The rules for each field are in the API, which also words the errors. */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Profile } from "@/genie/types";
+import type { Known } from "@/genie/signup";
 import { AddressFields, readAddress } from "./address";
 import { openDialog } from "./dialog";
 import { Field } from "./field";
@@ -16,21 +17,22 @@ const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shell
 const NameField = ({ saved }: { saved?: string }) => <Field label="Name"><input name="name" required pattern=".*\S.*" title="your name" maxLength={80} autoComplete="given-name" defaultValue={saved} /></Field>;
 
 /** What Genie keeps to: diet, allergies and a default budget (M1). */
-function FoodFields({ profile }: { profile?: Profile }) {
-  const other = profile?.allergens.filter((name) => !ALLERGENS.includes(name)).join(", ");
+function FoodFields({ profile }: { profile?: Partial<Pick<Profile, "diet" | "allergens" | "budget">> }) {
+  const other = profile?.allergens?.filter((name) => !ALLERGENS.includes(name)).join(", ");
   return (
     <>
       <fieldset>
         <legend>Diet</legend>
+        {/* Nothing is chosen for a new user. Somebody who skips a wrong guess would get wrong dishes (M5). */}
         <div className="checks">
-          {DIETS.map(([value, words]) => <label key={value}><input type="radio" name="diet" value={value} defaultChecked={value === (profile?.diet ?? "veg")} />{words}</label>)}
+          {DIETS.map(([value, words]) => <label key={value}><input type="radio" name="diet" value={value} required defaultChecked={value === profile?.diet} />{words}</label>)}
         </div>
       </fieldset>
       <fieldset>
         <legend>Allergies</legend>
         <div className="checks">
           {ALLERGENS.map((name) => (
-            <label key={name}><input type="checkbox" name="allergens" value={name} defaultChecked={profile?.allergens.includes(name)} />{name.replace("_", " ")}</label>
+            <label key={name}><input type="checkbox" name="allergens" value={name} defaultChecked={profile?.allergens?.includes(name)} />{name.replace("_", " ")}</label>
           ))}
         </div>
         <Field label="Other allergies, separated by commas"><input name="other" maxLength={200} placeholder="sesame, mustard" defaultValue={other} aria-describedby="other-note" /></Field>
@@ -91,13 +93,16 @@ function useForm(run: (form: FormData) => Promise<void>) {
 
 const STEPS = ["Account", "Food", "Address"];
 
+/** What a visitor has told Genie already. It is filled in, and they check it. */
+export type Start = Known & { city?: string; allergens?: string[] };
+
 /**
  * Signing up in three short pages. The account is created after the last one, in one request.
  *
  * Why not after the first: an account without a diet and allergies would let Genie suggest
  * dishes that nobody has checked for this person (M5).
  */
-export function SignUp({ onDone, onLogIn }: { onDone: () => void; onLogIn: () => void }) {
+export function SignUp({ start, onDone, onLogIn }: { start?: Start; onDone: () => void; onLogIn: () => void }) {
   const [step, setStep] = useState(0);
   const title = useRef<HTMLHeadingElement>(null);
   const shown = useRef(step);
@@ -130,18 +135,19 @@ export function SignUp({ onDone, onLogIn }: { onDone: () => void; onLogIn: () =>
   return (
     <form onSubmit={next} noValidate className="card">
       <h2 ref={title} tabIndex={-1}>Create an account<span className="unseen">, step {step + 1} of {STEPS.length}: {STEPS[step]}</span></h2>
-      <ol className="steps" aria-hidden="true">{STEPS.map((name, number) => <li key={name} className={number < step ? "done" : number === step ? "now" : ""}><span>{number < step ? "✓" : number + 1}</span>{name}</li>)}</ol>
+      <ol className="stages" aria-hidden="true">{STEPS.map((name, number) => <li key={name} className={number < step ? "done" : number === step ? "now" : ""}><span>{number < step ? "✓" : number + 1}</span>{name}</li>)}</ol>
       {problem}
       <div {...page(0)}>
-        <NameField />
-        <Field label="Email"><input name="email" type="email" required maxLength={200} pattern="[^@\s]+@[^@\s]+\.[^@\s]+" title="an address like asha@example.com" autoComplete="email" /></Field>
+        <NameField saved={start?.name} />
+        <Field label="Email"><input name="email" type="email" required defaultValue={start?.email} maxLength={200} pattern="[^@\s]+@[^@\s]+\.[^@\s]+" title="an address like asha@example.com" autoComplete="email" /></Field>
         <Field label="Password (10 characters or more)"><input name="password" type="password" required pattern=".{10,}" title="10 characters or more" maxLength={200} autoComplete="new-password" /></Field>
+        {start && <small className="quiet">This form goes straight to Twiggy. Genie never sees your password.</small>}
       </div>
       <div {...page(1)}>
         <p className="quiet">Genie and every connected assistant keep to this. You can change it later.</p>
-        <FoodFields />
+        <FoodFields profile={start} />
       </div>
-      <div {...page(2)}><AddressFields /></div>
+      <div {...page(2)}><AddressFields start={start} /></div>
       <div className="turn">
         {step > 0 && <button type="button" onClick={() => { clear(); setStep(step - 1); }}>Back</button>}
         <button className="primary" disabled={busy}>{step === STEPS.length - 1 ? "Create account" : "Next"}</button>
@@ -151,10 +157,10 @@ export function SignUp({ onDone, onLogIn }: { onDone: () => void; onLogIn: () =>
   );
 }
 
-export function LogIn({ onDone, onSignUp }: { onDone: () => void; onSignUp: () => void }) {
+export function LogIn({ onDone, onSignUp }: { onDone: (cartKept: boolean) => void; onSignUp: () => void }) {
   const { submit, busy, problem } = useForm(async (form) => {
-    await request("/api/auth/login", "POST", { email: form.get("email"), password: form.get("password") });
-    onDone();
+    const { cart_kept } = await request<{ cart_kept: boolean }>("/api/auth/login", "POST", { email: form.get("email"), password: form.get("password") });
+    onDone(cart_kept);
   });
   return (
     <form onSubmit={submit} className="card">

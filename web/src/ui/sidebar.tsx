@@ -88,9 +88,10 @@ export function Sidebar({ shape, narrow, view, onView, inCart, arriving, profile
         {narrow && place("chat", "Chat")}
         {place("cart", "Cart", inCart > 0 && <b className="count">{inCart}<span className="unseen"> in it</span></b>)}
         {place("orders", "Orders", arriving !== null && <b className="count">{arriving}<span aria-hidden>m</span><span className="unseen"> minutes left</span></b>)}
-        {phone && <li><button popoverTarget="account"><Icon name="profile" /><span>Profile</span></button></li>}
+        {phone && !profile.is_guest && <li><button popoverTarget="account"><Icon name="profile" /><span>Profile</span></button></li>}
       </ul>
-      {phone ? (
+      {/* A visitor has no profile, no assistants and nothing to log out of. "Log in" is at the top of the page. */}
+      {phone ? !profile.is_guest && (
         // A native popover: Escape and a tap outside close it, with no code of ours. The entries only hide
         // it: opening a dialog already closes it, and a toggle would open it again on top.
         <div id="account" className="sheet" popover="auto" aria-label="Your account">
@@ -102,11 +103,11 @@ export function Sidebar({ shape, narrow, view, onView, inCart, arriving, profile
         </div>
       ) : (
         <ul className="own">
-          <li><button onClick={onConnect}><Icon name="connect" /><span>{shape === "full" ? "Connect an assistant" : "Assistants"}</span></button></li>
+          {!profile.is_guest && <li><button onClick={onConnect}><Icon name="connect" /><span>{shape === "full" ? "Connect an assistant" : "Assistants"}</span></button></li>}
           {/* The real menu lies unseen over the row, so it works like any other menu. */}
           {models.length > 1 && <li><label title={chosen?.label}><Icon name="model" /><span>Model{shape === "full" && <small>{chosen?.label}</small>}</span>{picker}</label></li>}
-          <li><button onClick={onProfile}><Icon name="profile" /><span>Profile{shape === "full" && <small>{profile.name}, {profile.city}</small>}</span></button></li>
-          <li><button onClick={onLogOut}><Icon name="logout" /><span>Log out</span></button></li>
+          {!profile.is_guest && <li><button onClick={onProfile}><Icon name="profile" /><span>Profile{shape === "full" && <small>{profile.name}, {profile.city}</small>}</span></button></li>}
+          {!profile.is_guest && <li><button onClick={onLogOut}><Icon name="logout" /><span>Log out</span></button></li>}
         </ul>
       )}
     </nav>

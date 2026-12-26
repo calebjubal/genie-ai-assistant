@@ -41,16 +41,23 @@ h1 { display: flex; align-items: center; gap: .6rem; } h1 img { width: 2rem; hei
 .button.primary { background: var(--clover); border-color: var(--clover); color: var(--card); } .button.primary:hover { background: var(--deep); }
 /* The home page of a visitor. */
 .landing { min-height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); } .landing > header { grid-area: auto; display: flex; justify-content: space-between; padding: .75rem max(1.25rem, 50vw - 36rem); border-bottom: 3px solid var(--bark); } .landing header h1 { margin: 0; } .landing header .button:focus-visible { outline-color: var(--card); }
-.landing > main { display: grid; gap: 1.5rem; align-content: center; justify-items: center; width: min(100%, 42rem); margin: 0 auto; padding: 2rem 1.25rem; } .landing .promise { text-align: center; } .landing .scene { width: 100%; } .landing .how { display: grid; } .landing main .button { min-height: 3rem; padding-inline: 1.6rem; }
+.landing > main { display: grid; gap: 1.5rem; align-content: center; justify-items: center; width: min(100%, 42rem); margin: 0 auto; padding: 2rem 1.25rem; } .landing .promise { text-align: center; } .landing .scene { width: 100%; } .landing .how { display: grid; }
+.start { width: 100%; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem; } .start :is(input, select, button) { min-height: 3rem; border-radius: 10px; } .start .primary { border-radius: var(--leaf); padding-inline: 1.4rem; } .start > p { grid-column: 1 / -1; }
+.landing .ideas { width: 100%; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); } .landing main > p a { color: var(--clover); white-space: nowrap; }
+@media (max-width: 640px) { .start { grid-template-columns: minmax(0, 1fr) auto; } .start select { grid-column: 1 / -1; } }
+/* A visitor in the chat: the city can be changed, and "Log in" stays at the top right. */
+.rules.visitor { mask: none; } .rules.visitor::after { display: none; } .rules .city { padding: 0; border: 0; background: none; } .rules select { min-height: 2rem; padding: .1rem .5rem; border-radius: 999px; font-size: inherit; }
+.rules .log-in { margin-left: auto; padding: 0; border: 0; background: none; } .rules .button { min-height: 2.2rem; padding: .2rem 1rem; font-size: .95rem; }
+.sign-up { max-width: 32rem; } .sign-up form { padding: 1.1rem; } .sign-up h2:focus { outline: none; }
 .brand { justify-self: start; color: inherit; text-decoration: none; }
 .welcome > section { display: grid; gap: 1.25rem; } .promise { font: 600 clamp(2rem, 4.6vw, 3.1rem)/1.08 Georgia, "Iowan Old Style", serif; text-wrap: balance; }
 .welcome form { padding: 1.5rem; } .welcome h2:focus { outline: none; }
 /* Signing up: three pages on one twig. The part behind you is grown. */
 .step { display: grid; gap: .75rem; } .step[hidden] { display: none; }
-.steps { list-style: none; margin: 0 0 .25rem; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); font-size: .85rem; color: var(--soft); }
-.steps li { position: relative; display: grid; justify-items: center; gap: .25rem; } .steps li + li::before { content: ""; position: absolute; top: .9rem; right: 50%; width: 100%; height: 3px; border-radius: 3px; background: var(--line); }
-.steps span { position: relative; z-index: 1; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 2px solid var(--edge); border-radius: .9rem .25rem; background: var(--card); font-weight: 600; }
-.steps :is(.now, .done) { color: var(--ink); font-weight: 600; } .steps .done + li::before { background: var(--bark); } .steps :is(.now, .done) span { background: var(--clover); border-color: var(--clover); color: var(--card); }
+.stages { list-style: none; margin: 0 0 .25rem; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); font-size: .85rem; color: var(--soft); }
+.stages li { position: relative; display: grid; justify-items: center; gap: .25rem; } .stages li + li::before { content: ""; position: absolute; top: .9rem; right: 50%; width: 100%; height: 3px; border-radius: 3px; background: var(--line); }
+.stages span { position: relative; z-index: 1; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 2px solid var(--edge); border-radius: .9rem .25rem; background: var(--card); font-weight: 600; }
+.stages :is(.now, .done) { color: var(--ink); font-weight: 600; } .stages .done + li::before { background: var(--bark); } .stages :is(.now, .done) span { background: var(--clover); border-color: var(--clover); color: var(--card); }
 .turn { display: flex; gap: .5rem; } .turn .primary { flex: 1; }
 .notice { min-height: 100dvh; display: grid; gap: 1rem; place-content: center; padding: 1.25rem; }
 .how { counter-reset: step; display: grid; gap: .6rem; color: var(--soft); } .how b { color: var(--ink); }

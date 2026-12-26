@@ -20,7 +20,7 @@ export const CENTRES: Record<string, Point> = {
   Bengaluru: { lat: 12.968, lng: 77.587 }, Mumbai: { lat: 19.059, lng: 72.878 }, Delhi: { lat: 28.622, lng: 77.215 },
   Hyderabad: { lat: 17.389, lng: 78.48 }, Chennai: { lat: 13.069, lng: 80.275 }, Pune: { lat: 18.512, lng: 73.874 },
 };
-const CITIES = Object.keys(CENTRES);
+export const CITIES = Object.keys(CENTRES);
 /** A little less than the API allows, because the two measure distance slightly differently. */
 const REACH = 39_500;
 /** Laptops often guess from the network and are kilometres off. Such a guess may show an area, but not set a home. */
@@ -54,9 +54,10 @@ export function readAddress(form: FormData): { city: string; address_parts?: Add
   };
 }
 
-export function AddressFields({ profile }: { profile?: Profile }) {
-  const [city, setCity] = useState(profile?.city ?? "Bengaluru");
-  const [typed, setTyped] = useState(() => typedFrom(profile));
+/** `profile` is what is saved. `start` is only a first guess for a new account, from what a visitor wrote. */
+export function AddressFields({ profile, start }: { profile?: Profile; start?: { city?: string } & Partial<Typed> }) {
+  const [city, setCity] = useState(profile?.city ?? start?.city ?? "Bengaluru");
+  const [typed, setTyped] = useState(() => (start ? { flat: start.flat ?? "", area: start.area ?? "", landmark: start.landmark ?? "" } : typedFrom(profile)));
   const [pin, setPin] = useState<Point | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [noMap, setNoMap] = useState(!hasMapKey);
