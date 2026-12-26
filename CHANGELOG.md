@@ -10,6 +10,9 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - **How to connect Claude Desktop (M3).** The README has the settings to copy. Claude Desktop placed an order on the live server with them.
 
 ### Fixed
+- **An empty search speaks for Twiggy only (M2, M3).** It said "No restaurant in Bengaluru offers this", and Claude Desktop passed that on about chicken biryani. It is now "No restaurant on Twiggy in Bengaluru has this on its menu", and every assistant is told to say it that way.
+- **Assistants know that an order is accepted by itself (M3).** Claude Desktop told the user to check whether the restaurant accepts.
+- **The home page offers only what the city has (M4).** "Biryani for two" was the first button in Bengaluru, where no restaurant on Twiggy sells any, and samosas and burgers are sold in no city.
 - **Assistants no longer mistake the printed hours for a rule (M3).** The dataset decides with `is_open`, but the tools sent the hours along without a word about them. The server now explains both.
 
 ## Genie goes live: 2026-12-27
