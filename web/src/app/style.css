@@ -62,20 +62,45 @@ dialog { margin: auto; width: min(38rem, calc(100vw - 1.5rem)); max-height: calc
 .profile h2 { font-size: 1.5rem; } .profile .map { height: 13rem; }
 .end-of-form { position: sticky; bottom: 0; justify-content: flex-end; background: var(--paper); border-top: 1px solid var(--line); margin-inline: -1.5rem; padding: .75rem 1.5rem; }
 
-.page { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(18rem, 27vw, 25rem); }
-header { grid-column: 1 / -1; min-width: 0; display: flex; gap: .5rem 1.25rem; align-items: center; padding: .6rem max(var(--side), env(safe-area-inset-right)) .6rem max(var(--side), env(safe-area-inset-left)); background: var(--deep); color: var(--card); border-bottom: 3px solid var(--bark); }
-/* Only the bar itself is dark. The menu is a child of it, and keeps the colours of the page. */
-header > .buttons button { background: none; border-color: #8fc7a3; } header > .buttons button:hover { border-color: var(--card); background: var(--clover); } header > .buttons :focus-visible { outline-color: var(--card); }
-header h1, header button { white-space: nowrap; } header .buttons { flex-wrap: nowrap; }
-.rules { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: .35rem; font-size: .85rem; color: #dcf0de; }
-.rules li { border: 1px solid #3f7d5b; border-radius: 999px; padding: .1rem .65rem; white-space: nowrap; } .rules .ok { color: #a9ecbf; } .rules .refused { color: #ffc9c1; }
-#menu { position: fixed; inset: 3.9rem var(--side) auto auto; width: min(17rem, calc(100vw - 2 * var(--side))); max-height: calc(100dvh - 4.5rem); overflow-y: auto; background: var(--card); color: var(--ink); border: 1px solid var(--ink); border-radius: 10px; padding: .75rem; gap: .6rem; } #menu:popover-open { display: grid; }
-aside { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 1rem; display: grid; gap: 1rem; align-content: start; border-left: 1px solid var(--line); }
+.page { height: 100dvh; display: grid; grid-template: "brand rules rules" auto "brand chat aside" auto "side chat aside" minmax(0, 1fr) / 15rem minmax(0, 1fr) clamp(18rem, 27vw, 25rem); }
+.page[data-shape="rail"] { grid-template-columns: 5.25rem minmax(0, 1fr) clamp(18rem, 27vw, 25rem); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The sidebar and the logo above it are one dark piece. Its shape comes from sidebar.tsx: "full" on a
+   laptop, "rail" on a tablet or by choice, "bar" at the bottom of a phone. Every shape has words. */
+header, .side { background: var(--deep); color: #dcf0de; } header { grid-area: brand; } .side { grid-area: side; margin-top: -1px; }
+.page:not([data-shape="bar"]) :is(header, .side) { border-right: 3px solid var(--bark); padding-left: env(safe-area-inset-left); }
+header { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .9rem .5rem; align-items: center; } header h1 { color: var(--card); white-space: nowrap; margin-left: .9rem; font-size: 1.2rem; }
+.side { display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; overflow-y: auto; scrollbar-width: none; padding-block: .75rem max(.75rem, env(safe-area-inset-bottom)); }
+.icon { width: 1.4rem; height: 1.4rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.side ul { display: grid; gap: .2rem; padding-inline: .6rem; } .side .own { border-top: 1px solid #3f7d5b; padding-top: .75rem; }
+:is(.side li, .sheet) > :is(button, label) { position: relative; display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 2.75rem; padding: .35rem .75rem; border: 0; border-radius: var(--leaf); background: none; text-align: left; cursor: pointer; }
+.side li > :is(button, label) > span:not(.unseen) { min-width: 0; } .side small { display: block; font-size: .8rem; line-height: 1.3; color: #a9d6b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side li > :is(button, label):hover { background: #14603a; } .side li > button[aria-current] { background: var(--tint); color: var(--deep); font-weight: 600; }
+.side li select { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; } .side li label:focus-within { outline: 3px solid var(--card); outline-offset: -3px; } .side li option { color: var(--ink); }
+.side li > button:focus-visible, header button:focus-visible { outline-color: var(--card); outline-offset: -3px; }
+.count { margin-left: auto; padding: .05rem .5rem; border-radius: 999px; background: #a9ecbf; color: var(--deep); font: 600 .8rem/1.4 var(--mono); } [aria-current] > .count { background: var(--deep); color: var(--card); }
+header { padding-top: .75rem; } header button { display: flex; align-items: center; gap: .5rem; white-space: nowrap; }
+.fold { border: 0; background: none; padding: .4rem; margin-right: .5rem; } .fold:hover { background: #14603a; }
+.new-chat { grid-column: 1 / -1; margin-inline: .6rem; min-height: 2.75rem; border-color: #8fc7a3; background: none; border-radius: var(--leaf); font-weight: 600; } .new-chat:hover:not(:disabled) { background: var(--clover); border-color: var(--card); }
+
+/* A rail keeps a short word under every picture: a picture alone would be a guess. */
+[data-shape="rail"] header { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: .5rem; } [data-shape="rail"] h1 { margin: 0; } [data-shape="rail"] h1 span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } [data-shape="rail"] .fold { margin: 0; }
+[data-shape="rail"] .side ul { padding-inline: .35rem; } [data-shape="rail"] .new-chat { margin-inline: .35rem; justify-self: stretch; border-radius: var(--leaf); }
+[data-shape="rail"] :is(.side li > *, .new-chat) { flex-direction: column; justify-content: center; gap: .15rem; min-height: 3.4rem; padding: .35rem .1rem; font-size: .75rem; line-height: 1.2; text-align: center; }
+:is([data-shape="rail"], [data-shape="bar"]) .side .count { position: absolute; top: .1rem; right: .1rem; margin: 0; white-space: nowrap; padding: 0 .35rem; font-size: .7rem; }
+
+.rules { grid-area: rules; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: .85rem; color: var(--soft); padding: .7rem max(var(--side), env(safe-area-inset-right)) .7rem var(--side); border-bottom: 1px solid var(--line); }
+.rules li { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: .1rem .65rem; white-space: nowrap; }
+aside { grid-area: aside; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 1rem; display: grid; gap: 1rem; align-content: start; border-left: 1px solid var(--line); }
 .items { display: grid; gap: .8rem; } .items li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .3rem 1rem; }
 .stepper { display: inline-flex; align-items: center; justify-self: start; border: 1px solid var(--edge); border-radius: 999px; } .stepper button { border: 0; background: none; min-height: 2.25rem; width: 2.5rem; padding: 0; border-radius: 999px; font-size: 1.15rem; line-height: 1; } .stepper output { min-width: 1.5rem; text-align: center; font-weight: 600; }
 .total { display: flex; justify-content: space-between; gap: 1rem; }
 .items em { display: block; font-size: .85rem; } .total { border-top: 1px solid var(--line); padding-top: .5rem; font-weight: 600; }
 summary { cursor: pointer; } summary::marker { color: var(--bark); }
+
+.past-orders { display: grid; } .past-orders li { display: grid; gap: .3rem; padding-block: .75rem; } .past-orders li + li { border-top: 1px solid var(--line); } .past-orders li:last-child { padding-bottom: 0; }
+.past-orders li > p { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3rem 1rem; } .past-orders .quiet { font-size: .9rem; } .past-orders button { min-height: 2.25rem; padding-block: .3rem; } .past-orders .buttons p { flex: 1 1 100%; }
 
 /* A brown branch that comes to life with the order: a step still to come is a bud on a pale piece of
    branch, a reached one a leaf, and the newest is the clover. The words and times say the same. */
@@ -105,7 +130,7 @@ details .timeline { margin-top: .6rem; }
 .near .on-map.home::before { content: ""; position: absolute; width: 2.75rem; height: 2.75rem; margin: -1.375rem; border: 3px solid var(--clover); border-radius: 50%; }
 @media (prefers-reduced-motion: no-preference) { .near .ring, .near .on-map.home::before { animation: ring 1.6s ease-out infinite; } @keyframes ring { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } } }
 
-.chat { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+.chat { grid-area: chat; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
 /* The box below keeps the same gutter as the scrollbar above it. Otherwise their right edges differ. */
 .messages, .dock { padding-inline: var(--column); scrollbar-width: thin; scrollbar-gutter: stable; }
 .messages { overflow-y: auto; overscroll-behavior: contain; padding-block: 1.5rem; display: flex; flex-direction: column-reverse; }
@@ -148,35 +173,44 @@ article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } 
 .composer { display: flex; gap: .5rem; }
 .composer textarea { flex: 1; border-radius: 10px; padding-block: .6rem; resize: none; field-sizing: content; max-height: 9rem; }
 
-/* One column: the chat, or the cart and the map in its place. The message box stays in both, so
+/* One column: the chat, the cart or the orders, in turn. The message box stays in all three, so
    nothing is ever below a long conversation. The hidden view keeps its size and its scroll position. */
-.to-aside, .new-chat-entry { display: none; } .count { margin-left: .45rem; padding: .05rem .45rem; border-radius: 999px; background: var(--card); color: var(--deep); font: 600 .8rem/1.4 var(--mono); }
 @media (max-width: 860px) {
-  .page { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
-  .chat { grid-area: 2 / 1 / 4 / 2; grid-template-rows: subgrid; }
-  aside { grid-area: 2 / 1; visibility: hidden; border-left: 0; padding: 1rem var(--side); grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); align-items: start; }
-  .show-aside aside { visibility: visible; }  .show-aside .messages { visibility: hidden; }
-  .to-aside { display: inline-block; } .new-chat { display: none; } .new-chat-entry { display: block; }
+  .page, .page[data-shape="rail"] { grid-template: "brand rules" auto "brand main" auto "side main" minmax(0, 1fr) "side dock" auto / 5.25rem minmax(0, 1fr); }
+  .page[data-shape="bar"] { grid-template: "brand" auto "rules" auto "main" minmax(0, 1fr) "dock" auto "side" auto / minmax(0, 1fr); }
+  .chat { grid-row: main / dock; grid-column: main; grid-template-rows: subgrid; } .messages { grid-row: 1 / -2; } .dock { grid-row: -2 / -1; }
+  aside { grid-area: main; visibility: hidden; border-left: 0; padding: 1rem var(--side); grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); align-items: start; }
+  .page:not([data-view="chat"]) aside { visibility: visible; } .page:not([data-view="chat"]) .messages { visibility: hidden; }
   /* The rules slide sideways, and fade out where there are more of them. */
   .rules { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; mask: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); } .rules::after { content: ""; flex: 0 0 1.5rem; }
   .dishes li { grid-template-columns: 1rem minmax(0, 1fr) auto; } .dishes li > div { grid-row: span 2; } .dishes li > .figure { text-align: right; } .dishes button { grid-column: 3; }
   .welcome { grid-template-columns: minmax(0, 1fr); max-width: 34rem; padding-block: 1.5rem; align-content: start; } .how { display: none; }
   summary { min-height: 2rem; align-content: center; } .welcome.new .scene { display: none; }
   .on-way { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .3rem 0; border: 0; border-radius: 0; background: none; text-align: left; font-size: .9rem; } .on-way img { width: 2rem; height: 2rem; } .on-way b { margin-left: auto; color: var(--clover); white-space: nowrap; }
-  .show-aside .on-way { display: none; }
+  [data-view="orders"] .on-way { display: none; }
 }
+/* A phone: everything to press often is at the bottom, where the thumb is. */
 @media (max-width: 640px) {
   :root { --side: 1rem; }
-  header { flex-wrap: wrap; gap: .5rem; } header h1 { flex: 1; font-size: 1.1rem; gap: .45rem; } header button { padding-inline: .65rem; }
-  .rules { order: 3; flex: 0 0 calc(100% + 2 * var(--side)); margin-inline: calc(-1 * var(--side)); padding-inline: var(--side); }
+  header { padding: .5rem var(--side); border-bottom: 3px solid var(--bark); } header h1 { margin: 0; font-size: 1.1rem; gap: .45rem; } .new-chat { grid-column: auto; margin: 0; min-height: 2.5rem; padding-inline: .7rem; }
+  .rules { padding-block: .45rem; }
+  .side { overflow: visible; padding-block: .25rem max(.25rem, env(safe-area-inset-bottom)); border-top: 3px solid var(--bark); } .side ul { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-inline: .25rem; }
+  .side li > button { flex-direction: column; justify-content: center; gap: .1rem; min-height: 3.25rem; padding: .2rem; font-size: .78rem; line-height: 1.2; } .dock { padding-bottom: .75rem; }
+  .sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: 85dvh; overflow-y: auto; border: 0; border-top: 3px solid var(--bark); border-radius: 1.1rem 1.1rem 0 0; background: var(--card); color: var(--ink); padding: 1rem .75rem max(1rem, env(safe-area-inset-bottom)); } .sheet::backdrop { background: rgb(10 45 27 / .5); }
+  .sheet p { padding: 0 .75rem .75rem; margin-bottom: .5rem; border-bottom: 1px solid var(--line); } .sheet p > * { display: block; } .sheet > :is(button, label) { min-height: 3rem; } .sheet select { width: auto; min-width: 0; flex: 1; } .sheet .icon { color: var(--clover); }
   .messages { padding-block: 1rem; } .user { max-width: 88%; } .empty h2 { font-size: 1.6rem; }
   dialog { padding-inline: 1.1rem; } .end-of-form { margin-inline: -1.1rem; padding-inline: 1.1rem; }
 }
+/* The keyboard is open: the bar makes room for the conversation. It is a rule about height and not about
+   the message box having the focus, or the bar would come back and move "Send" away from the finger. */
+@media (max-width: 640px) and (max-height: 500px) { .page > .side { display: none; } }
 @media (max-width: 345px) { header h1 img { display: none; } .pair { grid-template-columns: minmax(0, 1fr); } }
 /* A phone on its side: every line of height goes to the conversation. */
 @media (max-height: 480px) {
-  header { padding-block: .3rem; } .dock { padding-block: .4rem; } .messages { padding-block: .75rem; }
+  .rules { padding-block: .3rem; } .dock { padding-block: .4rem; } .messages { padding-block: .75rem; }
   .messages .scene { display: none; } .empty h2 { font-size: 1.4rem; }
+  [data-shape="rail"] h1 { display: none; } [data-shape="rail"] header { padding-top: .35rem; } [data-shape="rail"] :is(.side li > *, .new-chat) { min-height: 2.5rem; padding-block: .1rem; font-size: .7rem; gap: 0; } [data-shape="rail"] .icon { width: 1.1rem; height: 1.1rem; }
+  .page > .side { gap: .35rem; padding-block: .25rem; } .side .own { padding-top: .25rem; }
 }
 @media (max-height: 480px) and (min-width: 600px) {
   .welcome { grid-template-columns: minmax(0, 1fr) minmax(0, 22rem); max-width: 56rem; padding-block: 1rem; } .welcome .scene { display: none; }
