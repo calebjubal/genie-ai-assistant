@@ -200,7 +200,21 @@ npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport 
 
 For the deployed server, use https://web-ebon-two-32.vercel.app in place of http://localhost:3000, also when creating the token.
 
-Tested with the official TypeScript and Python clients and with MCP Inspector. Not yet tried in a desktop assistant.
+Claude Desktop reads servers like this one through [mcp-remote](https://www.npmjs.com/package/mcp-remote), a small bridge that needs Node.js. Open Settings, Developer, Edit Config, add this, then quit the app completely and open it again:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote@0.19.1", "https://web-ebon-two-32.vercel.app/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
+      "env": { "TWIGGY_AUTH": "Bearer <token>" }
+    }
+  }
+}
+```
+
+Tested with the official TypeScript and Python clients and with MCP Inspector. On 2026-12-27 a new user on the live server used all ten tools through that bridge: two orders, one cancelled, and seven refusals that must happen. The app itself has not been tried yet.
 
 A signed-in user can also create one with `POST /api/tokens`, and `DELETE /api/tokens` disconnects every assistant at once.
 
@@ -235,7 +249,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 |---|---|---|---|---|
 | M1 | Sign up, log in, profile with address, diet, allergens and default budget, per-user carts and orders | API, Genie | Done and deployed | `test_http.py`, `test_checkout.py`, `test_address.py`, `test_guests.py`, `account.test.ts`, `signup.test.ts` |
 | M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `test_catalogue.py`, `test_checkout.py` |
-| M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. Still to be tried in a desktop assistant | `mcp.test.ts`, `mcp.live.test.ts` |
+| M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. All ten tools were tried on the live server through the bridge that Claude Desktop uses, not yet in the app itself | `mcp.test.ts`, `mcp.live.test.ts` |
 | M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Done and deployed. The "yes" is enforced in code. Understanding is measured by the [evals](#eval-results) | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
 | M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API, MCP and Genie | Done | `test_adversary.py`, `test_checkout.py`, `test_chat.py`, `genie.test.ts`, and over MCP in `mcp.live.test.ts` |
 | M6 | Eval script and results | Evals | Done: 40 sample intents and 12 longer conversations | [Eval results](#eval-results), `evals.test.ts` for the judge |
