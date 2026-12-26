@@ -1,4 +1,5 @@
 /** One readable line for each tool call (G1), written from the tool's real answer and not by the model. */
+import { SIGN_UP, wordsFor, type Known } from "./signup";
 import type { Cart, Order, Preview, Suggestions, ToolCall } from "./types";
 
 type Line = { verdict: "working" | "done" | "refused" | "needs you"; text: string };
@@ -16,6 +17,7 @@ const WORKING: Record<string, string> = {
   place_order: "Placing the order",
   track_order: "Looking up the order",
   cancel_order: "Cancelling the order",
+  [SIGN_UP]: "Opening the sign-up form",
 };
 
 /** Ids are long. The start is enough to recognise one in two places. */
@@ -38,6 +40,8 @@ function search(input: Record<string, unknown>, output: any): string {
 
 export function describe({ tool, input, output }: ToolCall): Line {
   if (!output) return { verdict: "working", text: `${WORKING[tool] ?? tool}…` };
+  // Nothing is wrong with the order. It only waits for the visitor.
+  if (output.error?.code === "ACCOUNT_NEEDED") return { verdict: "needs you", text: "The order can be placed once you have an account" };
   if (output.error) return { verdict: "refused", text: output.error.message };
   const done = (text: string): Line => ({ verdict: "done", text });
   const cart = output as unknown as Cart;
@@ -70,6 +74,10 @@ export function describe({ tool, input, output }: ToolCall): Line {
       return done(`The order is ${STATUS_WORDS[order.status].toLowerCase()}`);
     case "cancel_order":
       return done("Cancelled the order");
+    case SIGN_UP: {
+      const known = wordsFor(output.known as Known);
+      return { verdict: "needs you", text: `Opened the sign-up form${known.length ? ` with your ${known.join(", ")}` : ""}` };
+    }
     default:
       return done(tool);
   }

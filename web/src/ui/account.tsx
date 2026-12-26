@@ -1,39 +1,64 @@
 "use client";
 /** Sign-up, login and the profile (M1). The rules for each field are in the API, which also words the errors. */
-import { useState, type FormEvent, type ReactNode } from "react";
-import type { Point, Profile } from "@/genie/types";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { Profile } from "@/genie/types";
+import type { Known } from "@/genie/signup";
+import { AddressFields, readAddress } from "./address";
 import { openDialog } from "./dialog";
-import { hasMapKey, PinMap } from "./map";
-import { messageOf, request } from "./request";
-import { Scene } from "./scene";
+import { Field } from "./field";
+import { messageOf, request, RequestError } from "./request";
 
-const DIETS = [["veg", "Vegetarian"], ["jain", "Jain"], ["eggetarian", "Eggetarian"], ["nonveg", "Everything"]] as const;
-const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
+const DIETS = [["veg", "Veg"], ["nonveg", "Non-veg"], ["jain", "Jain"], ["eggetarian", "Eggetarian"]] as const;
+/** The names of the brief (M1), and not the API's codes. */
+export const dietWords = (diet: string) => DIETS.find(([value]) => value === diet)?.[1] ?? diet;
 const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
 
-const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}</label>;
+/** The API trims a name, so one of spaces only would be refused three pages later. */
+const NameField = ({ saved }: { saved?: string }) => <Field label="Name"><input name="name" required pattern=".*\S.*" title="your name" maxLength={80} autoComplete="given-name" defaultValue={saved} /></Field>;
 
-function ProfileFields({ profile }: { profile?: Profile }) {
-  const other = profile?.allergens.filter((name) => !ALLERGENS.includes(name)).join(", ");
+/** What Genie keeps to: diet, allergies and a default budget (M1). */
+function FoodFields({ profile }: { profile?: Partial<Pick<Profile, "diet" | "allergens" | "budget">> }) {
+  const other = profile?.allergens?.filter((name) => !ALLERGENS.includes(name)).join(", ");
   return (
     <>
-      <Field label="Name"><input name="name" required maxLength={80} autoComplete="given-name" defaultValue={profile?.name} /></Field>
-      <div className="pair">
-        <Field label="Diet"><select name="diet" defaultValue={profile?.diet ?? "veg"}>{DIETS.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></Field>
-        <Field label="City"><select name="city" defaultValue={profile?.city ?? "Bengaluru"}>{CITIES.map((city) => <option key={city}>{city}</option>)}</select></Field>
-      </div>
+      <fieldset>
+        <legend>Diet</legend>
+        {/* Nothing is chosen for a new user. Somebody who skips a wrong guess would get wrong dishes (M5). */}
+        <div className="checks">
+          {DIETS.map(([value, words]) => <label key={value}><input type="radio" name="diet" value={value} required defaultChecked={value === profile?.diet} />{words}</label>)}
+        </div>
+      </fieldset>
       <fieldset>
         <legend>Allergies</legend>
         <div className="checks">
           {ALLERGENS.map((name) => (
-            <label key={name}><input type="checkbox" name="allergens" value={name} defaultChecked={profile?.allergens.includes(name)} />{name.replace("_", " ")}</label>
+            <label key={name}><input type="checkbox" name="allergens" value={name} defaultChecked={profile?.allergens?.includes(name)} />{name.replace("_", " ")}</label>
           ))}
         </div>
-        <Field label="Other allergies, separated by commas"><input name="other" maxLength={200} placeholder="sesame, mustard" defaultValue={other} /></Field>
+        <Field label="Other allergies, separated by commas"><input name="other" maxLength={200} placeholder="sesame, mustard" defaultValue={other} aria-describedby="other-note" /></Field>
+        {/* The dataset lists only the seven above. Saying nothing would promise a check that nobody can make. */}
+        <small id="other-note" className="quiet">For these, Genie can only go by the name of a dish. Ask the restaurant too.</small>
       </fieldset>
-      <Field label="Address"><input name="address" required minLength={3} maxLength={200} autoComplete="street-address" defaultValue={profile?.address} /></Field>
-      <Field label="Usual budget in ₹ (optional)"><input name="budget" type="number" min={1} inputMode="numeric" defaultValue={profile?.budget ?? ""} /></Field>
+      <Field label="Default budget in ₹ (optional)"><input name="budget" type="number" min={1} inputMode="numeric" placeholder="500" defaultValue={profile?.budget ?? ""} aria-describedby="budget-note" /></Field>
+      <small id="budget-note" className="quiet">Searches stay under it unless you ask for more. A bigger order warns you first.</small>
     </>
+  );
+}
+
+/** The whole profile on one page, to change any part of it. Signing up asks for the same in steps. */
+export function ProfileFields({ profile }: { profile: Profile }) {
+  return (
+    <div className="profile-fields">
+      <section aria-labelledby="fields-food">
+        <h3 id="fields-food">You and your food</h3>
+        <NameField saved={profile.name} />
+        <FoodFields profile={profile} />
+      </section>
+      <section aria-labelledby="fields-home">
+        <h3 id="fields-home">Delivery address</h3>
+        <AddressFields profile={profile} />
+      </section>
+    </div>
   );
 }
 
@@ -41,7 +66,7 @@ function readProfile(form: FormData) {
   const text = (name: string) => String(form.get(name) ?? "").trim();
   const other = text("other").split(",").map((word) => word.trim()).filter(Boolean);
   return {
-    name: text("name"), diet: text("diet"), city: text("city"), address: text("address"),
+    name: text("name"), diet: text("diet"), ...readAddress(form),
     allergens: [...form.getAll("allergens").map(String), ...other],
     budget: text("budget") ? Number(text("budget")) : null,
   };
@@ -63,55 +88,104 @@ function useForm(run: (form: FormData) => Promise<void>) {
       setBusy(false);
     }
   }
-  return { submit, busy, problem: error && <p className="problem" role="alert">{error}</p> };
+  return { submit, busy, clear: () => setError(null), problem: error && <p className="problem" role="alert">{error}</p> };
 }
 
-export function Welcome({ onDone }: { onDone: () => void }) {
-  const [isNew, setIsNew] = useState(false);
-  const { submit, busy, problem } = useForm(async (form) => {
-    const login = { email: form.get("email"), password: form.get("password") };
-    await request(isNew ? "/api/auth/signup" : "/api/auth/login", "POST", isNew ? { ...login, ...readProfile(form) } : login);
+const STEPS = ["Account", "Food", "Address"];
+
+/** What a visitor has told Genie already. It is filled in, and they check it. */
+export type Start = Known & { city?: string; allergens?: string[] };
+
+/**
+ * Signing up in three short pages. The account is created after the last one, in one request.
+ *
+ * Why not after the first: an account without a diet and allergies would let Genie suggest
+ * dishes that nobody has checked for this person (M5).
+ */
+export function SignUp({ start, onDone, onLogIn }: { start?: Start; onDone: () => void; onLogIn: () => void }) {
+  const [step, setStep] = useState(0);
+  const title = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(step);
+  const { submit, busy, clear, problem } = useForm(async (form) => {
+    try {
+      await request("/api/auth/signup", "POST", { email: form.get("email"), password: form.get("password"), ...readProfile(form) });
+    } catch (error) {
+      if (error instanceof RequestError && error.status === 409) setStep(0); // The email is taken, and it is on the first page.
+      throw error;
+    }
     onDone();
   });
+  // A new page starts at its top, also for a screen reader.
+  useEffect(() => {
+    if (shown.current !== step) title.current?.focus();
+    shown.current = step;
+  }, [step]);
+  function next(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    // The browser would check all three pages at once, and cannot point at a field that is hidden.
+    const fields = event.currentTarget.querySelectorAll<HTMLInputElement>(`[data-step="${step}"] input, [data-step="${step}"] select`);
+    const wrong = [...fields].find((field) => !field.checkValidity());
+    if (wrong) return void wrong.reportValidity();
+    if (step === STEPS.length - 1) return void submit(event);
+    clear();
+    setStep(step + 1);
+  }
+  // Every page stays in the form, so going back loses nothing.
+  const page = (number: number) => ({ className: "step", "data-step": number, hidden: step !== number });
   return (
-    <main className={isNew ? "welcome new" : "welcome"}>
-      <section>
-        <h1><img src="/map/lamp.svg" alt="" />Twiggy Genie</h1>
-        <p className="promise">Say what you feel like eating.</p>
-        <Scene />
-        <ol className="how">
-          <li><b>You ask</b> in your own words, like “spicy dosa under ₹300”.</li>
-          <li><b>Genie checks</b> every dish against your diet and allergies.</li>
-          <li><b>You say yes</b> to the items and the total. Only then is it ordered.</li>
-        </ol>
-      </section>
-      <form onSubmit={submit} className="card">
-        <h2>{isNew ? "Create an account" : "Log in"}</h2>
-        <Field label="Email"><input name="email" type="email" required autoComplete="email" /></Field>
-        <Field label={isNew ? "Password (10 characters or more)" : "Password"}><input name="password" type="password" required minLength={isNew ? 10 : 1} autoComplete={isNew ? "new-password" : "current-password"} /></Field>
-        {isNew && <><p className="quiet">Genie and every connected assistant keep to the diet and allergies below. You can change them later.</p><ProfileFields /></>}
-        {problem}
-        <button className="primary" disabled={busy}>{isNew ? "Create account" : "Log in"}</button>
-        <button type="button" className="link" onClick={() => setIsNew(!isNew)}>{isNew ? "I already have an account" : "Create an account"}</button>
-      </form>
-    </main>
+    <form onSubmit={next} noValidate className="card">
+      <h2 ref={title} tabIndex={-1}>Create an account<span className="unseen">, step {step + 1} of {STEPS.length}: {STEPS[step]}</span></h2>
+      <ol className="stages" aria-hidden="true">{STEPS.map((name, number) => <li key={name} className={number < step ? "done" : number === step ? "now" : ""}><span>{number < step ? "✓" : number + 1}</span>{name}</li>)}</ol>
+      {problem}
+      <div {...page(0)}>
+        <NameField saved={start?.name} />
+        <Field label="Email"><input name="email" type="email" required defaultValue={start?.email} maxLength={200} pattern="[^@\s]+@[^@\s]+\.[^@\s]+" title="an address like asha@example.com" autoComplete="email" /></Field>
+        <Field label="Password (10 characters or more)"><input name="password" type="password" required pattern=".{10,}" title="10 characters or more" maxLength={200} autoComplete="new-password" /></Field>
+        {start && <small className="quiet">This form goes straight to Twiggy. Genie never sees your password.</small>}
+      </div>
+      <div {...page(1)}>
+        <p className="quiet">Genie and every connected assistant keep to this. You can change it later.</p>
+        <FoodFields profile={start} />
+      </div>
+      <div {...page(2)}><AddressFields start={start} /></div>
+      <div className="turn">
+        {step > 0 && <button type="button" onClick={() => { clear(); setStep(step - 1); }}>Back</button>}
+        <button className="primary" disabled={busy}>{step === STEPS.length - 1 ? "Create account" : "Next"}</button>
+      </div>
+      {step === 0 && <button type="button" className="link" onClick={onLogIn}>I already have an account</button>}
+    </form>
   );
 }
 
-/** A window over the page, because on a phone the panels are far below the chat. */
-export function ProfileDialog({ profile, onSaved, onClose }: { profile: Profile; onSaved: () => void; onClose: () => void }) {
-  const [pin, setPin] = useState<Point | null>(null);
+export function LogIn({ onDone, onSignUp }: { onDone: (cartKept: boolean) => void; onSignUp: () => void }) {
   const { submit, busy, problem } = useForm(async (form) => {
-    await request("/api/profile", "PATCH", { ...readProfile(form), ...(pin && { home: pin }) });
+    const { cart_kept } = await request<{ cart_kept: boolean }>("/api/auth/login", "POST", { email: form.get("email"), password: form.get("password") });
+    onDone(cart_kept);
+  });
+  return (
+    <form onSubmit={submit} className="card">
+      <h2>Log in</h2>
+      <Field label="Email"><input name="email" type="email" required autoComplete="email" /></Field>
+      <Field label="Password"><input name="password" type="password" required autoComplete="current-password" /></Field>
+      {problem}
+      <button className="primary" disabled={busy}>Log in</button>
+      <button type="button" className="link" onClick={onSignUp}>Create an account</button>
+    </form>
+  );
+}
+
+/** A window over the page, so the chat stays where it was. */
+export function ProfileDialog({ profile, onSaved, onClose }: { profile: Profile; onSaved: () => void; onClose: () => void }) {
+  const { submit, busy, problem } = useForm(async (form) => {
+    await request("/api/profile", "PATCH", readProfile(form));
     onSaved();
   });
   return (
     <dialog ref={openDialog} onClose={onClose} aria-labelledby="profile-title" className="profile">
       <form onSubmit={submit}>
         <h2 id="profile-title">Your profile</h2>
-        <p className="quiet">Genie and every connected assistant keep to this.</p>
+        <p className="quiet">{profile.email && <>Logged in as {profile.email}. </>}Genie and every connected assistant keep to this.</p>
         <ProfileFields profile={profile} />
-        {hasMapKey && <PinMap home={profile.home} pinned={profile.home_is_pinned} onPick={setPin} />}
         {problem}
         <div className="buttons end-of-form"><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={busy}>Save</button></div>
       </form>

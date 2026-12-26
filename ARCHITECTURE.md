@@ -202,17 +202,20 @@ How a turn works, when Genie asks and when it acts, its tools, limits and models
 | Element | In Genie |
 |---|---|
 | Three colours: clover green for the brand and everything to press, warm off-white behind it, and bark brown for branches and for small facts beside a title. Hairline borders | One colour says where to act, and food and prices stand out on the quiet background. Text has a contrast of at least 4.5:1, and anything to click or fill in has an outline of at least 3:1 |
-| One growing twig: the road on the first page, the steps of Genie, the order tracker and the picture beside "Genie is thinking" | It says "this is moving forward" without words. The order tracker is a brown branch: a step still to come is a bud on a pale piece, a reached one a leaf and the newest the clover. Leaf-shaped corners mark what the user says or presses. It stands still for people who ask for less motion |
+| One growing twig: the road on the login page, the steps of Genie, the order tracker and the picture beside "Genie is thinking" | It says "this is moving forward" without words. The order tracker is a brown branch: a step still to come is a bud on a pale piece, a reached one a leaf and the newest the clover. Leaf-shaped corners mark what the user says or presses. It stands still for people who ask for less motion |
 | Red and orange-amber only for refused and "needs you". Allowed has a ✓ in the brand's green | No colour ever stands alone: each comes with a word or a mark |
 | Monospaced, equal-width digits for prices, times and ids | Totals line up and are easy to compare |
 | Header facts: city, diet, allergens, budget, audit trail intact. The latest answer names its model | The state of the system is visible at a glance |
 | Decision list with a reason on each row | The readable tool trace (G1). Code writes each line from the tool's real answer, so the model cannot claim something that did not happen. Each line names the MCP tool, and a preview or an order shows the start of its id. It is open while Genie works, then folds into one line that still counts refusals |
 | Dish cards under an answer | Easier to compare than a sentence. A card appears only for a dish the answer names, and its price, spice level and time come from the tool, so a wrong number in the text cannot reach a card |
-| Our own drawings: rider, restaurant, home, a clover, and a lamp with a twig rising from it | The one playful part. The same pictures appear on the sign-in page, in an empty chat and on the map |
+| Our own drawings: rider, restaurant, home, a clover, and a lamp with a twig rising from it | The one playful part. The same pictures appear on the login page and on the map |
+| 25 food doodles as wallpaper behind the home page and every chat, from dosa and idli to chai | The home page begins like a messenger, with Genie speaking first. The wallpaper is one tile of our own drawings (`web/public/doodle.svg`), faint and still. Everything to read lies on a surface of its own, so the contrast stays the same. The buttons use single drawings from the same file |
+| A visitor can start on the home page | People want to see food before they fill in a form. Genie asks for the details when they order, and the form appears under its answer |
 | "Try again" after a failure | Repeating "add a dosa" could add a second one. If some steps already ran, it asks Genie to go on instead |
 | A visible "Disconnect all", in the window that connects assistants | Calls `DELETE /api/tokens`, which cuts off every outside assistant |
 | Timeline with a "now" marker | Live order tracking (G3). On a phone, a bar above the message box shows the status and leads to the map |
-| A sidebar in three shapes: with labels from 1180 pixels, a narrow rail below that or by choice, and a bar at the bottom of a phone, up to 640 pixels | A menu button hides what it holds: [tests by Nielsen Norman Group](https://www.nngroup.com/articles/hamburger-menus/) found that people use hidden navigation less, most of all on a desktop. A phone's bar is within reach of the thumb. Every shape has words, because a picture alone is a guess. Profile and logout are always in view beside the page, and on a phone in a sheet behind "Profile" |
+| One sidebar in three shapes: with a mouse, a strip of pictures that opens to words on hover; on a tablet, a narrow rail; on a phone, up to 640 pixels, a bar at the bottom | The strip leaves the room to the chat, and opens over it, so nothing moves. It also opens for the keyboard, and a screen reader always hears the words. A finger cannot hover, so the rail and the bar keep a word under every picture. The strip has a price: [tests by Nielsen Norman Group](https://www.nngroup.com/articles/hamburger-menus/) found that people use hidden navigation less. So the pictures, the number of dishes and the minutes left stay in view |
+| The address asks for the spot first, then the flat, the street and a landmark. The pin stays in the middle and the map moves under it | [Swiggy](https://hyyzo.com/blog/order-for-someone-else-on-swiggy) and [Zomato](https://newsbytesapp.com/news/science/how-to-change-your-existing-address-on-zomato/story) work this way. The pin decides the delivery time. The words are for the last metres: [Delhivery](https://delhivery.com/blog/address-quality-reduce-failed-deliveries.), a courier, advises separate fields for the house number and the landmark. It would make the landmark compulsory. Ours is optional, because a forced one [gets filled with "NA"](https://blog.tithimondal.in/address-and-delivery-step-design) |
 | "Order again" beside every earlier order | People repeat orders often, and in other apps that is several taps away. The API checks every dish again. A cart from another restaurant is replaced only after a question |
 | One layout that changes once, at 860 pixels | Wide screens show the chat beside the cart. Smaller ones show the chat, the cart or the orders, with the message box always there, so the cart is never below a long conversation. The page itself never scrolls sideways, from 320 pixels up |
 
@@ -321,6 +324,7 @@ erDiagram
     text_array allergens
     text city
     text address
+    jsonb address_parts
     float lat
     float lng
     int default_budget
@@ -440,7 +444,8 @@ Why it is shaped this way:
 - **`access_tokens`** stores only a hash. A database leak does not leak usable tokens.
 - **`order_items`** copies the name and price, so old orders stay correct if a menu changes.
 - **`orders.delivery_address`** is copied from the profile by the server. No tool accepts an address.
-- **`carts`** has one row per user from sign-up on. That row is also the lock that puts one user's changes in a queue.
+- **`users`** also holds visitors, marked by `is_guest`. Signing up turns the visitor into the account, so the cart and the chat stay. Users of the eval endpoint have no email either, but may order, which is why a missing email does not mean "visitor".
+- **`carts`** has one row per user from the first visit on. That row is also the lock that puts one user's changes in a queue.
 - **`confirmations.id` and `orders.id`** are random text with a prefix, `cnf_` and `ord_`, so a model or a person can tell them apart.
 - **`audit_log`** records refusals as well as successes. Each row holds the hash of the row before it, so an edited row is detectable.
 - **`rate_limits`** is a table because Vercel may run several copies of the app, so a counter in memory would not be shared.
@@ -564,7 +569,9 @@ Extra suites beyond the sample intents:
 - **An external assistant can confirm without asking its user.** The server cannot see that conversation. It guarantees that a preview was issued, that nothing changed since, and that large orders take two steps. In Genie we also enforce the user's "yes" in code.
 - **Allergen safety is only as good as the dataset.** It tracks seven allergens. Fish is not one of them: "Fish Fry" lists no allergens. A user who names an untracked allergen is told it cannot be verified.
 - **Changes made elsewhere show up late.** If an external assistant edits the cart while Genie is open, the panel updates on the next message or when the window regains focus.
-- **No address lookup.** Signing up picks a city and its centre, not a verified street address. With a Google Maps key, a user can put a pin on their home. The typed address is not compared with the pin.
+- **The typed address is not verified.** Without a pin, delivery times count from the city centre. The words are not compared with the pin, but the profile warns when the address changed and the pin did not. There is one address per account, and no list of Home, Work and Other.
+- **Visitors leave rows behind.** Each one gets a user, a cart and a chat, and nothing removes those who never return. One address can start five visits a minute.
+- **An email is not verified.** Nothing is sent to it, so a typing mistake shows only at the next login.
 - **The rider is not real.** The position follows the schedule made when the order was placed. Heavy traffic on the map does not delay the delivery.
 
 - **The audit trail is not signed.** It reveals an edited row, but someone who can write to the database could rebuild the whole chain or drop the newest rows.

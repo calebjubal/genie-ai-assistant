@@ -15,7 +15,7 @@ const draw = (shape: Shape, narrow: boolean, view: View = "chat") =>
 const chosen = (html: string) => [...html.matchAll(/aria-current="true"[^>]*>.*?<span>(\w+)/g)].map((match) => match[1]);
 
 describe("the sidebar", () => {
-  test.each([["full", false], ["rail", false], ["rail", true], ["bar", true]] as const)("as %s (narrow: %s) has every place, the profile and the way out, in words", (shape, narrow) => {
+  test.each([["peek", false], ["rail", false], ["rail", true], ["bar", true]] as const)("as %s (narrow: %s) has every place, the profile and the way out, in words", (shape, narrow) => {
     const html = draw(shape, narrow).replace(/<[^>]+>/g, "|");
     for (const words of ["Cart", "Orders", "Profile", "Log out", "Model"]) expect(html).toContain(words);
     expect(html).toMatch(/\|(Connect an assistant|Assistants)\|/);
@@ -24,8 +24,8 @@ describe("the sidebar", () => {
 
   it("marks one place, and on a wide screen the panel that is really shown", () => {
     expect(chosen(draw("bar", true, "chat"))).toEqual(["Chat"]);
-    expect(chosen(draw("full", false, "chat"))).toEqual(["Cart"]);
-    expect(chosen(draw("full", false, "orders"))).toEqual(["Orders"]);
+    expect(chosen(draw("peek", false, "chat"))).toEqual(["Cart"]);
+    expect(chosen(draw("peek", false, "orders"))).toEqual(["Orders"]);
   });
 });
 

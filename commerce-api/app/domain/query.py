@@ -9,7 +9,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from app.domain.profile import ALLERGEN_PATTERN, normalise_allergens, singular
+from app.domain.profile import ALLERGEN_PATTERN, Diet, normalise_allergens, normalise_diet, singular
 
 _FILLER = frozenset(
     "a an the and or of for with to me i im am is my some something any anything food foods dish meal "
@@ -71,6 +71,20 @@ def mentioned_allergies(message: str) -> list[str]:
     names = [match.group(1) for pattern in _ALLERGIES for match in pattern.finditer(text)]
     words = [word for name in names for word in re.split(r"\s*,\s*(?:and\s+)?|\s+(?:and|or|&)\s+", name)]
     return normalise_allergens(word for word in words if word not in _NOT_A_FOOD)
+
+
+# Only what somebody says about themselves. "Veg biryani" is a dish, and "we are not veg" is no diet.
+_DIET = re.compile(
+    r"\b(?:(?:i'?m|i am|we'?re|we are|main|hum)|(?:i|we) (?:only |just )?eat(?: only| just)?)\s+"
+    r"(?:(?:a|an|all|both|pure|strict|strictly|only|shudh)\s+)*"
+    r"(non[\s-]?veg(?:etarian)?|veg(?:etarian)?|jain|eggetarian)s?\b"
+)
+
+
+def stated_diet(message: str) -> Diet | None:
+    """The diet a visitor says they have. Why in code (M5): the same as for allergies above."""
+    found = _DIET.findall(message.lower().replace("\u2019", "'"))
+    return normalise_diet(found[-1]) if found else None
 
 
 # --- Limits and tastes in a search -------------------------------------------
