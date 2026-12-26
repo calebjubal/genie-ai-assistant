@@ -102,9 +102,9 @@ Gemini is the default. Groq and OpenRouter are alternatives, for when a model ha
 
 A provider without a key is skipped. A guardrail refusal never triggers a switch.
 
-`GOOGLE_MODEL`, `GROQ_MODEL` and `OPENROUTER_MODEL` can each list several models. The next one answers if the first is overloaded, and a model that failed rests for five minutes.
+`GOOGLE_MODEL`, `GROQ_MODEL` and `OPENROUTER_MODEL` can each list several models. The next one answers if the first is overloaded, and a model that failed rests for five minutes, or for as long as its provider asks.
 
-**Gemini's free tier is small.** On 2026-12-22 Google allowed 20 requests a day for `gemini-3.8-flash` and for `gemini-3-flash-preview`, and one message to Genie takes two to five. After that the lighter models answer. For regular use, add a Groq or OpenRouter key too, or turn on billing at Google.
+**Gemini's free tier is small.** On 2026-12-22 Google allowed 20 requests a day for `gemini-3.8-flash` and for `gemini-3-flash-preview`, and one message to Genie takes two to five. So `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite` answer first, which are also the Gemini models we have evals for. For regular use, add a Groq or OpenRouter key too, or turn on billing at Google.
 
 ### Deployment
 
@@ -382,3 +382,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-27 | Claude Code (Claude Opus 5.6) and Claude Desktop | Tested the live MCP server, first with a script and then from Claude Desktop | Ran the conversation in Claude Desktop, and gave the "yes" in person | The first setup command changed a settings file that the app no longer reads. Claude Desktop reported an order at 01:21 from a restaurant with the hours 10:00 to 23:00. The order is right by the rule of the dataset, but nothing told the assistant so |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | Corrected what assistants say about empty searches and new orders, and the ideas on the home page | Found both sentences while testing in Claude Desktop, and gave the right wording | The AI had invented the ideas on the home page without looking at the dataset. Biryani was offered where nobody sells it, and samosas and burgers are sold nowhere. A test now compares them with the dataset |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | Restaurants take orders only within their own opening hours | Asked whether the brief wants orders at all times, and decided the rule: open restaurants keep their printed hours, and closed ones never take orders | It does not. The AI had let the printed hours count for nothing and told assistants so. Its first version of the fix was one break for all restaurants from 2 to 10 in the morning, which would still have sold food from closed kitchens after 23:00 |
+| 2026-12-27 | Claude Code (Claude Opus 5.6) | Tested models answer first, and a model without quota is left alone until it resets | Asked why the first model did not answer on the live site | The AI had put the newest model first, although it has 20 free requests a day and no eval results, and had made Genie ask it again every five minutes. The live logs showed both |
