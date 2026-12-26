@@ -18,14 +18,19 @@ export function minutesLeft(trip: Trip, now: number): number {
   return Math.max(0, Math.ceil(((delivers - now) / (delivers - picksUp)) * trip.travel_minutes));
 }
 
-const metres = (a: Point, b: Point) => Math.hypot(b.lat - a.lat, (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180)) * 111_000;
+/** From here on the rider is "almost there". */
+export const NEAR = 500;
+/** In a straight line and in metres, so it is true with and without a road. */
+export const away = (a: Point, b: Point) => Math.hypot(b.lat - a.lat, (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180)) * 111_000;
+
+export const distanceWords = (metres: number) => (metres < 950 ? `${Math.max(50, Math.round(metres / 50) * 50)} m` : `${(metres / 1000).toFixed(1)} km`);
 
 /**
  * What is left of a path after a share of its length, starting at the exact point reached.
  * By length and not by number of points, so the speed is even however the bends are spaced.
  */
 export function ahead(path: Point[], share: number): Point[] {
-  const lengths = path.slice(1).map((point, i) => metres(path[i]!, point));
+  const lengths = path.slice(1).map((point, i) => away(path[i]!, point));
   let left = lengths.reduce((a, b) => a + b, 0) * Math.min(1, Math.max(0, share));
   for (const [i, length] of lengths.entries()) {
     if (left <= length && length > 0) {
@@ -36,6 +41,8 @@ export function ahead(path: Point[], share: number): Point[] {
   }
   return path.slice(-1);
 }
+
+export const lengthOf = (path: Point[]) => path.slice(1).reduce((sum, point, i) => sum + away(path[i]!, point), 0);
 
 /** A curve between two places. It says "from here to there" without claiming to be a road. */
 export function arc(from: Point, to: Point, bend = 0.3): Point[] {

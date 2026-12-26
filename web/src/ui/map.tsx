@@ -6,19 +6,22 @@
  * With a Google key it is a street map with a road route and live traffic. Without a
  * key, or when Google refuses, it is a sketch. Tracking never depends on Google.
  *
+ * The map follows the rider and comes closer by itself (camera.ts), until the user moves it.
+ *
  * Why traffic is shown beside our ETA and not inside it: the ETA is prep time plus
  * distance (M2), the tests check it, and Google's terms do not allow its travel times
  * to be stored with an order.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Point, Trip } from "@/genie/types";
 import { request } from "./request";
-import { riderAt, viewAt, type View } from "./trip";
+import { aim, during, fit, inView, onScreen, type Box, type Camera, type Glide } from "./camera";
+import { MAP_STYLE } from "./map-style";
+import { away, distanceWords, minutesLeft, NEAR, riderAt, viewAt, type View } from "./trip";
 
 const KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY;
-const MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "DEMO_MAP_ID";
 export const hasMapKey = Boolean(KEY);
-const [INK, PALE] = ["#0a4d2c", "#a3bfab"];
+const [INK, PALE, EDGE] = ["#0a4d2c", "#a3bfab", "#fffdf8"];
 
 let loading: Promise<void> | undefined;
 const refused = new Set<() => void>();
@@ -33,18 +36,45 @@ function loadGoogle(): Promise<void> {
   }));
 }
 
-/** Our own drawings, in `public/map`. The pins point at their place, and the rider stands on theirs. */
-function picture(name: "rider" | "restaurant" | "home") {
-  const image = document.createElement("img");
-  image.src = `/map/${name}.svg`;
-  image.alt = "";
-  image.className = `on-map ${name}`;
-  return image;
+/**
+ * Our own drawings, in `public/map`. The pins point at their place, and the rider stands on theirs.
+ *
+ * On a layer of our own and not as Google's markers: those need a map ID, and Google does not let
+ * a map with an ID be styled from code. This way the map needs a key and nothing else.
+ */
+function drawingsOn(map: google.maps.Map) {
+  const layer = new google.maps.OverlayView();
+  const places = new Map<HTMLElement, Point>();
+  const place = (element: HTMLElement, point: Point) => {
+    const spot = (layer.getProjection() as google.maps.MapCanvasProjection | undefined)?.fromLatLngToDivPixel(point);
+    if (spot) element.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
+  };
+  layer.onAdd = () => layer.getPanes()!.markerLayer.append(...places.keys());
+  layer.draw = () => places.forEach((point, element) => place(element, point));
+  layer.onRemove = () => places.forEach((_, element) => element.remove());
+  layer.setMap(map);
+  return (name: "rider" | "restaurant" | "home") => {
+    const element = document.createElement("div");
+    const image = document.createElement("img");
+    image.src = `/map/${name}.svg`;
+    image.alt = "";
+    element.className = `on-map ${name}`;
+    element.append(image);
+    const show = (point: Point | null) => {
+      element.hidden = !point;
+      if (!point) return;
+      places.set(element, point);
+      if (!element.isConnected) layer.getPanes()?.markerLayer.append(element);
+      place(element, point);
+    };
+    return { element, show };
+  };
 }
 
 /** The trip and the server's time, for the map and for the "Rider assigned" step beside it. */
-export function useTrip(orderId: string): { trip: Trip; now: number } | null {
+export function useTrip(orderId: string): { trip: Trip; now: number; ahead: number } | null {
   const [trip, setTrip] = useState<Trip | null>(null);
+  const [ahead, setAhead] = useState(0);
   const [now, setNow] = useState(0);
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -57,23 +87,35 @@ export function useTrip(orderId: string): { trip: Trip; now: number } | null {
         if (Date.now() + ahead > Date.parse(found.delivers_at)) clearInterval(timer);
       };
       setTrip(found);
+      setAhead(ahead);
       timer = setInterval(tick, 200);
       tick();
     }, console.warn);
     return () => { gone = true; clearInterval(timer); };
   }, [orderId]);
-  return useMemo(() => trip && { trip, now }, [trip, now]);
+  return useMemo(() => trip && { trip, now, ahead }, [trip, now, ahead]);
 }
 
-export function TripMap({ trip, now }: { trip: Trip; now: number }) {
+/** How the map is drawn: by Google, or as our sketch. Both get the same picture on every frame. */
+type Draw = { box: () => Box; look: (camera: Camera) => void; show: (view: View) => void; setBig?: (big: boolean) => void };
+
+/** `ahead` is how far the server's clock is ahead of this one. */
+export function TripMap({ trip, now, ahead, stage }: { trip: Trip; now: number; ahead: number; stage: string }) {
   const [failed, setFailed] = useState(!KEY);
   const [road, setRoad] = useState<Point[] | null>(null);
   const [traffic, setTraffic] = useState<number | null>(null);
+  const [following, setFollowing] = useState(true);
+  const [big, setBig] = useState(false);
+  const [ready, setReady] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const draw = useRef<((view: View) => void) | null>(null);
+  const draw = useRef<Draw | null>(null);
+  // Kept when the road arrives, so that the map glides there. Empty after the user moved the map.
+  const glide = useRef<Glide | null>(null);
   const over = now > Date.parse(trip.delivers_at);
   const position = riderAt(trip, now);
-  const view = useMemo(() => viewAt(trip, road, now), [trip, road, now]);
+  const view = viewAt(trip, road, now);
+  const metres = position.stage === "bringing" ? away(view.rider!, trip.home) : null;
+  const near = metres !== null && metres < NEAR;
 
   // A delivered order needs no route, so looking at old orders costs nothing.
   const wanted = !failed && !over;
@@ -84,37 +126,55 @@ export function TripMap({ trip, now }: { trip: Trip; now: number }) {
     refused.add(giveUp);
     void (async () => {
       await loadGoogle();
-      const [{ Map: GoogleMap, Polyline }, { AdvancedMarkerElement }, { Route }, { LatLngBounds, SymbolPath }] = await Promise.all([
+      const [{ Map: GoogleMap, Polyline }, { Route }, { SymbolPath }] = await Promise.all([
         google.maps.importLibrary("maps") as Promise<google.maps.MapsLibrary>,
-        google.maps.importLibrary("marker") as Promise<google.maps.MarkerLibrary>,
         google.maps.importLibrary("routes") as Promise<google.maps.RoutesLibrary>,
         google.maps.importLibrary("core") as Promise<google.maps.CoreLibrary>,
       ]);
-      if (gone || !box.current) return;
-      const map = new GoogleMap(box.current, { mapId: MAP_ID, disableDefaultUI: true, zoomControl: true, isFractionalZoomEnabled: true, center: trip.restaurant, zoom: 14 });
-      new AdvancedMarkerElement({ map, position: trip.restaurant, content: picture("restaurant") });
-      new AdvancedMarkerElement({ map, position: trip.home, content: picture("home") });
-      const scooter = picture("rider");
-      const rider = new AdvancedMarkerElement({ map, content: scooter, zIndex: 1 });
+      const holder = box.current;
+      if (gone || !holder) return;
+      const map = new GoogleMap(holder, {
+        styles: MAP_STYLE, backgroundColor: "#f5efe2", disableDefaultUI: true, clickableIcons: false,
+        isFractionalZoomEnabled: true, minZoom: 10, maxZoom: 19, center: trip.restaurant, zoom: 14,
+        // The small map only shows. It would trap the thumb that scrolls the page. The big one can be moved.
+        gestureHandling: "none",
+      });
+      const drawing = drawingsOn(map);
+      drawing("restaurant").show(trip.restaurant);
+      drawing("home").show(trip.home);
+      const rider = drawing("rider");
       const dot = { path: SymbolPath.CIRCLE, scale: 2.4, fillColor: INK, fillOpacity: 1, strokeOpacity: 0 };
-      const curves = [0, 1].map(() => new Polyline({ map, strokeOpacity: 0, icons: [{ icon: dot, offset: "0", repeat: "11px" }] }));
-      const way = new Polyline({ map, strokeColor: PALE, strokeWeight: 6, zIndex: 1 });
-      const left = new Polyline({ map, strokeColor: INK, strokeWeight: 6, zIndex: 2 });
-      let framed = "";
-      draw.current = (next) => {
-        curves.forEach((curve, i) => curve.setPath(next.dotted[i] ?? []));
-        way.setPath(next.way);
-        left.setPath(next.left);
-        rider.position = next.rider;
-        scooter.classList.toggle("west", !next.facesEast);
-        // Frames the map once per part of the trip. In between, the user's own zoom stays.
-        const part = `${next.dotted.length} ${next.way.length}`;
-        if (part === framed) return;
-        framed = part;
-        const bounds = new LatLngBounds();
-        for (const point of [...next.way, ...next.dotted.flat()]) bounds.extend(point);
-        map.fitBounds(bounds, { top: 48, bottom: 28, left: 32, right: 56 });
+      const curves = [0, 1].map(() => new Polyline({ map, clickable: false, strokeOpacity: 0, icons: [{ icon: dot, offset: "0", repeat: "11px" }] }));
+      // A light edge keeps the road apart from the streets below it.
+      const [edge, way, left] = [[EDGE, 10], [PALE, 6], [INK, 6]].map(([color, weight], i) => new Polyline({ map, clickable: false, strokeColor: color as string, strokeWeight: weight as number, zIndex: i + 1 })) as [google.maps.Polyline, google.maps.Polyline, google.maps.Polyline];
+      // Watching the user's hands, and not the zoom level: Google rounds that, and the map then stopped following by itself.
+      let free = false;
+      const taken = () => { if (free) setFollowing(false); };
+      map.addListener("dragstart", taken);
+      map.addListener("dblclick", taken);
+      holder.addEventListener("wheel", taken, { capture: true, passive: true });
+      holder.addEventListener("touchmove", (event) => { if (event.touches.length > 1) taken(); }, { capture: true, passive: true });
+      holder.addEventListener("click", (event) => { if (event.target instanceof Element && event.target.closest("button")) taken(); }, true);
+      let [drawn, looked] = ["", ""];
+      draw.current = {
+        box: () => ({ width: holder.clientWidth, height: holder.clientHeight }),
+        look: (camera) => {
+          // A map that is told to move on every frame never finishes loading its streets.
+          const next = JSON.stringify([camera.zoom.toFixed(3), camera.center.lat.toFixed(6), camera.center.lng.toFixed(6)]);
+          if (next !== looked) { looked = next; map.moveCamera(camera); }
+        },
+        show: (view) => {
+          // The whole way changes once per part of the trip, the rest with every step of the rider.
+          const part = `${view.dotted.length} ${view.way.length}`;
+          if (part !== drawn) { drawn = part; edge.setPath(view.way); way.setPath(view.way); if (!view.dotted.length) curves.forEach((curve) => curve.setPath([])); }
+          view.dotted.forEach((path, i) => curves[i]!.setPath(path));
+          left.setPath(view.left);
+          rider.show(view.rider);
+          rider.element.classList.toggle("west", !view.facesEast);
+        },
+        setBig: (big) => { free = big; map.setOptions({ gestureHandling: big ? "greedy" : "none", zoomControl: big }); },
       };
+      setReady(true);
       setRoad(null);
       // "DRIVING", because two-wheeler routes cost more.
       const route = await Route.computeRoutes({
@@ -126,18 +186,61 @@ export function TripMap({ trip, now }: { trip: Trip; now: number }) {
       if (route?.path?.length) setRoad(route.path.map(({ lat, lng }) => ({ lat, lng })));
       if (route?.durationMillis) setTraffic(Math.ceil(route.durationMillis / 60_000));
     })().catch((error) => { console.warn(error); giveUp(); });
-    return () => { gone = true; refused.delete(giveUp); draw.current = null; };
+    return () => { gone = true; refused.delete(giveUp); draw.current = null; setReady(false); };
   }, [wanted, trip]);
 
-  useEffect(() => draw.current?.(view), [view]);
+  // The small map always follows. Closing the big one is also the way back to the rider.
+  useEffect(() => { draw.current?.setBig?.(big); if (!big) setFollowing(true); }, [big, ready]);
+
+  // One loop moves the rider and the map together. Two would let them drift apart and shake.
+  useEffect(() => {
+    if (over) return;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let [frame, last] = [0, 0];
+    const step = (time: number) => {
+      frame = requestAnimationFrame(step);
+      const map = draw.current;
+      // People who ask for less motion get a new picture every two seconds, without a glide.
+      if (!map || (calm && last && time - last < 2000)) return;
+      const view = viewAt(trip, road, Date.now() + ahead);
+      if (following) {
+        const goal = fit(inView(trip, road, Date.now() + ahead), map.box());
+        glide.current = aim(calm ? null : glide.current, goal, time);
+        map.look(during(glide.current, time));
+      } else glide.current = null;
+      map.show(view);
+      last = time;
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [trip, road, ahead, following, over, failed]);
+
+  useEffect(() => {
+    if (!big) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setBig(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [big]);
 
   if (over) return null;
   return (
     <>
-      <div className="map" ref={failed ? undefined : box} key={failed ? "sketch" : "google"} role="img" aria-label={position.words}>
-        {failed && <Sketch trip={trip} view={view} />}
+      <div className={`track${big ? " big" : ""}${near ? " near" : ""}`}>
+        <div className="arriving">
+          <div><b>Arriving in {Math.max(1, minutesLeft(trip, now))} min</b><p>{metres === null ? stage : `${distanceWords(metres)} away`}</p></div>
+          <button aria-label={big ? "Close the big map" : "Bigger map"} title={big ? "Close" : "Bigger map"} onClick={() => setBig(!big)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={big ? "M5 5 L19 19 M19 5 L5 19" : "M14 4 H20 V10 M20 4 L13.500 10.500 M10 20 H4 V14 M4 20 L10.500 13.500"} /></svg>
+          </button>
+        </div>
+        {/* A shortcut for a finger or a mouse. The button above does the same for a keyboard. */}
+        <div className="map-frame" onClick={(event) => { if (!big && !(event.target as Element).closest("a")) setBig(true); }}>
+          <div className="map" ref={failed ? undefined : box} key={failed ? "sketch" : "google"} role="img" aria-label={position.words}>
+            {failed && <Sketch trip={trip} draw={draw} />}
+          </div>
+          {!following && <button onClick={() => setFollowing(true)}>{view.rider ? "Follow the rider" : "Show the whole way"}</button>}
+        </div>
       </div>
-      <p className="live" role="status">{position.words}</p>
+      <p className="live" role="status">{near ? "The rider is almost there. Keep your phone close." : position.words}</p>
       <p className="quiet">
         {traffic !== null
           ? `Restaurant to home: ${traffic} min in traffic right now. Our estimate without traffic is ${trip.travel_minutes} min.`
@@ -148,27 +251,33 @@ export function TripMap({ trip, now }: { trip: Trip; now: number }) {
 }
 
 /** The same trip without a street map. No route from Google is drawn here: its terms allow that only on a Google map. */
-function Sketch({ trip, view }: { trip: Trip; view: View }) {
-  const [width, height, edge] = [320, 220, 40];
-  const squeeze = Math.cos((trip.restaurant.lat * Math.PI) / 180);
-  const frame = useMemo(() => {
-    const points = [trip.rider_starts, ...viewAt(trip, null, 0).dotted[0]!];
-    const [xs, ys] = [points.map((p) => p.lng * squeeze), points.map((p) => -p.lat)];
-    const [left, top] = [Math.min(...xs), Math.min(...ys)];
-    return { left, top, wide: Math.max(...xs) - left || 1e-6, high: Math.max(...ys) - top || 1e-6 };
-  }, [trip, squeeze]);
-  const scale = Math.min((width - 2 * edge) / frame.wide, (height - 1.6 * edge) / frame.high);
-  const place = (p: Point) => ({ x: (width - frame.wide * scale) / 2 + (p.lng * squeeze - frame.left) * scale, y: (height - frame.high * scale) / 2 + edge * 0.3 + (-p.lat - frame.top) * scale });
+function Sketch({ trip, draw }: { trip: Trip; draw: RefObject<Draw | null> }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const [scene, setScene] = useState<{ view: View; camera: Camera; box: Box } | null>(null);
+  useEffect(() => {
+    let camera: Camera | null = null;
+    const box = () => ({ width: svg.current?.clientWidth || 320, height: svg.current?.clientHeight || 220 });
+    draw.current = { box, look: (next) => { camera = next; }, show: (view) => camera && setScene({ view, camera, box: box() }) };
+    return () => { draw.current = null; };
+  }, [draw]);
+  if (!scene) return <svg ref={svg} aria-hidden />;
+  const { view, camera, box } = scene;
+  const place = (point: Point) => onScreen(point, camera, box);
   const line = (path: Point[]) => path.map(place).map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
   const [shop, home, rider] = [place(trip.restaurant), place(trip.home), view.rider && place(view.rider)];
+  // Squared paper fixed to the ground, so that coming closer can be seen without any streets.
+  const square = 44 * 2 ** (camera.zoom - Math.floor(camera.zoom));
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg ref={svg} fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <pattern id="paper" width={square} height={square} patternUnits="userSpaceOnUse" x={home.x % square} y={home.y % square}><path d={`M${square} 0 H0 V${square}`} stroke="#e2dac9" /></pattern>
+      <rect width="100%" height="100%" fill="url(#paper)" />
       {view.dotted.map((path, i) => <polyline key={i} points={line(path)} stroke={INK} strokeWidth="4" strokeDasharray="0 9" />)}
-      <polyline points={line(view.way)} stroke={PALE} strokeWidth="5" />
-      <polyline points={line(view.left)} stroke={INK} strokeWidth="5" />
-      <image href="/map/restaurant.svg" x={shop.x - 16} y={shop.y - 38} width="32" height="40" />
-      <image href="/map/home.svg" x={home.x - 16} y={home.y - 38} width="32" height="40" />
-      {rider && <image href="/map/rider.svg" x="-20" y="-22" width="40" height="40" transform={`translate(${rider.x} ${rider.y}) scale(${view.facesEast ? 1 : -1} 1)`} />}
+      <polyline points={line(view.way)} stroke={PALE} strokeWidth="6" />
+      <polyline points={line(view.left)} stroke={INK} strokeWidth="6" />
+      <circle className="ring" cx={home.x} cy={home.y} r="22" />
+      <image href="/map/restaurant.svg" x={shop.x - 17} y={shop.y - 40} width="34" height="42" />
+      <image href="/map/home.svg" x={home.x - 17} y={home.y - 40} width="34" height="42" />
+      {rider && <image href="/map/rider.svg" x="-26" y="-46" width="52" height="52" transform={`translate(${rider.x} ${rider.y}) scale(${view.facesEast ? 1 : -1} 1)`} />}
     </svg>
   );
 }
@@ -187,17 +296,15 @@ export function PinMap({ home, pinned, onPick }: { home: Point; pinned: boolean;
     refused.add(giveUp);
     void (async () => {
       await loadGoogle();
-      const [{ Map: GoogleMap }, { AdvancedMarkerElement }] = await Promise.all([
-        google.maps.importLibrary("maps") as Promise<google.maps.MapsLibrary>,
-        google.maps.importLibrary("marker") as Promise<google.maps.MarkerLibrary>,
-      ]);
+      const { Map: GoogleMap } = (await google.maps.importLibrary("maps")) as google.maps.MapsLibrary;
       if (gone || !box.current) return;
-      const shown = new GoogleMap(box.current, { mapId: MAP_ID, disableDefaultUI: true, zoomControl: true, center: home, zoom: pinned ? 15 : 12 });
+      const shown = new GoogleMap(box.current, { styles: MAP_STYLE, backgroundColor: "#f5efe2", disableDefaultUI: true, zoomControl: true, clickableIcons: false, center: home, zoom: pinned ? 15 : 12 });
       map.current = shown;
-      const marker = new AdvancedMarkerElement({ map: shown, position: home, content: picture("home") });
+      const marker = drawingsOn(shown)("home");
+      marker.show(home);
       shown.addListener("click", ({ latLng }: google.maps.MapMouseEvent) => {
         if (!latLng) return;
-        marker.position = latLng;
+        marker.show(latLng.toJSON());
         pick.current(latLng.toJSON());
       });
     })().catch((error) => { console.warn(error); giveUp(); });

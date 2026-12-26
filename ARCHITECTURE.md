@@ -140,6 +140,10 @@ The API only returns places and times. The page works out the position from the 
 
 **Traffic** comes from Google and only in the browser. It is shown beside our ETA and never replaces it: the ETA rule is fixed by M2, and Google's terms do not allow its travel times to be stored. Without a key, or if Google refuses, the page draws a sketch.
 
+**The map follows the rider.** Until pickup, the restaurant, the home and the rider are all in view. On the way home the map fits only the rider, the road still ahead and the home. It fits them again once every 200 metres of road and rests in between, so the map comes closer in calm steps of less than a second each, up to the zoom at which street names are easy to read. No delivery app publishes such a number. We compared two on a 5.7 km ride: with 100 metres the map moves 56 times, and the first moves are too small to notice; with 200 it moves 28 times and rests about 29 seconds in between at 25 km/h. `camera.ts` calculates this without any map library, for Google's map and for the sketch, and its tests check every second of a ride. One loop moves the rider and the map together. The small map only shows, so that it does not trap a scrolling thumb. A tap opens the big one, which can be moved, and then "Follow the rider" brings it back. The streets are coloured from code (`map-style.ts`). Google allows that only on a map without a map ID, and its own markers need one, so the rider and the pins are on a small layer of ours.
+
+The ideas come from what is publicly written about the tracking pages of Swiggy, Zomato, Blinkit and Zepto: the arrival time first (Swiggy, Zomato), a small map that grows into a big one under a green bar (Blinkit), and a rider who glides along the road. Little is published about EatSure's map. None of them documents its zoom rules, so ours are our own.
+
 **The lines** show what is known. Until pickup there are only dotted curves, because nobody is riding to the user yet. After pickup the road route appears, and its dark part shrinks as the rider gets closer. Both maps draw the same view, which `web/src/ui/trip.ts` works out and `trip.test.ts` checks.
 
 ### 2. MCP server
@@ -197,9 +201,9 @@ How a turn works, when Genie asks and when it acts, its tools, limits and models
 
 | Element | In Genie |
 |---|---|
-| Clover green for the brand and everything to press, warm off-white behind it, hairline borders | One colour says where to act, and food and prices stand out on the quiet background. Text has a contrast of at least 4.5:1, and anything to click or fill in has an outline of at least 3:1 |
-| One growing twig: the road on the first page, the steps of Genie, the order tracker and the picture beside "Genie is thinking" | It says "this is moving forward" without words. In the tracker a step still to come is a bud, a reached one a leaf and the newest the clover. Leaf-shaped corners mark what the user says or presses. It stands still for people who ask for less motion |
-| Red and amber only for refused and "needs you". Allowed has a ✓ in the brand's green | No colour ever stands alone: each comes with a word or a mark |
+| Three colours: clover green for the brand and everything to press, warm off-white behind it, and bark brown for branches and for small facts beside a title. Hairline borders | One colour says where to act, and food and prices stand out on the quiet background. Text has a contrast of at least 4.5:1, and anything to click or fill in has an outline of at least 3:1 |
+| One growing twig: the road on the first page, the steps of Genie, the order tracker and the picture beside "Genie is thinking" | It says "this is moving forward" without words. The order tracker is a brown branch: a step still to come is a bud on a pale piece, a reached one a leaf and the newest the clover. Leaf-shaped corners mark what the user says or presses. It stands still for people who ask for less motion |
+| Red and orange-amber only for refused and "needs you". Allowed has a ✓ in the brand's green | No colour ever stands alone: each comes with a word or a mark |
 | Monospaced, equal-width digits for prices, times and ids | Totals line up and are easy to compare |
 | Header facts: city, diet, allergens, budget, audit trail intact. The latest answer names its model | The state of the system is visible at a glance |
 | Decision list with a reason on each row | The readable tool trace (G1). Code writes each line from the tool's real answer, so the model cannot claim something that did not happen. Each line names the MCP tool, and a preview or an order shows the start of its id. It is open while Genie works, then folds into one line that still counts refusals |

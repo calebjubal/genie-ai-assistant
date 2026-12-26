@@ -22,7 +22,9 @@ const LEAVES = [[0.13, 1], [0.2, -1], [0.29, 1], [0.37, -1], [0.46, 1], [0.6, 1]
 export function Scene() {
   return (
     <svg className="scene" viewBox="0 -12 520 132" aria-hidden>
-      <path d={ROAD} fill="none" stroke="#0a4d2c" strokeWidth="5" strokeLinecap="round" />
+      <path d={ROAD} fill="none" stroke="#4f331c" strokeWidth="6.5" strokeLinecap="round" />
+      <path d={ROAD} fill="none" stroke="#7d5533" strokeWidth="4.5" strokeLinecap="round" />
+      <path d={ROAD} transform="translate(0 -1.2)" fill="none" stroke="#a67c52" strokeWidth="1" strokeLinecap="round" strokeDasharray="26 7 12 5" />
       {LEAVES.map(([t, side]) => {
         const { x, y, angle } = along(t);
         return (
@@ -42,7 +44,7 @@ export function Scene() {
 export function Sprig() {
   return (
     <svg viewBox="0 0 54 42" aria-hidden>
-      <path d="M3 34 C18 34 34 30 50 16" fill="none" stroke="#0a4d2c" strokeWidth="3" strokeLinecap="round" />
+      <path d="M3 34 C18 34 34 30 50 16" fill="none" stroke="#7d5533" strokeWidth="3" strokeLinecap="round" />
       {[[14, 33.500, -50, 1], [24, 31.300, 25, 1], [33, 27.700, -65, 1], [49, 17, -30, 1.1]].map(([x, y, angle, size], i) => (
         <g key={x} transform={`translate(${x} ${y}) rotate(${angle}) scale(${size! * 0.75})`}>
           <path className="leaf" d={LEAF} fill={i % 2 ? "#4fae73" : "#0b7a43"} style={{ animationDelay: `${i * 0.18}s` }} />

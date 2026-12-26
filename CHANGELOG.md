@@ -20,7 +20,8 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - This changelog.
 
 ### Changed
-- **Clover green and a growing twig.** Clover green replaces blue, on the same warm off-white as before. A twig is now the motif of the whole page: the rider's road, the steps Genie takes, the order tracker, which grows a leaf for every stage reached, and the logo. Every text and outline was measured again for contrast.
+- **The map follows the rider and comes closer (G3).** On the way home it keeps the rider and your home in view, and zooms in once every 200 metres. The bar above it says when the food arrives and how far away it is. In the last 500 metres your home gets a ring, and a line says that the rider is almost there. A tap opens a big map that can be moved. The streets now have the colours of the page, without shops and bus stops. `NEXT_PUBLIC_GOOGLE_MAP_ID` is gone: a key is enough.
+- **Clover green, bark brown and a growing twig.** Clover green replaces blue, on the same warm off-white as before, with brown as the third colour. A twig is now the motif of the whole page: the rider's road, the steps Genie takes, the logo, and the order tracker, a brown branch that grows a leaf for every stage reached. Every text and outline was measured again for contrast.
 - **A layout for every screen.** On phones and tablets a button switches between the chat and the cart with the map. Before, both were below the whole conversation. The newest message stays in view while an answer grows, when the phone is turned and when its keyboard opens. The header stays compact on small phones, and a phone on its side leaves room for the conversation.
 - Only the open question says "needs you". Earlier ones are settled.
 - **Dishes as cards.** Dishes that Genie names appear with price, time, rating, spice level and the veg mark, and a button to choose one. The numbers come from the tools, not from the model.

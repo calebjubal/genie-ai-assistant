@@ -5,7 +5,6 @@ import { momentWords, rupees, STATUS_WORDS } from "@/genie/trace";
 import type { Cart, Order, Suggestions } from "@/genie/types";
 import { TripMap, useTrip } from "./map";
 import { messageOf, request } from "./request";
-import { minutesLeft } from "./trip";
 
 // The same limit as MAX_QUANTITY in the API, which has the last word.
 const MOST_OF_ONE = 50;
@@ -127,8 +126,9 @@ export function OrderPanel({ order }: { order: Order }) {
   return (
     <section className="card" id="order" aria-label="Latest order">
       <h2>{isActive(order) ? "Your order" : "Last order"}<small>{order.restaurant.name}</small></h2>
-      <p>{statusOf(live && order.minutes_remaining > 0 ? { ...order, minutes_remaining: minutesLeft(live.trip, live.now) } : order)}{!isActive(order) && `, ${clock(order.history.at(-1)!.at)}`}</p>
-      {live && order.status !== "CANCELLED" && <TripMap trip={live.trip} now={live.now} />}
+      {/* While the map is there, the bar above it says this. */}
+      {!(live && isActive(order)) && <p>{statusOf(order)}{!isActive(order) && `, ${clock(order.history.at(-1)!.at)}`}</p>}
+      {live && isActive(order) && <TripMap trip={live.trip} now={live.now} ahead={live.ahead} stage={STATUS_WORDS[order.status]} />}
       {isActive(order) ? timeline : <details><summary>Every step</summary>{timeline}</details>}
       <p className="quiet">{order.items.map((item) => `${item.quantity} × ${item.name}`).join(", ")}. {rupees(order.total)}</p>
     </section>
