@@ -58,7 +58,8 @@ def record(db: Session, ctx: Ctx, action: str, result: object, detail: dict[str,
     db.add(entry)
 
 
-def read_audit(ctx: Ctx) -> AuditTrail:
+def read_audit(ctx: Ctx, newest: int | None = None) -> AuditTrail:
+    """Always checks the whole chain. `newest` only limits how many entries are returned."""
     with ctx.sessions() as db:
         rows = db.scalars(select(AuditEntry).where(AuditEntry.user_id == ctx.user_id).order_by(AuditEntry.id)).all()
     previous, broken_at = _FIRST, None
@@ -67,5 +68,8 @@ def read_audit(ctx: Ctx) -> AuditTrail:
             broken_at = row.id
             break
         previous = row.hash
-    entries = [AuditView.model_validate(row, from_attributes=True) for row in rows]
+    entries = [
+        AuditView.model_validate(row, from_attributes=True)
+        for row in rows[max(0, len(rows) - newest) if newest is not None else 0 :]
+    ]
     return AuditTrail(intact=broken_at is None, broken_at=broken_at, entries=entries)

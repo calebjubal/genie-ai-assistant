@@ -4,6 +4,7 @@ from threading import Barrier
 
 import pytest
 from sqlalchemy import update
+from sqlalchemy.event import listen, remove
 
 from app.db.models import AuditEntry, Dish, Restaurant
 from app.domain.audit import read_audit
@@ -231,6 +232,36 @@ class TestOrders:
         assert code(track_order(stranger, order.order_id)) == "NOT_FOUND"
         assert code(cancel_order(stranger, order.order_id)) == "NOT_FOUND"
         assert list_orders(stranger) == []
+
+
+def test_a_long_history_costs_no_more_queries_than_a_short_one(with_cart, sessions):
+    """Genie reads this list for every message. It once took three queries per order."""
+    ctx, asked = with_cart(), []
+    order_now(ctx)
+    engine = sessions.kw["bind"]
+    listen(engine, "before_cursor_execute", log := lambda *event: asked.append(event[2]))
+    try:
+        assert len(list_orders(ctx)) == 1
+        for_one = len(asked)
+        for _ in range(3):
+            data(add(ctx, quantity=2))
+            order_now(ctx)
+        asked.clear()
+        found = list_orders(ctx)
+    finally:
+        remove(engine, "before_cursor_execute", log)
+    assert len(asked) == for_one <= 5
+    # Every order still has its own dishes and history.
+    assert sorted(order.items[0].quantity for order in found) == [1, 2, 2, 2]
+    assert [[change.status for change in order.history] for order in found] == [["PLACED"]] * 4
+
+
+def test_the_audit_can_be_checked_without_reading_all_of_it(with_cart):
+    ctx = with_cart()
+    data(add(ctx))
+    place_order(ctx, "cnf_made_up")
+    assert [entry.action for entry in read_audit(ctx, newest=1).entries] == ["place_order"]
+    assert (read_audit(ctx, newest=0).entries, read_audit(ctx, newest=0).intact) == ([], True)
 
 
 def test_the_audit_trail_records_refusals_and_detects_an_edit(with_cart, sessions):
