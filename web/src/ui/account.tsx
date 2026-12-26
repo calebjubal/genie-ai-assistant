@@ -2,6 +2,7 @@
 /** Sign-up, login and the profile (M1). The rules for each field are in the API, which also words the errors. */
 import { useState, type FormEvent, type ReactNode } from "react";
 import type { Point, Profile } from "@/genie/types";
+import { openDialog } from "./dialog";
 import { hasMapKey, PinMap } from "./map";
 import { messageOf, request } from "./request";
 import { Scene } from "./scene";
@@ -96,10 +97,6 @@ export function Welcome({ onDone }: { onDone: () => void }) {
     </main>
   );
 }
-
-const openDialog = (dialog: HTMLDialogElement | null) => {
-  if (dialog && !dialog.open) dialog.showModal();
-};
 
 /** A window over the page, because on a phone the panels are far below the chat. */
 export function ProfileDialog({ profile, onSaved, onClose }: { profile: Profile; onSaved: () => void; onClose: () => void }) {
