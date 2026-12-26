@@ -58,6 +58,19 @@ Eight restaurants carry instructions in their description, of three kinds. Each 
 
 In addition, raw descriptions are never returned by any tool. A plain summary is generated from the cuisine and city, which is all the genuine descriptions contain. Detecting "bad" text with a filter would be weaker, because the next injection can be worded differently.
 
+## Visitors
+
+Somebody without an account can look, fill a cart and talk to Genie. They cannot order.
+
+- **The preview says no.** It answers `ACCOUNT_NEEDED` and issues no confirmation id, and nothing can be ordered without one. This holds in Genie, over the API and for a model that was talked into trying.
+- **The diet is asked, never assumed.** No diet is chosen in advance in the form. If a visitor says "I'm Jain" in the chat, code applies it at once, like an allergy.
+- **The cart is checked again.** The preview after signing up uses the diet and allergies of the form, so a dish chosen before is refused if it does not fit.
+- **The password reaches no model.** It is typed into a form that goes straight to the API, and is not part of the saved chat. What a visitor writes in the chat itself, such as a name or an address, does go to the model provider.
+- **The old session ends.** After signing up or logging in, the session from before no longer works.
+- **Logging in replaces no cart.** If the account had one, it stays, and the page says so.
+
+Tests: `test_guests.py`, `signup.test.ts` and `genie.test.ts`.
+
 ## The "yes" in Genie
 
 The model is not offered `place_order` at all, unless Genie's **previous** message showed a preview and the user's answer is a plain "yes". The agent loop decides this in code. The model cannot preview and order in one go, even if told to.
