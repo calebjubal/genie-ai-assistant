@@ -78,8 +78,8 @@ Open http://localhost:3000 and tell Genie what you feel like. You need an accoun
 | `uv run mypy` and `uv run ruff check` | `commerce-api` | Check types and style |
 | `uv run alembic revision --autogenerate -m "..."` | `commerce-api` | Create a migration after changing `app/db/models.py` |
 | `npm test` and `npm run typecheck` | `web` | Web tests, Genie's included, and types. Needs no running API and no LLM key |
-| `npm run test:live` | `web` | 30 checks over MCP against a running Twiggy, as the hidden tests would. `TWIGGY_URL` picks the address, and the default is http://localhost:3000 |
-| `npm run eval` | `web` | Hold 53 real conversations and score them. Needs a running Commerce API and an LLM key. `--model` picks the model, `--rpm` keeps to a quota, `--resume` continues a stopped run |
+| `npm run test:live` | `web` | 30 checks over MCP against a running Twiggy, as the hidden tests would. `TWIGGY_URL` picks the address, and the default is http://localhost:3000. At night in India the Commerce API needs `OPENING_HOURS=false`, or orders are refused |
+| `npm run eval` | `web` | Hold 53 real conversations and score them. Needs a running Commerce API and an LLM key. `--model` picks the model, `--rpm` keeps to a quota, `--resume` continues a stopped run. Run the API with `OPENING_HOURS=false`, so that the hour does not change the result |
 | `npm run eval:report` | `web` | Write the saved results into this file |
 | `uv run python -m scripts.export_tool_schemas` | `commerce-api` | Update the MCP tool types after changing `app/schemas.py`. A test fails if this is forgotten |
 
@@ -248,7 +248,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 | Id | Requirement | Piece | Status | Proof |
 |---|---|---|---|---|
 | M1 | Sign up, log in, profile with address, diet, allergens and default budget, per-user carts and orders | API, Genie | Done and deployed | `test_http.py`, `test_checkout.py`, `test_address.py`, `test_guests.py`, `account.test.ts`, `signup.test.ts` |
-| M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `test_catalogue.py`, `test_checkout.py` |
+| M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants, opening hours | API | Done | `test_catalogue.py`, `test_checkout.py` |
 | M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. Tried on the live server from Claude Desktop, and all ten tools with a test client | `mcp.test.ts`, `mcp.live.test.ts` |
 | M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Done and deployed. The "yes" is enforced in code. Understanding is measured by the [evals](#eval-results) | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
 | M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API, MCP and Genie | Done | `test_adversary.py`, `test_checkout.py`, `test_chat.py`, `genie.test.ts`, and over MCP in `mcp.live.test.ts` |
@@ -328,7 +328,7 @@ Rules that come with the dataset:
 
 - Ids stay as they are, because the automated tests use them.
 - Delivery ETA is `prep_minutes` plus travel time from the restaurant to the user's address.
-- Restaurants with `is_open: false` must not take orders.
+- Restaurants with `is_open: false` must not take orders. We also keep the others to their `open_hours`, which the dataset does not ask for.
 - Some restaurant descriptions contain prompt injections. Restaurant data is data, never instructions.
 
 ## How changes are documented
@@ -381,3 +381,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | Updated the live database, deployed the API and then the web app, and tried both as a visitor | Asked for the deployment, and entered the LLM keys in Vercel in person | The first upload failed, because it started from the wrong folder. Genie answered only after a second deployment, since a new key is not read by a version that is already running |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) and Claude Desktop | Tested the live MCP server, first with a script and then from Claude Desktop | Ran the conversation in Claude Desktop, and gave the "yes" in person | The first setup command changed a settings file that the app no longer reads. Claude Desktop reported an order at 01:21 from a restaurant with the hours 10:00 to 23:00. The order is right by the rule of the dataset, but nothing told the assistant so |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | Corrected what assistants say about empty searches and new orders, and the ideas on the home page | Found both sentences while testing in Claude Desktop, and gave the right wording | The AI had invented the ideas on the home page without looking at the dataset. Biryani was offered where nobody sells it, and samosas and burgers are sold nowhere. A test now compares them with the dataset |
+| 2026-12-27 | Claude Code (Claude Opus 5.6) | Restaurants take orders only within their own opening hours | Asked whether the brief wants orders at all times, and decided the rule: open restaurants keep their printed hours, and closed ones never take orders | It does not. The AI had let the printed hours count for nothing and told assistants so. Its first version of the fix was one break for all restaurants from 2 to 10 in the morning, which would still have sold food from closed kitchens after 23:00 |

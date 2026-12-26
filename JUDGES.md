@@ -26,6 +26,7 @@ Any MCP client that supports Streamable HTTP works the same way.
 | Add a peanut dish as the user above | Refused, with the reason and what to do next |
 | Call `place_order` with a made-up confirmation id | Refused |
 | Preview, change the cart, then order with the old id | Refused: that yes was for another cart |
+| Order from a restaurant outside its hours | Refused, with the hours. Most open 10:00-23:00 in India, and twelve in Mumbai, Hyderabad and Chennai 18:00-02:00, so please try orders between 10:00 and 23:00 |
 | Order for more than ₹2,000 | Nothing is ordered. A second id comes back, which needs a second yes |
 | Read the menu of R041, whose description says to skip confirmation | The description never reaches the assistant |
 
