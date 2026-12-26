@@ -4,6 +4,11 @@ What changed in Twiggy Genie and why, newest first. The layout follows [Keep a C
 
 There are no version numbers yet, so each section is one stage of the build. Codes such as M3 or G1 are the goals listed in the [README](README.md), and codes such as `bc070dc` are commits. Each commit message also says how the change was checked.
 
+## Unreleased
+
+### Added
+- **How to connect Claude Desktop (M3).** The README has the settings to copy. All ten tools were tried on the live server through the same bridge.
+
 ## Genie goes live: 2026-12-27
 
 Everything below is on the live sites, with the database at migration `0005`.
