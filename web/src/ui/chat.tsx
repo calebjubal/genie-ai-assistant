@@ -13,6 +13,11 @@ import { FirstWords, Ideas, ideasAt } from "./greeting";
 import { bundle, decide, type Written } from "./outbox";
 import { isActive, statusOf, timeLeft } from "./panels";
 import { Sprig } from "./scene";
+import { answerAloud } from "./voice/aloud";
+import { Microphone, VoiceBar } from "./voice/bar";
+import { useVoice } from "./voice/use-voice";
+
+const NOT_ORDERED = "I am not sure what you said, so nothing was ordered. To order, say yes again or press the button.";
 
 const MARKS = { working: "…", done: "✓", refused: "✕", "needs you": "!" };
 /** What the button sends. consent.ts accepts it as a yes, like the same words typed by hand. */
@@ -130,17 +135,20 @@ function Account({ start, onDone }: { start: Start; onDone: (cartKept: boolean) 
   );
 }
 
-type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; cart: Cart | null; /** Null for a visitor. */ name: string | null; city: string; usual?: string; visitor?: { city: string; diet?: string }; /** What was typed on the home page. It is given out once. */ first: () => string | null; onAccount: () => Promise<void>; onToolResult: () => void; onSend: () => void; onTrack: () => void };
+/** What somebody typed on the home page, or that they want to talk. */
+export type Opening = { text: string; voice: boolean };
+type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; cart: Cart | null; /** Null for a visitor. */ name: string | null; city: string; usual?: string; visitor?: { city: string; diet?: string }; /** How the chat was started on the home page: typed or spoken. It is given out once. */ first: () => Opening | null; onAccount: () => Promise<void>; onToolResult: () => void; onSend: () => void; onTrack: () => void };
 
 export function Chat({ conversationId, saved, provider, order, cart, name, city, usual, visitor, first, onAccount, onToolResult, onSend, onTrack }: Props) {
   const [draft, setDraft] = useState("");
   const chosen = useRef(provider);
   chosen.current = provider;
+  const spoken = useRef(false);
   const transport = useMemo(
     () => new DefaultChatTransport<GenieMessage>({
       api: "/genie",
       // Only the new message is sent. The server reads the rest from the database.
-      prepareSendMessagesRequest: ({ id, messages }) => ({ body: { conversation_id: id, text: textOf(messages.at(-1)!), provider: chosen.current } }),
+      prepareSendMessagesRequest: ({ id, messages }) => ({ body: { conversation_id: id, text: textOf(messages.at(-1)!), provider: chosen.current, spoken: spoken.current } }),
     }),
     [],
   );
@@ -164,9 +172,31 @@ export function Chat({ conversationId, saved, provider, order, cart, name, city,
   const typedAt = useRef(0);
   const [now, setNow] = useState(0);
   const open = busy ? null : shownConfirmation(messages);
+  const joining = visitor && !busy ? openSignUp(messages) : null;
+
+  const answeredAt = useRef(0);
+  useEffect(() => { if (!busy) answeredAt.current = Date.now(); }, [busy]);
+  const voice = useVoice({
+    deaf: busy || !!joining,
+    // Said before the answer was there, it cannot be meant for it.
+    onHeard: ({ text, startedAt }) => write(text, startedAt < answeredAt.current),
+    onUnclear: () => {
+      // It may have been "wait". When in doubt, nothing is ordered.
+      if (!ordering) return;
+      setWritten([]);
+      setNote(NOT_ORDERED);
+      void voice.speak(NOT_ORDERED);
+    },
+  });
+  spoken.current = voice.on;
+  const announcing = useRef(false);
+  /** Somebody speaking is like somebody typing: nothing goes out from under them. */
+  const unfinished = voice.hearing || voice.writing || (voice.talking && announcing.current);
+  const pending = () => ({ draft: draft || (unfinished ? "…" : ""), typedAt: unfinished ? Date.now() : typedAt.current, asked: open !== null, now: Date.now() });
 
   function post(text: string) {
     clearError();
+    voice.skip();
     setNote("");
     void sendMessage({ text });
     onSend();
@@ -186,40 +216,72 @@ export function Chat({ conversationId, saved, provider, order, cart, name, city,
     setWritten(next.rest);
   }
   /** Everything typed, and every yes, waits a moment first. See outbox.ts. */
-  function write(text: string) {
+  function write(text: string, early = false) {
     if (!text.trim()) return;
     const at = Date.now();
     setNow(at);
-    setWritten((pieces) => [...pieces, { text: text.trim(), at, early: busy }]);
+    setWritten((pieces) => [...pieces, { text: text.trim(), at, early: early || busy }]);
   }
+  const wantsVoice = useRef(false);
   useEffect(() => {
     // Into the outbox like any other message, because the chat itself is still being set up here.
-    write(first() ?? "");
+    const start = first();
+    if (start) write(start.text);
+    if (start?.voice) wantsVoice.current = true;
+    // A moment later, because in development React opens every page twice, and closing it turns the microphone off.
+    const timer = setTimeout(() => {
+      if (wantsVoice.current) void voice.start();
+      wantsVoice.current = false;
+    });
+    return () => clearTimeout(timer);
     // Only when the chat opens.
   }, []);
   function submit() {
     write(draft);
     setDraft("");
   }
-  const decision = busy ? null : decide(written, { draft, typedAt: typedAt.current, asked: open !== null, now: Date.now() });
+  const decision = busy ? null : decide(written, pending());
   const ordering = decision?.do === "wait" && decision.ordering ? decision : null;
   useEffect(() => {
     if (busy || written.length === 0) return;
     const check = () => {
-      const next = decide(written, { draft, typedAt: typedAt.current, asked: open !== null, now: Date.now() });
+      const next = decide(written, pending());
       if (next?.do === "send") {
         setWritten(written.slice(next.count));
         post(next.text);
       } else if (next?.do === "give back") {
         setWritten([]);
-        setDraft((text) => [next.text, text].filter(Boolean).join("\n"));
+        // Somebody who speaks hears the summary now, and answers it then.
+        if (!voice.on) setDraft((text) => [next.text, text].filter(Boolean).join("\n"));
       } else setNow(Date.now());
     };
     check();
     const timer = setInterval(check, 200);
     return () => clearInterval(timer);
     // "post" only passes the text on, so a newer copy of it changes nothing.
-  }, [busy, written, draft, open]);
+  }, [busy, written, draft, open, unfinished]);
+  const latest = messages.at(-1);
+  const read = useRef<string>(undefined);
+  useEffect(() => {
+    // Older answers are not read when the microphone goes on. A summary that is still open is: a yes would answer it.
+    if (!voice.on) read.current = open ? undefined : latest?.id;
+    else if (messages.length === 0) void voice.speak("Hi, I am Genie. What do you feel like eating?");
+    else if (!busy && error) void voice.speak("I could not answer that. Please say it again.");
+    else if (!busy && latest?.role === "assistant" && read.current !== latest.id) {
+      read.current = latest.id;
+      void voice.speak(answerAloud(messages));
+    }
+  }, [voice.on, busy, latest?.id, error]);
+  const isOrdering = ordering !== null;
+  useEffect(() => {
+    if (!isOrdering || !voice.on) return;
+    // Eyes-free, the countdown has to be heard. It begins again after these words, because only then can "wait" be heard.
+    announcing.current = true;
+    void voice.speak("Ordering now. Say wait to stop.").then(() => {
+      announcing.current = false;
+      setWritten((pieces) => pieces.map((piece) => ({ ...piece, at: Date.now() })));
+    });
+  }, [isOrdering, voice.on]);
   /**
    * Says it again after a failure. If some steps already ran, repeating "add a dosa" could add
    * a second one, so then Genie is asked to go on from what it did.
@@ -237,9 +299,7 @@ export function Chat({ conversationId, saved, provider, order, cart, name, city,
   }
 
   // Also between two tool calls, when nothing else on the page moves.
-  const latest = messages.at(-1);
   const waiting = busy && (latest?.role !== "assistant" || !textOf(latest));
-  const joining = visitor && !busy ? openSignUp(messages) : null;
   const choice = busy ? null : openCartChoice(messages);
   return (
     <main className="chat" aria-label="Chat with Genie">
@@ -294,7 +354,7 @@ export function Chat({ conversationId, saved, provider, order, cart, name, city,
         {/* The last moment to change your mind. Nothing has been sent yet. */}
         {ordering && (
           <div className="hold" role="status">
-            <span>{ordering.until === null ? "Finish writing. Nothing is ordered until you send it." : `Ordering in ${Math.max(1, Math.ceil((ordering.until - Math.max(now, 0)) / 1000))} s`}</span>
+            <span>{ordering.until === null ? voice.on ? "Nothing is ordered while one of us is speaking." : "Finish writing. Nothing is ordered until you send it." : `Ordering in ${Math.max(1, Math.ceil((ordering.until - Math.max(now, 0)) / 1000))} s`}</span>
             <button onClick={() => setWritten([])}>Wait, not yet</button>
             {ordering.until !== null && <button className="primary" onClick={() => { post(written.map((piece) => piece.text).join("\n")); setWritten([]); }}>Order now</button>}
           </div>
@@ -305,8 +365,10 @@ export function Chat({ conversationId, saved, provider, order, cart, name, city,
         {!busy && !open && !joining && !!cart?.items.length && (
           <div className="cart-bar"><span>In your cart: {cart.items.reduce((sum, item) => sum + item.quantity, 0)} from {cart.restaurant?.name}</span><b className="figure">{rupees(cart.total)}</b><button className="primary" onClick={() => send(ORDER_CART)}>Order this</button></div>
         )}
+        <VoiceBar voice={voice} busy={busy} form={!!joining} />
         <form className="composer" onSubmit={(event) => { event.preventDefault(); submit(); }}>
           <textarea aria-label="Message to Genie" rows={1} maxLength={1000} value={draft} onChange={(event) => { typedAt.current = Date.now(); setDraft(event.target.value); }} onKeyDown={onKeyDown} placeholder="Spicy dosa under ₹300" />
+          {!voice.on && <button type="button" className="talk-button" aria-label="Talk to Genie" title="Talk to Genie" onClick={() => void voice.start()}><Microphone /></button>}
           <button className="primary" disabled={!draft.trim()}>Send</button>
         </form>
       </div>

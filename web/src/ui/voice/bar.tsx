@@ -1,0 +1,26 @@
+/** Shows what the microphone is doing right now, and turns it off (bonus: voice). */
+import type { useVoice } from "./use-voice";
+
+type Voice = ReturnType<typeof useVoice>;
+
+export const Microphone = () => (
+  <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d="M12 3.500a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3M8.500 21h7" /></svg>
+);
+
+export function VoiceBar({ voice, busy, form }: { voice: Voice; busy: boolean; form: boolean }) {
+  if (!voice.on) return voice.problem ? <p className="note" role="alert">{voice.problem}</p> : null;
+  const [state, words] = voice.talking ? ["talking", "Genie is speaking"]
+    : busy ? ["still", "Genie is thinking"]
+    : form ? ["still", "Fill in the form. I listen again after that."]
+    : voice.hearing ? ["hearing", "I hear you"]
+    : voice.writing ? ["still", "Writing it down"]
+    : ["open", voice.problem || "Listening"];
+  return (
+    <div className="voice" data-state={state}>
+      <span className="twigs" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} />)}</span>
+      <p><b>{words}</b><small>Groq writes down what you say. Twiggy keeps only the text.</small></p>
+      {voice.talking && <button onClick={voice.skip}>Skip</button>}
+      <button aria-label="Stop voice" onClick={() => voice.stop()}>Stop</button>
+    </div>
+  );
+}
