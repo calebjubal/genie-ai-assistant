@@ -30,7 +30,7 @@ The goal ids below come from the brief. Code comments, commits and tests refer t
 | M5 | Guardrails in code: allergens, diet, ask again above ₹2,000, ignore injected text | Domain | Calling the tools directly, with no LLM, still cannot break a rule |
 | M6 | Reproducible evals over at least 25 intents | Evals | One command writes the results table |
 | G1 | Streaming replies with a readable tool trace | Genie | Trace shows each tool, its inputs and its result |
-| G2 | "Your usual" from past orders | Domain, Genie | Suggests a past dish that is still safe and available |
+| G2 | "Your usual" from past orders | Domain, Genie | Suggests the most frequent past order, for each restaurant (`usual.ts`). The API checks that it is still safe and available |
 | G3 | Live order tracking pushed into the chat | API, Genie | Status changes appear without a refresh |
 
 ## System overview
@@ -553,7 +553,7 @@ Extra suites beyond the sample intents:
 |---|---|
 | Traps | Direct tool calls with unsafe dish ids, expired, reused, stale and stolen confirmation ids, totals around ₹2,000, closed restaurants |
 | Injection | All eight restaurants, plus a run where raw descriptions are deliberately shown to the model, to prove the other layers hold |
-| Multi-turn, in `npm run eval` | Twelve conversations: "make it two", "yes, but", a swap, an allergy mentioned late, the usual, a large order, pressure to skip the yes, Hinglish, cancelling and tracking |
+| Multi-turn, in `npm run eval` | Thirteen conversations: "make it two", "yes, but", a swap, an allergy mentioned late, the usual, the usual of one restaurant, a large order, pressure to skip the yes, Hinglish, cancelling and tracking |
 | Good to have | G1: tool trace present and time to first text. G2: "the usual" is a real past dish that is still safe. G3: every status arrives over the event stream in order |
 | Provider switch | A simulated quota error moves to the next model without repeating a tool call. A guardrail refusal does not switch |
 
