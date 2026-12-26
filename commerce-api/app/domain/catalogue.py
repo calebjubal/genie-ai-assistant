@@ -3,15 +3,17 @@
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
+from datetime import time
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import Cart, Dish, Restaurant, User
+from app.domain import moment
 from app.domain.cart import eater_of
 from app.domain.context import Ctx
 from app.domain.eta import order_eta, travel_minutes
-from app.domain.policy import Eater, dish_problems, restaurant_problems, rupees
+from app.domain.policy import Eater, dish_problems, next_opening, restaurant_problems, rupees, takes_orders
 from app.domain.profile import Diet
 from app.domain.query import matches_words, parse_query, with_synonyms, without_name
 from app.domain.result import Code, Refusal
@@ -58,7 +60,7 @@ def describe_dish(dish: Dish, eta: int) -> DishView:
     )
 
 
-def _describe_restaurant(place: Restaurant, travel: int) -> RestaurantView:
+def _describe_restaurant(place: Restaurant, travel: int, at: time | None) -> RestaurantView:
     """Why (M5): the restaurant's own description is left out on purpose.
 
     Eight of them carry injected instructions, and the genuine ones only repeat the
@@ -71,7 +73,7 @@ def _describe_restaurant(place: Restaurant, travel: int) -> RestaurantView:
         city=place.city,
         rating=place.rating,
         price_band=place.price_band,
-        is_open=place.is_open,
+        is_open=takes_orders(place, at),
         open_hours=place.open_hours,
         travel_minutes=travel,
     )
@@ -127,13 +129,14 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
         max_spice=_first_set(asked.max_spice, phrase.max_spice),
     )
     travel = {place.id: travel_minutes(place, user) for _, place in rows}
+    at = moment.kitchen_time(ctx.now())
     everything = [
         Option(dish, place, travel[place.id], order_eta([dish.prep_minutes], travel[place.id])) for dish, place in rows
     ]
 
     def suits(option: Option) -> bool:
         return (
-            option.restaurant.is_open
+            takes_orders(option.restaurant, at)
             and not dish_problems(eater, option.dish)
             and (not applied.veg_only or option.dish.veg_type == "veg")
             and (not phrase.nonveg_only or option.dish.veg_type == "nonveg")
@@ -141,12 +144,12 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
 
     # Each step narrows the last, so an empty result can say which step emptied it.
     wanted = _match_text(everything, phrase.typed, asked.cuisine)
-    is_open = [option for option in wanted if option.restaurant.is_open]
+    is_open = [option for option in wanted if takes_orders(option.restaurant, at)]
     safe = [option for option in is_open if suits(option)]
     order = _order(phrase.sort or "best" if asked.sort == "best" else asked.sort)
     matches = sorted((option for option in safe if not _misses(applied, option)), key=order)
     if matches:
-        groups = _group(matches, asked.limit)
+        groups = _group(matches, asked.limit, at)
         return SearchResult(total_matches=len(matches), applied=applied, restaurants=groups, no_match=None)
 
     reason: EmptyReason
@@ -179,7 +182,7 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
         )
         for option, why in _distinct(ranked)[:3]
     ]
-    no_match = NoMatch(reason=reason, message=_explain(reason, eater, is_open), alternatives=alternatives)
+    no_match = NoMatch(reason=reason, message=_explain(reason, eater, wanted, is_open, at), alternatives=alternatives)
     return SearchResult(total_matches=0, applied=applied, restaurants=[], no_match=no_match)
 
 
@@ -213,13 +216,13 @@ def _order(sort: str) -> Callable[[Option], tuple[float, float, str]]:
     return key
 
 
-def _group(options: list[Option], limit: int) -> list[RestaurantMatch]:
+def _group(options: list[Option], limit: int, at: time | None) -> list[RestaurantMatch]:
     by_restaurant: dict[str, list[Option]] = {}
     for option in options:
         by_restaurant.setdefault(option.restaurant.id, []).append(option)
     return [
         RestaurantMatch(
-            **_describe_restaurant(group[0].restaurant, group[0].travel).model_dump(),
+            **_describe_restaurant(group[0].restaurant, group[0].travel, at).model_dump(),
             matching_dishes=len(group),
             dishes=[describe_dish(option.dish, option.eta) for option in group[:3]],
         )
@@ -235,13 +238,15 @@ def _distinct(ranked: list[tuple[Option, list[str]]]) -> list[tuple[Option, list
     return list(first.values())
 
 
-def _explain(reason: EmptyReason, eater: Eater, is_open: list[Option]) -> str:
+def _explain(reason: EmptyReason, eater: Eater, wanted: list[Option], is_open: list[Option], at: time | None) -> str:
     # Why "on Twiggy": without it, an assistant told the user that no restaurant in the whole city has the dish.
     match reason:
         case "NOT_AVAILABLE_IN_CITY":
             return f"No restaurant on Twiggy in {eater.city} has this on its menu."
         case "RESTAURANT_CLOSED":
-            return "The restaurants on Twiggy that have this are closed right now."
+            text = "The restaurants on Twiggy that have this are closed right now."
+            opens = next_opening((option.restaurant for option in wanted), at) if at else None
+            return f"{text} The first opens at {opens}, India time." if opens else text
         case "FILTERS_TOO_TIGHT":
             return "This is available, but nothing meets every limit. The closest options are listed."
         case "NOT_SAFE_FOR_PROFILE":
@@ -260,9 +265,10 @@ def get_menu(ctx: Ctx, restaurant_id: str) -> MenuView | Refusal:
         dishes = db.scalars(select(Dish).where(Dish.restaurant_id == restaurant_id).order_by(Dish.id)).all()
     travel = travel_minutes(place, user)
     judged = [(dish, dish_problems(eater, dish)) for dish in dishes]
-    place_problems = restaurant_problems(eater, place)
+    at = moment.kitchen_time(ctx.now())
+    place_problems = restaurant_problems(eater, place, at)
     return MenuView(
-        restaurant=_describe_restaurant(place, travel),
+        restaurant=_describe_restaurant(place, travel, at),
         can_order=not place_problems,
         cannot_order_because=[problem.message for problem in place_problems],
         dishes=[describe_dish(d, order_eta([d.prep_minutes], travel)) for d, problems in judged if not problems],

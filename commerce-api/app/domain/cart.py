@@ -2,15 +2,25 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import time
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Cart, CartItem, Dish, Restaurant, User
+from app.domain import moment
 from app.domain.audit import record
 from app.domain.context import Ctx, user_lock
 from app.domain.eta import order_eta, travel_minutes
-from app.domain.policy import MAX_QUANTITY, Eater, dish_problems, restaurant_problems, rupees
+from app.domain.policy import (
+    MAX_QUANTITY,
+    Eater,
+    closed_message,
+    dish_problems,
+    restaurant_problems,
+    rupees,
+    takes_orders,
+)
 from app.domain.profile import normalise_allergens, unverified_allergens
 from app.domain.result import Code, Refusal
 from app.schemas import AddItemInput, CartLine, CartView, RestaurantRef, UpdateItemInput
@@ -25,6 +35,7 @@ class LoadedCart:
     eater: Eater
     total: int
     eta_minutes: int | None
+    at: time | None
 
 
 def eater_of(user: User, cart: Cart, extra: Iterable[str] = ()) -> Eater:
@@ -53,11 +64,15 @@ def load_cart(db: Session, ctx: Ctx) -> LoadedCart:
         eta_minutes=order_eta((d.prep_minutes for d, _ in lines), travel_minutes(restaurant, user))
         if restaurant
         else None,
+        at=moment.kitchen_time(ctx.now()),
     )
 
 
 def _warnings(loaded: LoadedCart) -> list[str]:
     warnings = []
+    if loaded.restaurant and not takes_orders(loaded.restaurant, loaded.at):
+        # Why here too: a cart can outlive the opening hours, and the user should not find out at the end.
+        warnings.append(f"{closed_message(loaded.restaurant)} The cart is kept.")
     budget = loaded.user.default_budget
     if budget is not None and loaded.total > budget:
         warnings.append(f"The total of {rupees(loaded.total)} is over your usual budget of {rupees(budget)}.")
@@ -133,7 +148,7 @@ def _add(db: Session, ctx: Ctx, item: AddItemInput) -> CartView | Refusal:
         return Refusal(Code.NOT_FOUND, f"There is no dish {item.dish_id}.", "Use a dish_id from a search or a menu.")
     restaurant = db.get_one(Restaurant, dish.restaurant_id)
 
-    if problems := [*dish_problems(loaded.eater, dish), *restaurant_problems(loaded.eater, restaurant)]:
+    if problems := [*dish_problems(loaded.eater, dish), *restaurant_problems(loaded.eater, restaurant, loaded.at)]:
         return Refusal(problems[0].code, problems[0].message, "Offer a different dish. This rule cannot be overridden.")
 
     if loaded.restaurant and loaded.restaurant.id != restaurant.id:

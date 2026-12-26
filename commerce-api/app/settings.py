@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     eval_tokens_per_minute: int = Field(default=60, gt=0)
     # Suggestions ask Open-Meteo about the weather in the user's city. Off: time of day only.
     weather: bool = True
+    # Restaurants take orders only within their open_hours. Off: is_open alone decides, at any hour.
+    opening_hours: bool = True
     demo_password: str | None = None
     dataset_dir: str = "../data"
     # Set by Vercel itself.

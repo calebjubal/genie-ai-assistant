@@ -36,17 +36,21 @@ def _new_id(prefix: str) -> str:
 
 
 def _check(loaded: LoadedCart, max_total: int | None = None) -> list[Check]:
-    return check_cart(loaded.eater, loaded.restaurant, [dish for dish, _ in loaded.lines], loaded.total, max_total)
+    dishes = [dish for dish, _ in loaded.lines]
+    return check_cart(loaded.eater, loaded.restaurant, dishes, loaded.total, max_total, at=loaded.at)
 
 
 def _first_failure(checks: list[Check]) -> Refusal | None:
     problems = [problem for check in checks for problem in check.problems]
     if not problems:
         return None
+    next_step = "Fix the cart, then preview the order again."
+    if problems[0].code == Code.RESTAURANT_CLOSED:
+        next_step = "Nothing was ordered, and the cart is kept. Tell the user, or offer a restaurant that is open now."
     return Refusal(
         problems[0].code,
         problems[0].message,
-        "Fix the cart, then preview the order again.",
+        next_step,
         {"problems": [problem.message for problem in problems]},
     )
 
@@ -152,7 +156,7 @@ def _place(db: Session, ctx: Ctx, confirmation_id: str) -> OrderPlaced | SecondC
         return Refusal(Code.CONFIRMATION_EXPIRED, "This confirmation has expired.", again)
 
     # Why: the rules run again now, because the profile, prices or opening status
-    # may have changed since the preview.
+    # may have changed since the preview, and the restaurant may have closed for the night.
     loaded = load_cart(db, ctx)
     changed = Refusal(
         Code.CART_CHANGED, "The order changed after this preview, so the confirmation no longer applies.", again

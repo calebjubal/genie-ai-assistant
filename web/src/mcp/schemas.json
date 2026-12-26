@@ -381,11 +381,11 @@
               "type": "integer"
             },
             "is_open": {
-              "description": "Whether it takes orders now. Only this decides",
+              "description": "Whether it takes orders right now. False outside open_hours, or if closed for good",
               "type": "boolean"
             },
             "open_hours": {
-              "description": "Usual hours, for information. They do not decide whether it takes orders",
+              "description": "When it takes orders, in India time. 18:00-02:00 ends after midnight",
               "type": "string"
             },
             "travel_minutes": {
@@ -577,11 +577,11 @@
               "type": "integer"
             },
             "is_open": {
-              "description": "Whether it takes orders now. Only this decides",
+              "description": "Whether it takes orders right now. False outside open_hours, or if closed for good",
               "type": "boolean"
             },
             "open_hours": {
-              "description": "Usual hours, for information. They do not decide whether it takes orders",
+              "description": "When it takes orders, in India time. 18:00-02:00 ends after midnight",
               "type": "string"
             },
             "travel_minutes": {
@@ -796,7 +796,7 @@
           "type": "boolean"
         },
         "suggestions": {
-          "description": "Best first. May be empty",
+          "description": "Best first. Empty if nothing fits or nothing is open",
           "items": {
             "$ref": "#/$defs/Suggestion"
           },

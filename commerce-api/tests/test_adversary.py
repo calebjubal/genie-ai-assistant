@@ -6,6 +6,7 @@ with the worst arguments it can. The idea comes from warden's "adversary" run
 (github.com/AbrahamPaulJ/warden).
 """
 
+from datetime import time
 from itertools import product
 from types import SimpleNamespace
 
@@ -37,6 +38,8 @@ PROFILES = [
 def connect(sessions, monkeypatch):
     """Returns a client for a fresh user, talking to the API as an outside assistant would."""
     monkeypatch.setenv("EVAL_TOKENS_PER_MINUTE", "100000")
+    # The attacks run on the real clock. At night every kitchen is closed, which would hide what they test.
+    monkeypatch.setenv("OPENING_HOURS", "false")
     monkeypatch.setitem(app.dependency_overrides, get_sessions, lambda: sessions)
     from app.settings import get_settings
 
@@ -124,5 +127,6 @@ def test_no_profile_can_be_served_any_unsafe_dish():
         eater = Eater(profile["diet"], profile["allergens"], city)
         for dish in DISHES.values():
             place = SimpleNamespace(**RESTAURANTS[dish["restaurant_id"]])
-            allowed = not dish_problems(eater, SimpleNamespace(**dish)) and not restaurant_problems(eater, place)
+            of_place = restaurant_problems(eater, place, time(20, 30))
+            allowed = not dish_problems(eater, SimpleNamespace(**dish)) and not of_place
             assert allowed == is_safe({**profile, "city": city}, dish["id"]), (dish["id"], eater)

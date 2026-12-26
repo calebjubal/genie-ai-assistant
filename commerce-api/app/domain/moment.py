@@ -6,7 +6,7 @@ or down, suggestions use the time of day alone, and nothing else in the API noti
 
 import json
 import logging
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta, timezone
 from time import monotonic
 from typing import Any
 from urllib.parse import urlencode
@@ -26,6 +26,11 @@ _KEEP_FAILURE_SECONDS = 60
 _known: dict[str, tuple[float, Weather | None]] = {}
 
 HOT_FROM, COLD_UP_TO = 32, 18
+
+
+def kitchen_time(now: datetime) -> time | None:
+    """The time that opening hours are compared with. None: hours are switched off and do not count."""
+    return now.astimezone(INDIA).time() if get_settings().opening_hours else None
 
 
 def part_of_day(now: datetime) -> PartOfDay:
