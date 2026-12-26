@@ -2,7 +2,7 @@
 
 This document says what we are building, how it fits together, and why each choice was made. It was written before the code. When the code has to differ, this file is updated with it.
 
-**Status:** the Commerce API is built, tested and deployed. The MCP server, Genie and the evals are not built yet. See [feature status](README.md#feature-status) for what works today.
+**Status:** the Commerce API is built, tested and deployed. So is the MCP server. Genie and the evals are not built yet. See [feature status](README.md#feature-status) for what works today.
 
 - [Goals](#goals)
 - [System overview](#system-overview)
@@ -142,7 +142,17 @@ Each call creates a new user and returns `{"token": "..."}`. It can never return
 
 `update_cart_item` is our only addition to the required tools. Without it, "make it two" and "remove that" would have to be faked with `add_to_cart`.
 
-Refusals are normal tool results with a stable `code`, a plain message and a suggested next step, so a model can recover instead of retrying blindly.
+Refusals are tool results marked `isError`, with a stable `code`, a plain message and a suggested next step, so a model can recover instead of retrying blindly.
+
+**One set of types.** The input and result schemas are exported from the Python classes that the API enforces. A test fails when the exported file is out of date.
+
+**No state.** Each request builds a small server for one user and forgets it. The user is in the token, and carts and confirmations are in the database.
+
+**What this layer does itself.** Three things only, because the API cannot see them:
+
+- It answers a missing or invalid token with HTTP 401. It never accepts a login cookie, which another website could make a browser send.
+- It refuses unknown inputs that sound like a safety wish. A model may invent `exclude_allergens`, and ignoring that would silently drop an allergy.
+- If the API does not answer, it says that the outcome is unknown and which calls are safe to repeat.
 
 ### 3. Genie
 
@@ -485,7 +495,7 @@ Versions were checked on npm on 22 December 2026.
 | Commerce API | FastAPI on Python 3.14, Pydantic 2 | Interactive documentation generated from the code, for a piece that has to stand on its own | Next.js routes: we built this first. It worked, but the API had no documentation of its own |
 | Web app | Next.js 16, App Router, Node 24 | Genie and the MCP server in one project | A separate React app: one more thing to deploy |
 | Languages | Python for the API, TypeScript 6.0 for the web app | The AI SDK's agent loop needs TypeScript. **Not TypeScript 7**, because Next.js's lint rules do not support it yet | |
-| MCP | `mcp-handler` 2.6 with `@modelcontextprotocol/server` 2.6 | Vercel's adapter for the official SDK. It checks tokens, keeps no session state, and serves both the 2026 protocol and older clients | The SDK alone: works, with more wiring by hand |
+| MCP | `@modelcontextprotocol/server` 2.6, the official TypeScript SDK | Keeps no session state, and serves both the 2026 protocol and older clients | `mcp-handler`, Vercel's adapter: adds little now, and its token check sends clients to a login server we do not have |
 | Agent | Vercel AI SDK 7 | Streams tool calls to React, has an MCP client, and `activeTools` lets code withhold `place_order` | LangGraph, Mastra: more machinery than one loop needs |
 | LLM | Gemini 3.8 Flash by default, with Groq and OpenRouter as switchable alternatives | All three have models that support tool calling. The final default depends on eval results | One provider only: a quota limit would stop the demo |
 | Database | Postgres on Neon | Checkout needs transactions, row locks and unique constraints | MongoDB: the data is relational and the rules are transactional |
@@ -505,11 +515,13 @@ commerce-api/        Deployment 2, FastAPI
     http/            login, rate limits, errors and routes
     db/              tables, connection, seeding
   migrations/        table changes
-  scripts/           setup_db: tables, dataset, demo users
+  scripts/           setup_db: tables, dataset, demo users; export_tool_schemas
   tests/             rules, API, adversary
 web/                 Deployment 1, Next.js
   src/proxy.ts       forwards /api to the Commerce API
-  src/app/           pages; later /mcp and the chat
+  src/mcp/           the MCP server: tools, exported types, calls to the API
+  src/app/           /mcp and the pages; later the chat
+  tests/live/        checks a running deployment over MCP
 evals/               later: intent runner, checkers, results
 ```
 

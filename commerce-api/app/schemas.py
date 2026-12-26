@@ -164,6 +164,22 @@ class UpdateItemInput(BaseModel):
     quantity: int = Field(ge=0, le=MAX_QUANTITY, description="New quantity. 0 removes the dish")
 
 
+# Ids that end up in an address. Why the pattern: ".." must not lead to another route.
+PathId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")]
+
+
+class MenuInput(BaseModel):
+    """The REST API takes this from the path. The MCP tool takes it as input."""
+
+    restaurant_id: PathId = Field(description="Restaurant id from search", examples=["R001"])
+
+
+class OrderInput(BaseModel):
+    """The REST API takes this from the path. The MCP tools take it as input."""
+
+    order_id: PathId = Field(description="The order_id that place_order returned")
+
+
 class PreviewInput(BaseModel):
     model_config = _example(max_total=1000)
     max_total: int | None = Field(None, gt=0, description="Spending limit the user gave for this order, in rupees")
