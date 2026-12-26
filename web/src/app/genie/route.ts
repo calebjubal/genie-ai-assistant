@@ -7,27 +7,16 @@
 import { consumeStream, createUIMessageStreamResponse, toUIMessageStream } from "ai";
 import { after } from "next/server";
 import { z } from "zod";
-import { vouchFor } from "@/commerce";
 import { runTurn } from "@/genie/agent";
+import { fromAnotherSite, loggedIn, refuse } from "@/genie/door";
 import { choices, modelsFor } from "@/genie/models";
 import type { GenieMessage } from "@/genie/types";
-import { callApi, type Caller } from "@/mcp/api";
+import { callApi } from "@/mcp/api";
 
 export const maxDuration = 120;
 
-const SESSION = "twiggy_session";
-const Body = z.object({ conversation_id: z.uuid(), text: z.string().trim().min(1).max(1000), provider: z.string().max(20).optional() });
+const Body = z.object({ conversation_id: z.uuid(), text: z.string().trim().min(1).max(1000), provider: z.string().max(20).optional(), spoken: z.boolean().optional() });
 const STATUS: Record<string, number> = { UNAUTHORIZED: 401, RATE_LIMITED: 429, INVALID_INPUT: 422 };
-
-const refuse = (status: number, code: string, message: string) =>
-  Response.json({ error: { code, message } }, { status, headers: { "cache-control": "no-store" } });
-
-function loggedIn(request: Request): Caller | null {
-  const session = /(?:^|;\s*)twiggy_session=([\w-]+)/.exec(request.headers.get("cookie") ?? "")?.[1];
-  if (!session) return null;
-  // Only our own cookie is passed on. The channel makes the audit log say "genie".
-  return { headers: { cookie: `${SESSION}=${session}`, ...vouchFor(request), "x-twiggy-channel": "genie" } };
-}
 
 /** Which models can answer, for the menu in the chat. */
 export function GET(): Response {
@@ -35,15 +24,12 @@ export function GET(): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  // Why (M1): browsers attach the login cookie to requests that other sites start.
-  const origin = request.headers.get("origin");
-  const host = request.headers.get("host");
-  if (origin && origin !== `https://${host}` && origin !== `http://${host}`) return refuse(403, "UNAUTHORIZED", "This request came from another site.");
+  if (fromAnotherSite(request)) return refuse(403, "UNAUTHORIZED", "This request came from another site.");
   const caller = loggedIn(request);
   if (!caller) return refuse(401, "UNAUTHORIZED", "Log in to talk to Genie.");
   const body = Body.safeParse(await request.json().catch(() => null));
   if (!body.success) return refuse(422, "INVALID_INPUT", "Send a message of up to 1,000 characters.");
-  const { conversation_id, text, provider } = body.data;
+  const { conversation_id, text, provider, spoken } = body.data;
   const models = modelsFor(provider);
   if (models.length === 0) return refuse(503, "NO_MODEL", "Genie has no LLM key yet. Add one to web/.env, as described in the README.");
 
@@ -53,7 +39,7 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const history = saved.data.history as GenieMessage[];
-    const { result, facts, model, close } = await runTurn({ caller, history, text, models });
+    const { result, facts, model, close } = await runTurn({ caller, history, text, models, spoken });
     let toolCalls = 0;
     const stream = toUIMessageStream<never, GenieMessage>({
       stream: result.stream as never,

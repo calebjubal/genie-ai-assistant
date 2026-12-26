@@ -35,9 +35,9 @@ async function read<T>(caller: Caller, path: string): Promise<T> {
   return answer.data as T;
 }
 
-export type Turn = { caller: Caller; history: GenieMessage[]; text: string; models: NamedModel[] };
+export type Turn = { caller: Caller; history: GenieMessage[]; text: string; models: NamedModel[]; /** The answer is read aloud. */ spoken?: boolean };
 
-export async function runTurn({ caller, history, text, models }: Turn) {
+export async function runTurn({ caller, history, text, models, spoken = false }: Turn) {
   const startedAt = Date.now();
   const chain = modelChain(models);
   const client = await createMCPClient({
@@ -147,7 +147,7 @@ export async function runTurn({ caller, history, text, models }: Turn) {
   let checkedUpTo = 0;
   const result = streamText({
     model: chain.model,
-    instructions: instructionsFor({ profile, cart, orders, mayPlace: confirmation !== null, alreadyAsked: asked, mustAsk }),
+    instructions: instructionsFor({ profile, cart, orders, mayPlace: confirmation !== null, alreadyAsked: asked, mustAsk, spoken }),
     messages,
     tools,
     activeTools: allowed,
