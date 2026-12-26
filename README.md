@@ -23,9 +23,9 @@ There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Post
 | Live | Address |
 |---|---|
 | **API documentation**, where you can place an order in a minute | https://commerce-api-mauve.vercel.app/docs |
-| **Web app**, the address to test against. It serves `/api/eval/token` and `/mcp` | https://web-ebon-two-32.vercel.app |
+| **Web app**, the address to test against. It serves Genie, `/api/eval/token` and `/mcp` | https://web-ebon-two-32.vercel.app |
 
-> **Current state: the Commerce API and the MCP server work.** Both are deployed, and the API has interactive documentation at `/docs`. Genie, the chat, works on your own computer, tested in real conversations with Gemini, and is not deployed yet. In the [evals](#eval-results), one model passed all 52 test conversations without breaking a rule. [Feature status](#feature-status) is the source of truth.
+> **Current state: all three pieces are live.** Genie, the chat, answers on the web address above, the MCP server is at `/mcp` there, and the API has interactive documentation at `/docs`. In the [evals](#eval-results), one model passed all 52 test conversations without breaking a rule. [Feature status](#feature-status) is the source of truth.
 
 - [Setup](#setup)
 - [Test logins](#test-logins)
@@ -108,7 +108,7 @@ A provider without a key is skipped. A guardrail refusal never triggers a switch
 
 ### Deployment
 
-Both projects are deployed from this repository, at the addresses above. They were uploaded with the Vercel CLI, so a push to GitHub does not update them. To set up your own copy:
+Both projects are deployed from this repository, at the addresses above. They were uploaded with the Vercel CLI, so a push to GitHub does not update them. [Update a live copy](#update-a-live-copy) has the order that is safe. To set up your own copy:
 
 1. **Database.** Create a Neon project in Singapore, the region both deployments use. Added through the Vercel Marketplace, it gives the API project its connection strings by itself. Copy the pooled and the direct one.
 2. **Fill it from your computer.** In `commerce-api/.env`, set `DATABASE_URL` and `DATABASE_URL_UNPOOLED`, then run `uv run python -m scripts.setup_db`. The dataset is never uploaded to Vercel or GitHub.
@@ -117,9 +117,17 @@ Both projects are deployed from this repository, at the addresses above. They we
 | Vercel project | Root directory | Variables |
 |---|---|---|
 | Commerce API | `commerce-api` | `DATABASE_URL`, `PROXY_SECRET`, and `WEB_ORIGINS` with the address of the web project |
-| Web app | `web` | `COMMERCE_API_URL` with the address of the API project, and the same `PROXY_SECRET` |
+| Web app | `web` | `COMMERCE_API_URL` with the address of the API project, and the same `PROXY_SECRET`. For Genie also `GOOGLE_GENERATIVE_AI_API_KEY` or another LLM key, `GOOGLE_MODEL` and `LLM_FALLBACKS`, as in `web/.env.example` |
 
-4. **Check.** `/api/health` on the web address should report 120 restaurants and 3,000 dishes. That proves both deployments and the database work together.
+4. **Check.** `/api/health` on the web address should report 120 restaurants and 3,000 dishes. That proves both deployments and the database work together. Then ask Genie for a dish, which proves the LLM key.
+
+#### Update a live copy
+
+1. **Database first**, with `uv run python -m scripts.setup_db` as in step 2 above. Our migrations only add tables and columns, so the running version keeps working.
+2. **Then the API, then the web app**, because the web app may need an endpoint that only the new API has.
+3. **Upload a clean copy** from `git archive main`, not your working folder. That folder also holds `.env` and the local database.
+
+A changed variable takes effect only after the next deployment.
 
 ## Test logins
 
@@ -225,10 +233,10 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 
 | Id | Requirement | Piece | Status | Proof |
 |---|---|---|---|---|
-| M1 | Sign up, log in, profile with address, diet, allergens and default budget, per-user carts and orders | API, Genie | Done. The address form, sign-up in three pages and ordering as a visitor are not deployed yet | `test_http.py`, `test_checkout.py`, `test_address.py`, `test_guests.py`, `account.test.ts`, `signup.test.ts` |
+| M1 | Sign up, log in, profile with address, diet, allergens and default budget, per-user carts and orders | API, Genie | Done and deployed | `test_http.py`, `test_checkout.py`, `test_address.py`, `test_guests.py`, `account.test.ts`, `signup.test.ts` |
 | M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants | API | Done | `test_catalogue.py`, `test_checkout.py` |
 | M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. Still to be tried in a desktop assistant | `mcp.test.ts`, `mcp.live.test.ts` |
-| M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Done, not deployed yet. The "yes" is enforced in code. Understanding is measured by the [evals](#eval-results) | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
+| M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Done and deployed. The "yes" is enforced in code. Understanding is measured by the [evals](#eval-results) | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
 | M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API, MCP and Genie | Done | `test_adversary.py`, `test_checkout.py`, `test_chat.py`, `genie.test.ts`, and over MCP in `mcp.live.test.ts` |
 | M6 | Eval script and results | Evals | Done: 40 sample intents and 12 longer conversations | [Eval results](#eval-results), `evals.test.ts` for the judge |
 
@@ -236,17 +244,17 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 
 | Id | Feature | Status | Proof |
 |---|---|---|---|
-| G1 | Streaming replies with a readable tool trace | Done, not deployed yet | `genie-route.test.ts` |
-| G2 | "Your usual" from past orders, also "my usual from Dosa Co 25" | Done, not deployed yet. Checked with a real model | `genie.test.ts`, evals `usual` and `usual-from-place` |
-| G3 | Live order tracking in the chat | Done, not deployed yet. The page was checked by hand | `test_http.py` for the stream |
-| G3 | Simulated rider on a map that follows and zooms in, with an optional home pin | Done, not deployed yet. The Google map, traffic, address search and pin were checked by hand with a free Demo Key. A live site needs a regular key | `test_trip.py`, `trip.test.ts`, `camera.test.ts` |
+| G1 | Streaming replies with a readable tool trace | Done and deployed | `genie-route.test.ts` |
+| G2 | "Your usual" from past orders, also "my usual from Dosa Co 25" | Done and deployed. Checked with a real model | `genie.test.ts`, evals `usual` and `usual-from-place` |
+| G3 | Live order tracking in the chat | Done and deployed. The page was checked by hand | `test_http.py` for the stream |
+| G3 | Simulated rider on a map that follows and zooms in, with an optional home pin | Done and deployed. The live site has no maps key, so it shows our own sketch of the ride. The Google map, traffic, address search and pin were checked by hand on a computer with a free Demo Key | `test_trip.py`, `trip.test.ts`, `camera.test.ts` |
 
 ### Bonus
 
 | Feature | Status | Proof |
 |---|---|---|
-| Suggestions by time of day and weather, as the MCP tool `get_suggestions` | Done, not deployed yet. Tried by hand with real weather | `test_suggest.py` |
-| Hinglish | Done, not deployed yet | The "hinglish" conversation in the [evals](#eval-results) |
+| Suggestions by time of day and weather, as the MCP tool `get_suggestions` | Done and deployed. Tried by hand with real weather | `test_suggest.py` |
+| Hinglish | Done and deployed | The "hinglish" conversation in the [evals](#eval-results) |
 
 The dataset sells no drinks, so a coffee or a coke is never suggested. Sides are real dishes of the same restaurant. Weather comes from [Open-Meteo](https://open-meteo.com/), which gets only the position of the city centre. Set `WEATHER=false` in `commerce-api/.env` to use the time of day alone.
 
@@ -356,3 +364,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | Fixed the profile, then compared how delivery apps ask for an address and rebuilt that part | Asked for the profile to match M1, and for the address to work as in other apps | Scrolling past the map moved the pin by a kilometre, because the wheel zooms towards the mouse. Every test passed. It showed only when a saved position was compared with the one given |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | Split sign-up into three pages on `/login`, and let visitors order through the chat | Asked for the pages, for the login button on the home page, and for Genie to collect the details in the chat when somebody orders without an account | The message typed on the home page got lost, because a second, empty chat replaced the first. Every test passed; trying it in a browser showed it. The progress bar of the sign-up pages also shared a style name with Genie's folded steps |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | Made the home page the beginning of a chat, drew the food wallpaper, and turned the sidebar into a strip that opens on hover | Asked for a real chat assistant on the first page, food doodles as in WhatsApp, and a sidebar of pictures only | The first wallpaper stood in visible rows, so it was drawn again, closer and less regular. Genie also claimed to search 120 restaurants, which is the number for all six cities together |
+| 2026-12-27 | Claude Code (Claude Opus 5.6) | Updated the live database, deployed the API and then the web app, and tried both as a visitor | Asked for the deployment, and entered the LLM keys in Vercel in person | The first upload failed, because it started from the wrong folder. Genie answered only after a second deployment, since a new key is not read by a version that is already running |

@@ -31,7 +31,7 @@ Any MCP client that supports Streamable HTTP works the same way.
 
 ## 4. Talk to Genie
 
-Genie runs on your own computer for now. [Setup](README.md#setup) takes a few minutes and one free LLM key.
+Genie is live at https://web-ebon-two-32.vercel.app. Say what you feel like; it asks for an account only when you order. To run it on your own computer, [setup](README.md#setup) takes a few minutes and one free LLM key.
 
 ## Where to find each thing
 
