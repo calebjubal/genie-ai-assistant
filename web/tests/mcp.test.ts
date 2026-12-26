@@ -61,13 +61,13 @@ test("offers exactly the ten tools, fully typed, with no way to override a rule"
   for (const tool of tools) expect(tool).toMatchObject({ description: expect.any(String), outputSchema: { type: "object" }, annotations: { openWorldHint: false } });
 });
 
-test("tells every assistant that is_open counts, and not the printed hours", async () => {
+test("tells every assistant about opening hours, and to speak for Twiggy only", async () => {
   const { client } = await twiggy();
-  expect(client.getInstructions()).toMatch(/is_open alone says.*open_hours is only information/);
+  expect(client.getInstructions()).toMatch(/takes orders only within its open_hours, in India time.*say when the first restaurant opens/);
   expect(client.getInstructions()).toMatch(/no restaurant on Twiggy in that city.*Never say that the city has none/);
   const { tools } = await client.listTools();
   const search = JSON.stringify(tools.find((tool) => tool.name === "search_restaurants")?.outputSchema);
-  expect(search).toContain("They do not decide whether it takes orders");
+  expect(search).toContain("When it takes orders, in India time");
 });
 
 test("sends the user's own token and address, and marks the channel", async () => {
