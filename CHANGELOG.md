@@ -7,6 +7,8 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 ## Unreleased
 
 ### Added
+- **A sidebar for every screen.** On a laptop it shows New chat, Cart, Orders, the assistants, the model, Profile and Log out, with labels. It can be made narrow, and remembers that. On a tablet it is a narrow rail, and on a phone a bar at the bottom. It replaces the "Menu" button, which hid the profile and the logout. The numbers on it are the dishes in the cart and the minutes until the food arrives.
+- **Orders, with "Order again".** Earlier orders are listed, and one press puts the same dishes in the cart. Each is checked again, and one that is refused says why. It asks before it replaces a cart from another restaurant.
 - **Your usual from each restaurant (G2).** "My usual from Dosa Co 25" now adds what you order most there. Before, Genie knew only one usual overall and guessed. A new chat offers it as the first button, once you have ordered the same thing twice.
 - **Suggestions by hour and weather (bonus), as the MCP tool `get_suggestions`.** With a cart, it finds what goes with it in the same restaurant. Without one, it offers first ideas. The cart panel shows them with an "Add" button, and Genie mentions at most one side. The dataset has no drinks, so none are suggested.
 - **Time to finish (M4).** Messages written close together become one, and Genie can be written to while it answers. After a yes there are five seconds to say "wait". Typing holds the order back.

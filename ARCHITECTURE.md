@@ -212,7 +212,9 @@ How a turn works, when Genie asks and when it acts, its tools, limits and models
 | "Try again" after a failure | Repeating "add a dosa" could add a second one. If some steps already ran, it asks Genie to go on instead |
 | A visible "Disconnect all", in the window that connects assistants | Calls `DELETE /api/tokens`, which cuts off every outside assistant |
 | Timeline with a "now" marker | Live order tracking (G3). On a phone, a bar above the message box shows the status and leads to the map |
-| One layout that changes once, at 860 pixels | Wide screens show the chat beside the cart. Smaller ones show one at a time, with the message box always there, so the cart is never below a long conversation. The page itself never scrolls sideways, from 320 pixels up |
+| A sidebar in three shapes: with labels from 1180 pixels, a narrow rail below that or by choice, and a bar at the bottom of a phone, up to 640 pixels | A menu button hides what it holds: [tests by Nielsen Norman Group](https://www.nngroup.com/articles/hamburger-menus/) found that people use hidden navigation less, most of all on a desktop. A phone's bar is within reach of the thumb. Every shape has words, because a picture alone is a guess. Profile and logout are always in view beside the page, and on a phone in a sheet behind "Profile" |
+| "Order again" beside every earlier order | People repeat orders often, and in other apps that is several taps away. The API checks every dish again. A cart from another restaurant is replaced only after a question |
+| One layout that changes once, at 860 pixels | Wide screens show the chat beside the cart. Smaller ones show the chat, the cart or the orders, with the message box always there, so the cart is never below a long conversation. The page itself never scrolls sideways, from 320 pixels up |
 
 ## Diagrams
 

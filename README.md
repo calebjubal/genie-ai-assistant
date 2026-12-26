@@ -96,7 +96,7 @@ Gemini is the default. Groq and OpenRouter are alternatives, for when a model ha
 | How | Effect |
 |---|---|
 | `LLM_PROVIDER=groq` in `.env` | Changes the default |
-| The model menu in the chat | Changes it for that conversation |
+| "Model" in the sidebar, or under "Profile" on a phone | Changes it for that conversation |
 | `npm run eval -- --provider groq` | Runs the evals on that provider |
 | `LLM_FALLBACKS=groq,openrouter` | Switches automatically if a provider fails |
 
@@ -352,3 +352,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-26 | Claude Code (Claude Opus 5.6) | Compared the tracking pages of Swiggy, Zomato, Zepto, Blinkit and EatSure, then made the map follow the rider and zoom in, and drew the order tracker as a branch | Asked for the zoom, then for steps instead of a constant movement, named the five apps, and chose the brown branch and brown as the third colour | The map stopped following by itself, because the code mistook its own zoom for the user's. Watching a real ride showed it. The first version with steps took so long for each one that the map still never rested; a log of its movements showed that. Little is published about how these apps zoom, so the rules are ours |
 | 2026-12-26 | Claude Code (Claude Opus 5.6) | Checked G1 to G3 against the brief and gave every restaurant its own "usual" | Asked whether all three were complete, with the wording of the brief | Genie knew one usual overall. Asked for the usual from another restaurant, it looked for the wrong dish there and offered a dearer one. The new eval passed that at first by luck, so it now compares the exact dish |
 | 2026-12-26 | Claude Code (Claude Opus 5.6) | Audited the whole code for bugs and duplicates, then fixed what it found | Asked for the audit, and then for the fixes | "Cashew nuts" as an allergy blocked nothing, although every test passed: they only used single words. Nine bugs were first shown to fail and then fixed, each with a test |
+| 2026-12-26 | Claude Code (Claude Opus 5.6) | Compared navigation in food apps and usability studies, then built the sidebar, the phone's bar and "Order again" | Asked for a sidebar with profile and logout, and the best design for laptops, tablets and phones | The selected row was invisible at first, because a style for the phone's sheet was stronger than intended. Looking at the page showed it, not a test |
