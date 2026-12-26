@@ -131,6 +131,11 @@ class SignupInput(BaseModel):
         return self
 
 
+class GuestInput(BaseModel):
+    model_config = _example(city="Bengaluru")
+    city: City
+
+
 class LoginInput(BaseModel):
     model_config = _example(email="veg@twiggy.test", password="DEMO_PASSWORD from .env.example")
     email: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=200)]
@@ -274,7 +279,14 @@ class Done(BaseModel):
     ok: Literal[True] = True
 
 
+class LoggedIn(Done):
+    cart_kept: bool = Field(
+        True, description="False if dishes chosen before logging in were left out, because this account had a cart"
+    )
+
+
 class ProfileView(BaseModel):
+    is_guest: bool = Field(description="A visitor without an account. They can fill a cart, but not order")
     name: str
     email: str | None
     diet: Diet

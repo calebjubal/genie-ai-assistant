@@ -5,16 +5,21 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, Query, Response
 
 from app.domain.audit import read_audit
-from app.domain.context import utc_now
+from app.domain.checkout import ACCOUNT_NEEDED
+from app.domain.context import Ctx, utc_now
 from app.domain.users import (
+    create_guest,
     create_user,
     get_profile,
+    guest_of,
     issue_token,
     log_in,
     revoke_assistants,
     revoke_token,
     sign_up,
+    take_over,
     update_profile,
+    verify_token,
 )
 from app.http.deps import (
     SESSION_COOKIE,
@@ -26,13 +31,15 @@ from app.http.deps import (
     per_minute,
     start_session,
 )
-from app.http.errors import COMMON_ERRORS, LIMIT_ERRORS, SIGNED_IN_ERRORS, unwrap
+from app.http.errors import COMMON_ERRORS, LIMIT_ERRORS, SIGNED_IN_ERRORS, Refused, unwrap
 from app.schemas import (
     AuditTrail,
     Done,
     ErrorBody,
     EvalProfile,
+    GuestInput,
     IssuedToken,
+    LoggedIn,
     LoginInput,
     ProfilePatch,
     ProfileView,
@@ -44,6 +51,8 @@ from app.settings import get_settings
 
 public = APIRouter(responses=COMMON_ERRORS | LIMIT_ERRORS)
 private = APIRouter(responses=SIGNED_IN_ERRORS)
+
+SessionCookie = Annotated[str | None, Cookie(alias=SESSION_COOKIE, include_in_schema=False)]
 
 
 @public.post(
@@ -71,9 +80,28 @@ def create_test_token(profile: EvalProfile, sessions: Database) -> TokenOnly:
     dependencies=[Depends(per_minute("signup", lambda: 10))],
     responses={409: {"model": ErrorBody, "description": "The email already has an account"}},
 )
-def signup(form: SignupInput, sessions: Database, response: Response) -> Done:
-    """Creates an account and logs it in with a session cookie."""
-    start_session(sessions, response, unwrap(sign_up(sessions, form)))
+def signup(form: SignupInput, sessions: Database, response: Response, session: SessionCookie = None) -> Done:
+    """Creates an account and logs it in with a session cookie. A visitor keeps their cart and chat."""
+    guest = guest_of(sessions, session, utc_now())
+    start_session(sessions, response, unwrap(sign_up(sessions, form, Ctx(sessions, guest, "web") if guest else None)))
+    if guest and session:
+        # The account gets a session of its own. One that existed before the password must not open it.
+        revoke_token(sessions, session, utc_now())
+    return Done()
+
+
+@public.post(
+    "/auth/guest",
+    tags=["Accounts"],
+    status_code=201,
+    # Each visitor may write 20 messages a minute, and every message costs model calls.
+    dependencies=[Depends(per_minute("guest", lambda: 5))],
+)
+def visit(form: GuestInput, sessions: Database, response: Response, session: SessionCookie = None) -> Done:
+    """Lets somebody look around, fill a cart and talk to Genie before they sign up. They cannot order yet."""
+    # Somebody who has a session keeps it. A second click must not throw a cart away.
+    if not (session and verify_token(sessions, session, ("web",), utc_now())):
+        start_session(sessions, response, create_guest(sessions, form))
     return Done()
 
 
@@ -83,20 +111,21 @@ def signup(form: SignupInput, sessions: Database, response: Response) -> Done:
     dependencies=[Depends(per_minute("login", lambda: 20))],
     responses={401: {"model": ErrorBody, "description": "Wrong email or password"}},
 )
-def login(form: LoginInput, sessions: Database, response: Response) -> Done:
+def login(form: LoginInput, sessions: Database, response: Response, session: SessionCookie = None) -> LoggedIn:
     """Logs in with a session cookie. The demo accounts are listed in the README."""
     # Why: also limited per account, so guessing from many addresses does not help.
     limit_or_refuse(sessions, f"login-email:{form.email}", 10)
-    start_session(sessions, response, unwrap(log_in(sessions, form.email, form.password)))
-    return Done()
+    user_id = unwrap(log_in(sessions, form.email, form.password))
+    kept = True
+    if session and (guest := guest_of(sessions, session, utc_now())):
+        kept = take_over(Ctx(sessions, user_id, "web"), guest)
+        revoke_token(sessions, session, utc_now())
+    start_session(sessions, response, user_id)
+    return LoggedIn(cart_kept=kept)
 
 
 @public.post("/auth/logout", tags=["Accounts"], dependencies=[Depends(check_origin)])
-def logout(
-    sessions: Database,
-    response: Response,
-    session: Annotated[str | None, Cookie(alias=SESSION_COOKIE, include_in_schema=False)] = None,
-) -> Done:
+def logout(sessions: Database, response: Response, session: SessionCookie = None) -> Done:
     """Ends the session on the server too, so a copied cookie stops working."""
     if session:
         revoke_token(sessions, session, utc_now())
@@ -119,6 +148,8 @@ def change_profile(patch: ProfilePatch, ctx: WebUser) -> ProfileView:
 @private.post("/tokens", tags=["Accounts"])
 def create_assistant_token(ctx: WebUser) -> IssuedToken:
     """Creates a token to connect an AI assistant to the MCP server. Needs the login cookie."""
+    if get_profile(ctx).is_guest:
+        raise Refused(ACCOUNT_NEEDED)
     return issue_token(ctx.sessions, ctx.user_id, "mcp", ctx.now())
 
 

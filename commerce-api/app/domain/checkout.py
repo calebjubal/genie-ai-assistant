@@ -23,6 +23,12 @@ from app.domain.result import Code, Refusal
 from app.schemas import OrderPlaced, PreviewInput, PreviewView, SecondConfirmation
 from app.settings import get_settings
 
+ACCOUNT_NEEDED = Refusal(
+    Code.ACCOUNT_NEEDED,
+    "An order needs an account: a name, an email, the diet, any allergies and the address.",
+    "The cart is kept. Let the user sign up or log in, then preview the order again.",
+)
+
 
 def _new_id(prefix: str) -> str:
     """Random, so an id cannot be guessed or made up by a model."""
@@ -91,6 +97,11 @@ def _preview(db: Session, ctx: Ctx, options: PreviewInput) -> PreviewView | Refu
     checks = _check(loaded, options.max_total)
     if failure := _first_failure(checks):
         return failure
+    # Why here (M1, M3): without a confirmation nothing can be ordered, so this one check keeps a
+    # visitor from ordering through any door. It comes after the others, because a cart with a
+    # problem should be mended before somebody fills in a form.
+    if loaded.user.is_guest:
+        return ACCOUNT_NEEDED
     confirmation = _issue(db, ctx, loaded, step=1)
     needs_second = loaded.total > HIGH_VALUE_LIMIT
     next_step = "Show the user the items, total, address and delivery time. Place the order only after they say yes."
