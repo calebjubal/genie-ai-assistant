@@ -18,7 +18,7 @@ export function VoiceBar({ voice, busy, form }: { voice: Voice; busy: boolean; f
   return (
     <div className="voice" data-state={state}>
       <span className="twigs" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} />)}</span>
-      <p><b>{words}</b><small>Groq writes down what you say. Twiggy keeps only the text.</small></p>
+      <p><b>{words}</b><small>Groq writes down what you say, Google Gemini answers. Twiggy keeps only the text.</small></p>
       {voice.talking && <button onClick={voice.skip}>Skip</button>}
       <button aria-label="Stop voice" onClick={() => voice.stop()}>Stop</button>
     </div>

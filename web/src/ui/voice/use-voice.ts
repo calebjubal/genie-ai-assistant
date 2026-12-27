@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Ear, wav } from "./ear";
-import { hush, say } from "./aloud";
+import { hush, playedOut, playPiece, say } from "./aloud";
 
 /** After this long without a word the microphone goes off. Nobody should wonder whether it is still on. */
 const FORGOTTEN_MS = 45_000;
@@ -40,6 +40,7 @@ export function useVoice(props: Props) {
   const stopRef = useRef<(() => void) | null>(null);
   const lastWord = useRef(0);
   const saying = useRef(0);
+  const skipped = useRef(false);
   // Read in the audio callback, where a state would be out of date.
   const closed = useRef(false);
   closed.current = props.deaf || talking;
@@ -129,15 +130,24 @@ export function useVoice(props: Props) {
     }
   }, [stop]);
 
-  /** Genie speaks, and does not listen to itself meanwhile. */
+  /** Genie speaks, and does not listen to itself meanwhile. Waits for the rest of an answer that is still being heard. */
   const speak = useCallback(async (text: string) => {
     const mine = ++saying.current;
     closed.current = true;
     setTalking(true);
-    await say(text);
+    await playedOut();
+    if (text && mine === saying.current) await say(text);
     if (mine === saying.current) setTalking(false);
   }, []);
-  const skip = useCallback(() => { saying.current += 1; hush(); setTalking(false); }, []);
+  /** A piece of the answer that is being given now. The rest of a skipped one stays silent. */
+  const hear = useCallback((sound: string) => {
+    if (!stopRef.current || skipped.current) return;
+    playPiece(sound);
+    setTalking(true);
+  }, []);
+  const skip = useCallback(() => { skipped.current = true; saying.current += 1; hush(); setTalking(false); }, []);
+  /** A new answer comes: silence for the old one, open ears for the next. */
+  const next = useCallback(() => { skip(); skipped.current = false; }, [skip]);
 
   useEffect(() => {
     // A page nobody looks at must not listen.
@@ -151,5 +161,5 @@ export function useVoice(props: Props) {
     };
   }, [stop]);
 
-  return { on, hearing, writing: writing > 0, talking, problem, start, stop, speak, skip };
+  return { on, hearing, writing: writing > 0, talking, problem, start, stop, speak, hear, skip, next, wasSkipped: () => skipped.current };
 }

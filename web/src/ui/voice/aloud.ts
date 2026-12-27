@@ -1,48 +1,19 @@
 /**
- * What Genie says, and how (bonus: voice).
+ * How Genie is heard (bonus: voice).
  *
- * Why the summary is put together here and not by the model: somebody who only listens agrees to
- * what they heard. So the dishes, the total and the address come from the preview itself (M3, M5).
+ * Three ways, all with the page still working if one is missing: the sound that Gemini Live sends with
+ * its answer, four recorded sentences in the same voice, and the browser's own voice for everything else.
  */
-import { shownConfirmation } from "@/genie/consent";
-import { textOf, toolCalls, type GenieMessage, type Order, type Preview } from "@/genie/types";
+import { experimental_decodeRealtimeAudio as decode } from "ai";
+import { sentences } from "@/genie/spoken";
 
-/** "₹272" is read as a sign or not at all, depending on the voice. */
-export const forTheEar = (text: string) =>
-  text
-    .replace(/₹\s?([\d,]*\d(?:\.\d+)?)/g, "$1 rupees")
-    .replace(/[*_#`]|\p{Extended_Pictographic}/gu, "")
-    .replace(/\s*\((\w+)\)/g, ", $1,")
-    .replace(/\s*★\s*/g, " rated ")
-    .replace(/,(?=[,.!?])/g, "")
-    .replace(/[ \t]+/g, " ")
-    .trim();
-
-const list = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
-
-function summary(preview: Preview): string {
-  const dishes = list(preview.items.map((item) => `${item.quantity} ${item.name}`));
-  return [
-    `${preview.restaurant?.name}: ${dishes}. ₹${preview.total} in total, about ${preview.eta_minutes} minutes, to ${preview.delivery_address}.`,
-    ...preview.warnings,
-    "Say yes to order, or tell me what to change.",
-  ].join(" ");
-}
-
-/** Everything to say about Genie's newest message. */
-export function answerAloud(messages: GenieMessage[]): string {
-  const last = messages.at(-1);
-  if (last?.role !== "assistant") return "";
-  const open = shownConfirmation(messages);
-  const asked = open === null ? undefined : toolCalls(last).findLast((call) => call.output?.confirmation_id === open);
-  // The summary ends with the question. Heard twice, "shall I order?" only makes people wait.
-  const parts = [asked ? sentences(textOf(last)).filter((part) => !part.endsWith("?")).join(" ") : textOf(last)];
-  if (asked?.tool === "preview_order") parts.push(summary(asked.output as unknown as Preview));
-  else if (asked) parts.push(`This is a large order, ₹${(asked.output as unknown as Order).total} in total. Say yes once more to order it.`);
-  return forTheEar(parts.filter(Boolean).join(" "));
-}
-
-const sentences = (text: string) => text.split(/(?<=[.!?।])\s+|\n+/).map((part) => part.trim()).filter(Boolean);
+/** Sentences of the page itself. Recorded with Gemini Live (public/voice), so they need no quota and start at once. */
+export const LINES = {
+  hello: "Hi, I am Genie. What do you feel like eating?",
+  again: "I could not answer that. Please say it again.",
+  unsure: "I am not sure what you said, so nothing was ordered. To order, say yes again or press the button.",
+  ordering: "Ordering now. Say wait to stop.",
+};
 
 /** Chrome falls silent in the middle of a long text, and pauses for a second after each piece. So: a few pieces, none of them long. */
 export function pieces(text: string, longest = 160): string[] {
@@ -67,16 +38,72 @@ function voiceFor(text: string): { lang: string; voice?: SpeechSynthesisVoice } 
 }
 
 let turn = 0;
+let speaker: AudioContext | undefined;
+/** What is playing or about to, and when the last of it ends. */
+const playing = new Set<AudioBufferSourceNode>();
+let endsAt = 0;
+let quiet: (() => void)[] = [];
+
 export function hush() {
   turn += 1;
   globalThis.speechSynthesis?.cancel();
+  for (const piece of playing) { piece.onended = null; piece.stop(); }
+  playing.clear();
+  endsAt = 0;
+  quiet.splice(0).forEach((done) => done());
+}
+
+/** Puts sound behind what is already playing. */
+function play(sound: AudioBuffer) {
+  const audio = speaker!;
+  const piece = audio.createBufferSource();
+  piece.buffer = sound;
+  piece.connect(audio.destination);
+  // A little ahead, so a slow connection does not tear the first word apart.
+  endsAt = Math.max(endsAt, audio.currentTime + 0.12);
+  piece.start(endsAt);
+  endsAt += sound.duration;
+  playing.add(piece);
+  piece.onended = () => {
+    playing.delete(piece);
+    if (playing.size === 0) quiet.splice(0).forEach((done) => done());
+  };
+}
+const ready = () => { speaker ??= new AudioContext(); void speaker.resume(); return speaker; };
+
+/** One piece of Genie's answer, as it comes from Gemini Live: 24,000 samples a second. */
+export function playPiece(base64: string) {
+  const samples = decode(base64);
+  if (samples.length === 0) return;
+  const sound = ready().createBuffer(1, samples.length, 24_000);
+  sound.getChannelData(0).set(samples);
+  play(sound);
+}
+
+/** Resolves when everything has been heard, or was interrupted. */
+export const playedOut = () => (playing.size === 0 ? Promise.resolve() : new Promise<void>((done) => quiet.push(done)));
+
+async function recorded(name: string): Promise<AudioBuffer | null> {
+  try {
+    const file = await fetch(`/voice/${name}.mp3`);
+    return file.ok ? await ready().decodeAudioData(await file.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Resolves when it is said, or was interrupted. Without a voice it is done at once, and the text is still on the page. */
 export async function say(text: string): Promise<void> {
-  if (!("speechSynthesis" in globalThis)) return;
   hush();
   const mine = turn;
+  const line = Object.entries(LINES).find(([, words]) => words === text)?.[0];
+  const sound = line && (await recorded(line));
+  if (mine !== turn) return;
+  if (sound) {
+    play(sound);
+    return playedOut();
+  }
+  if (!("speechSynthesis" in globalThis)) return;
   for (const words of pieces(text)) {
     if (mine !== turn) return;
     const piece = new SpeechSynthesisUtterance(words);

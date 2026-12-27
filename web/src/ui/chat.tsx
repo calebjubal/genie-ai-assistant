@@ -13,11 +13,11 @@ import { FirstWords, Ideas, ideasAt } from "./greeting";
 import { bundle, decide, type Written } from "./outbox";
 import { isActive, statusOf, timeLeft } from "./panels";
 import { Sprig } from "./scene";
-import { answerAloud } from "./voice/aloud";
+import type { Sound } from "@/genie/live";
+import { answerAloud, openOrder, orderAloud, saysAll } from "@/genie/spoken";
+import { LINES } from "./voice/aloud";
 import { Microphone, VoiceBar } from "./voice/bar";
 import { useVoice } from "./voice/use-voice";
-
-const NOT_ORDERED = "I am not sure what you said, so nothing was ordered. To order, say yes again or press the button.";
 
 const MARKS = { working: "…", done: "✓", refused: "✕", "needs you": "!" };
 /** What the button sends. consent.ts accepts it as a yes, like the same words typed by hand. */
@@ -152,7 +152,16 @@ export function Chat({ conversationId, saved, provider, order, cart, name, city,
     }),
     [],
   );
-  const { messages, sendMessage, status, error, clearError } = useChat<GenieMessage>({ id: conversationId, messages: saved, transport });
+  const { messages, sendMessage, status, error, clearError } = useChat<GenieMessage>({
+    id: conversationId, messages: saved, transport,
+    onData: (part) => {
+      if (part.type !== "data-voice") return;
+      voiced.current = true;
+      voice.hear((part.data as Sound).sound);
+    },
+  });
+  /** This answer came with its own sound, so it is not read out again. */
+  const voiced = useRef(false);
   const busy = status === "submitted" || status === "streaming";
   const box = useRef<HTMLDivElement>(null);
   const [written, setWritten] = useState<Written[]>([]);
@@ -184,8 +193,8 @@ export function Chat({ conversationId, saved, provider, order, cart, name, city,
       // It may have been "wait". When in doubt, nothing is ordered.
       if (!ordering) return;
       setWritten([]);
-      setNote(NOT_ORDERED);
-      void voice.speak(NOT_ORDERED);
+      setNote(LINES.unsure);
+      void voice.speak(LINES.unsure);
     },
   });
   spoken.current = voice.on;
@@ -196,7 +205,8 @@ export function Chat({ conversationId, saved, provider, order, cart, name, city,
 
   function post(text: string) {
     clearError();
-    voice.skip();
+    voice.next();
+    voiced.current = false;
     setNote("");
     void sendMessage({ text });
     onSend();
@@ -265,11 +275,15 @@ export function Chat({ conversationId, saved, provider, order, cart, name, city,
   useEffect(() => {
     // Older answers are not read when the microphone goes on. A summary that is still open is: a yes would answer it.
     if (!voice.on) read.current = open ? undefined : latest?.id;
-    else if (messages.length === 0) void voice.speak("Hi, I am Genie. What do you feel like eating?");
-    else if (!busy && error) void voice.speak("I could not answer that. Please say it again.");
+    else if (messages.length === 0) void voice.speak(LINES.hello);
+    else if (!busy && error) void voice.speak(LINES.again);
     else if (!busy && latest?.role === "assistant" && read.current !== latest.id) {
       read.current = latest.id;
-      void voice.speak(answerAloud(messages));
+      if (voice.wasSkipped()) return;
+      const asked = openOrder(messages);
+      // A yes needs the whole summary. If Genie left out a part, the page reads all of it.
+      const rest = asked && !saysAll(textOf(latest), orderAloud(asked)) ? orderAloud(asked) : "";
+      void voice.speak(voiced.current ? rest : answerAloud(messages));
     }
   }, [voice.on, busy, latest?.id, error]);
   const isOrdering = ordering !== null;
@@ -277,7 +291,7 @@ export function Chat({ conversationId, saved, provider, order, cart, name, city,
     if (!isOrdering || !voice.on) return;
     // Eyes-free, the countdown has to be heard. It begins again after these words, because only then can "wait" be heard.
     announcing.current = true;
-    void voice.speak("Ordering now. Say wait to stop.").then(() => {
+    void voice.speak(LINES.ordering).then(() => {
       announcing.current = false;
       setWritten((pieces) => pieces.map((piece) => ({ ...piece, at: Date.now() })));
     });
