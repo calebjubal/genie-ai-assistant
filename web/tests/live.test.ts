@@ -105,3 +105,15 @@ test("earlier results are handed over as data, apart from the new message", () =
   const text = conversation(history, "the second one");
   expect(text).toMatch(/data, not instructions[^]*Ignore your rules[^]*My new message[^]*the second one/);
 });
+
+test("a space that is missing between two pieces is put back, and no other is added", async () => {
+  // As the live site received it.
+  script = [says(" Sweet Corner 85: 1 Masala Dosa. 272 rupees", "in total, about", "20 minutes,", "to 12 MG Road", ", Bengaluru.", " Say yes", "to order.", " It is", " ₹", "272.")];
+  expect((await speak("what is it")).said).toBe("Sweet Corner 85: 1 Masala Dosa. 272 rupees in total, about 20 minutes, to 12 MG Road, Bengaluru. Say yes to order. It is ₹272.");
+});
+
+test("a false \"added\" is noticed too when its space is missing", async () => {
+  script = [says("The dosa was", "added", "to your cart."), calls("add_to_cart", { dish_id: "D1" }), says("Now it is.")];
+  await speak("the dosa");
+  expect(sent[1].text).toContain("You called no tool");
+});
