@@ -148,10 +148,10 @@ Log in on the web app, or with `POST /api/auth/login` on the docs page.
 
 ## Get an MCP test token
 
-This creates a fresh user with the given profile and returns that user's token:
+This creates a fresh user with the given profile on the live server and returns that user's token. It needs no account and no setup:
 
 ```sh
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://web-ebon-two-32.vercel.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
@@ -167,10 +167,12 @@ curl -X POST http://localhost:3000/api/eval/token \
 | `city` | `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune` |
 | `budget` | Rupees |
 
+To test your own copy instead, use `http://localhost:3000` in place of `https://web-ebon-two-32.vercel.app` everywhere in this section.
+
 The token works on the REST API:
 
 ```sh
-curl "http://localhost:3000/api/restaurants?query=spicy%20dosa%20under%20300" \
+curl "https://web-ebon-two-32.vercel.app/api/restaurants?query=spicy%20dosa%20under%20300" \
   -H "Authorization: Bearer <token>"
 ```
 
@@ -181,7 +183,7 @@ And as the bearer token in any MCP client that supports Streamable HTTP:
   "mcpServers": {
     "twiggy": {
       "type": "http",
-      "url": "http://localhost:3000/mcp",
+      "url": "https://web-ebon-two-32.vercel.app/mcp",
       "headers": { "Authorization": "Bearer <token>" }
     }
   }
@@ -191,18 +193,16 @@ And as the bearer token in any MCP client that supports Streamable HTTP:
 In Claude Code, one command does the same:
 
 ```sh
-claude mcp add --transport http twiggy http://localhost:3000/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http twiggy https://web-ebon-two-32.vercel.app/mcp --header "Authorization: Bearer <token>"
 ```
 
 To call a tool without any assistant, use MCP Inspector:
 
 ```sh
-npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://web-ebon-two-32.vercel.app/mcp --transport http \
   --header "Authorization: Bearer <token>" \
   --method tools/call --tool-name search_restaurants --tool-arg "query=spicy dosa"
 ```
-
-For the deployed server, use https://web-ebon-two-32.vercel.app in place of http://localhost:3000, also when creating the token.
 
 Claude Desktop reads servers like this one through [mcp-remote](https://www.npmjs.com/package/mcp-remote), a small bridge that needs Node.js. Open Settings, Developer, Edit Config, add this, then quit the app completely and open it again:
 
