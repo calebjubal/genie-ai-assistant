@@ -1,4 +1,6 @@
-/** Voice: only real speech leaves the page, doubtful words count for nothing, and the summary is read from the preview. */
+/**
+ * Voice: only real speech leaves the page, doubtful words count for nothing, and the summary is read from the preview.
+ */
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { POST } from "@/app/genie/voice/route";

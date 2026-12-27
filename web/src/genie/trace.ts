@@ -63,9 +63,8 @@ export function describe({ tool, input, output }: ToolCall): Line {
     }
     case "get_suggestions": {
       const { moment, suggestions, goes_with_cart: side } = output as unknown as Suggestions;
-      return done(
-        `It is ${momentWords(moment)}: ${suggestions.length ? count(suggestions.length, side ? "side" : "idea") : "nothing"} that ${suggestions.length > 1 ? "fit" : "fits"}`,
-      );
+      const found = suggestions.length ? count(suggestions.length, side ? "side" : "idea") : "nothing";
+      return done(`It is ${momentWords(moment)}: ${found} that ${suggestions.length > 1 ? "fit" : "fits"}`);
     }
     case "add_to_cart":
       return done(
@@ -83,20 +82,24 @@ export function describe({ tool, input, output }: ToolCall): Line {
           ? `Looked at the cart: ${count(cart.items.length, "dish", "dishes")}, ${rupees(cart.total)}`
           : "Looked at the cart: it is empty",
       );
-    case "preview_order":
+    case "preview_order": {
+      const { total, checks_passed: checks, confirmation_id: id } = output as unknown as Preview;
+      const passed = `${count(checks.length, "check")} passed`;
       return {
         verdict: "needs you",
-        text: `Checked the order: ${rupees(cart.total)}, ${count((output as unknown as Preview).checks_passed.length, "check")} passed, confirmation ${short((output as unknown as Preview).confirmation_id)} issued`,
+        text: `Checked the order: ${rupees(total)}, ${passed}, confirmation ${short(id)} issued`,
       };
-    case "place_order":
+    }
+    case "place_order": {
       if (output.status === "needs_second_confirmation")
         return {
           verdict: "needs you",
           text: `Not placed yet. ${rupees(output.total as number)} is above ₹2,000, so it needs a second yes`,
         };
-      return done(
-        `Placed ${short((output.order as Order).order_id)} on your yes to ${short(String(input.confirmation_id))}, with ${(output.order as Order).restaurant.name}`,
-      );
+      const { order_id: id, restaurant } = output.order as Order;
+      const confirmation = short(String(input.confirmation_id));
+      return done(`Placed ${short(id)} on your yes to ${confirmation}, with ${restaurant.name}`);
+    }
     case "track_order":
       return done(`The order is ${STATUS_WORDS[order.status].toLowerCase()}`);
     case "cancel_order":

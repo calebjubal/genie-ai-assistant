@@ -42,7 +42,9 @@ export const updateAloud = ({ restaurant, stage }: Update, several: boolean) => 
   return several ? `About your order from ${restaurant}. ${LINES[stage]}` : LINES[stage];
 };
 
-/** News waits for its turn. If the order was cancelled meanwhile, "the restaurant has accepted" is not true any more. */
+/**
+ * News waits for its turn. If the order was cancelled meanwhile, "the restaurant has accepted" is not true any more.
+ */
 export const stillTrue = (updates: Update[], orders: Order[]) =>
   updates.filter(({ id }) => orders.find((order) => order.order_id === id)?.status !== "CANCELLED");
 

@@ -42,7 +42,8 @@ async function run(caller: Caller, name: ToolName, args: Record<string, unknown>
       code: "INVALID_INPUT",
       message: `${name} has no input called ${unsafe.join(" or ")}. Nothing was done, so that no safety wish is lost.`,
       next_step:
-        "The user's own diet and allergens always apply. Pass allergies mentioned in chat as avoid_allergens to search_restaurants or add_to_cart.",
+        "The user's own diet and allergens always apply. Pass allergies mentioned in chat as avoid_allergens to " +
+        "search_restaurants or add_to_cart.",
     });
   }
   const answer = await callApi(caller, tools[name].call(known));

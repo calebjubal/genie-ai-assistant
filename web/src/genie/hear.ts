@@ -20,7 +20,10 @@ const models = () =>
 const DISHES = "Paneer tikka, idli, biryani, gulab jamun, moongphali.";
 export const STYLE = `Mujhe ek masala dosa chahiye, 300 ke andar. Cart mein add karo, order karo. ${DISHES}`;
 
-/** Whisper learned from films with subtitles. In noise it writes their last lines, and is sure of them. Nobody orders food like this. */
+/**
+ * Whisper learned from films with subtitles. In noise it writes their last lines, and is sure of them. Nobody orders
+ * food like this.
+ */
 const CREDITS = /altyaz|amara\.org|subtitles? by|for watching|subscribe/i;
 
 type Segment = { text: string; avg_logprob: number; no_speech_prob: number };
@@ -52,7 +55,10 @@ export function believable(segments: Segment[]): string {
         .slice(0, 1000);
 }
 
-/** In noise Whisper also reads out the dishes of the style text, and is sure of them. Four words of that list in its order are no order. */
+/**
+ * In noise Whisper also reads out the dishes of the style text, and is sure of them. Four words of that list in its
+ * order are no order.
+ */
 const repeatsDishes = (text: string) => words(text).split(" ").length >= 4 && words(DISHES).includes(words(text));
 
 /** What was said, or "" if there were no clear words. Throws if no model answers. */

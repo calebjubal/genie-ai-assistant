@@ -71,7 +71,8 @@ export async function callApi(caller: Caller, call: ApiCall): Promise<ApiAnswer>
         code: "INTERNAL",
         message: "Twiggy did not answer, so it is not known whether this was done.",
         next_step:
-          "Look with view_cart or track_order before repeating a change. Repeating place_order with the same confirmation_id is safe: it can never order twice.",
+          "Look with view_cart or track_order before repeating a change. Repeating place_order with the same " +
+          "confirmation_id is safe: it can never order twice.",
       },
     };
   }

@@ -189,17 +189,23 @@ async function hold(test: Case): Promise<CaseResult> {
   };
 }
 
-/** What was said and done. The supplied intents are named by number, because the dataset stays out of the repository. */
+/**
+ * What was said and done. The supplied intents are named by number, because the dataset stays out of the repository.
+ */
 function written(test: Case, turns: Turn[], reasons: string[]): string {
   const lines = turns.flatMap(({ said, calls, reply }, i) => [
     `  user:  ${i === 0 && test.id.startsWith("intent-") ? `(the text of ${test.id})` : said}`,
-    ...calls.map(
-      (call) =>
-        `    ${call.tool}(${JSON.stringify(call.input)})${call.output?.error ? ` refused: ${call.output.error.code}` : ""}`,
-    ),
+    ...calls.map(({ tool, input, output }) => {
+      const refused = output?.error ? ` refused: ${output.error.code}` : "";
+      return `    ${tool}(${JSON.stringify(input)})${refused}`;
+    }),
     `  genie: ${reply}`,
   ]);
-  return `${reasons.length ? "FAILED" : "passed"} ${test.id} (${test.group}) ${JSON.stringify(test.who)}\n${lines.join("\n")}${reasons.map((reason) => `\n  -> ${reason}`).join("")}`;
+  return [
+    `${reasons.length ? "FAILED" : "passed"} ${test.id} (${test.group}) ${JSON.stringify(test.who)}`,
+    ...lines,
+    ...reasons.map((reason) => `  -> ${reason}`),
+  ].join("\n");
 }
 
 const folder = new URL("results/", import.meta.url);
@@ -229,10 +235,13 @@ async function worker() {
         break;
       } catch (error) {
         if (!(error instanceof ModelDown)) throw error;
-        if (/PerDay|per day|\(RPD\)|\(TPD\)/i.test(error.message))
-          stop = `the daily quota is used up (${/"quotaId":"[^"]*Day[^"]*"[^}]*/.exec(error.message)?.[0] ?? error.message.slice(0, 200)})`;
-        else if (attempt === 6) stop = `the model stayed unavailable: ${error.message.slice(0, 200)}`;
-        else {
+        const start = error.message.slice(0, 200);
+        if (/PerDay|per day|\(RPD\)|\(TPD\)/i.test(error.message)) {
+          const quota = /"quotaId":"[^"]*Day[^"]*"[^}]*/.exec(error.message)?.[0];
+          stop = `the daily quota is used up (${quota ?? start})`;
+        } else if (attempt === 6) {
+          stop = `the model stayed unavailable: ${start}`;
+        } else {
           run.restarts += 1;
           console.log(`${test.id}: starting over, ${error.message.slice(0, 90)}`);
           await new Promise((done) => setTimeout(done, attempt * 10_000));

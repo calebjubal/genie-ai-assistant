@@ -133,7 +133,8 @@ export function Sidebar({
           </li>
         )}
       </ul>
-      {/* A visitor is anonymous, with the default settings. They have no assistants and nothing to log out of, and "Log in" is at the top of the page. */}
+      {/* A visitor is anonymous, with the default settings. They have no assistants and nothing to log out of,
+          and "Log in" is at the top of the page. */}
       {phone ? (
         !profile.is_guest && (
           // A native popover: Escape and a tap outside close it, with no code of ours. The entries only hide

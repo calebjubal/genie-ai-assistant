@@ -30,7 +30,8 @@ function loadGoogle(): Promise<void> {
   return (loading ??= new Promise((resolve, reject) => {
     Object.assign(window, { gm_authFailure: () => refused.forEach((tell) => tell()), twiggyMapReady: resolve });
     const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?${new URLSearchParams({ key: KEY!, v: "weekly", loading: "async", callback: "twiggyMapReady" })}`;
+    const options = { key: KEY!, v: "weekly", loading: "async", callback: "twiggyMapReady" };
+    script.src = `https://maps.googleapis.com/maps/api/js?${new URLSearchParams(options)}`;
     script.onerror = () => {
       loading = undefined;
       reject(new Error("Google Maps did not load"));
@@ -192,7 +193,8 @@ export function TripMap({ trip, now, ahead, stage }: { trip: Trip; now: number; 
             zIndex: i + 1,
           }),
       ) as [google.maps.Polyline, google.maps.Polyline, google.maps.Polyline];
-      // Watching the user's hands, and not the zoom level: Google rounds that, and the map then stopped following by itself.
+      // Watching the user's hands, and not the zoom level: Google rounds that, and the map then stopped following by
+      // itself.
       let free = false;
       const taken = () => {
         if (free) setFollowing(false);
@@ -376,16 +378,19 @@ export function TripMap({ trip, now, ahead, stage }: { trip: Trip; now: number; 
         {near ? "The rider is almost there. Keep your phone close." : position.words}
       </p>
       <p className="quiet">
+        Restaurant to home:{" "}
         {traffic !== null
-          ? `Restaurant to home: ${traffic} min in traffic right now. Our estimate without traffic is ${trip.travel_minutes} min.`
-          : `Restaurant to home: about ${trip.travel_minutes} min, without traffic.`}{" "}
+          ? `${traffic} min in traffic right now. Our estimate without traffic is ${trip.travel_minutes} min.`
+          : `about ${trip.travel_minutes} min, without traffic.`}{" "}
         The rider is simulated.
       </p>
     </>
   );
 }
 
-/** The same trip without a street map. No route from Google is drawn here: its terms allow that only on a Google map. */
+/**
+ * The same trip without a street map. No route from Google is drawn here: its terms allow that only on a Google map.
+ */
 function Sketch({ trip, draw }: { trip: Trip; draw: RefObject<Draw | null> }) {
   const svg = useRef<SVGSVGElement>(null);
   const [scene, setScene] = useState<{ view: View; camera: Camera; box: Box } | null>(null);

@@ -57,7 +57,8 @@ describe("the dishes shown as cards", () => {
     expect(
       ids(
         answer(
-          "Rasmalai (Large) for ₹124 from Biryani Express 31, Fruit Custard for ₹100 from Desi Cafe 55, and Gulab Jamun (Regular) for ₹148 from Dosa Junction 7.",
+          "Rasmalai (Large) for ₹124 from Biryani Express 31, Fruit Custard for ₹100 from Desi Cafe 55, and Gulab " +
+            "Jamun (Regular) for ₹148 from Dosa Junction 7.",
           sweets,
         ),
       ),

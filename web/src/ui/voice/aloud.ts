@@ -27,7 +27,10 @@ export const LINES = {
 /** The page plays these itself, also on LiveKit: they start at once and cost nothing. */
 export const isRecorded = (text: string) => Object.values(LINES).includes(text);
 
-/** Chrome falls silent in the middle of a long text, and pauses for a second after each piece. So: a few pieces, none of them long. */
+/**
+ * Chrome falls silent in the middle of a long text, and pauses for a second after each piece. So: a few pieces, none of
+ * them long.
+ */
 export function pieces(text: string, longest = 160): string[] {
   const result: string[] = [];
   for (const sentence of sentences(text)) {
@@ -119,7 +122,9 @@ async function recorded(name: string): Promise<AudioBuffer | null> {
   }
 }
 
-/** Resolves when it is said, or was interrupted. Without a voice it is done at once, and the text is still on the page. */
+/**
+ * Resolves when it is said, or was interrupted. Without a voice it is done at once, and the text is still on the page.
+ */
 export async function say(text: string): Promise<void> {
   hush();
   const mine = turn;

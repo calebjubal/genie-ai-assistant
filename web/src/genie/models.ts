@@ -28,10 +28,16 @@ const PROVIDERS = {
   },
 };
 type ProviderName = keyof typeof PROVIDERS;
-/** `ready` is waited for before each request, outside the model's own time limit. The evals keep to a free quota with it. */
+/**
+ * `ready` is waited for before each request, outside the model's own time limit. The evals keep to a free quota with
+ * it.
+ */
 export type NamedModel = { name: string; model: LanguageModelV4; ready?: () => Promise<void> };
 const isProvider = (name: string): name is ProviderName => Object.hasOwn(PROVIDERS, name);
-/** Why several models for one provider: a new model is often overloaded while its neighbours are not, and one key covers all. */
+/**
+ * Why several models for one provider: a new model is often overloaded while its neighbours are not, and one key covers
+ * all.
+ */
 const modelIds = (name: ProviderName) =>
   PROVIDERS[name]
     .model()

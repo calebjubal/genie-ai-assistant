@@ -21,11 +21,11 @@ export const forTheEar = (text: string) =>
 const list = (parts: string[]) =>
   parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 
-function summary(preview: Preview): string {
-  const dishes = list(preview.items.map((item) => `${item.quantity} ${item.name}`));
+function summary({ restaurant, items, total, eta_minutes, delivery_address, warnings }: Preview): string {
   return [
-    `${preview.restaurant?.name}: ${dishes}. ₹${preview.total} in total, about ${preview.eta_minutes} minutes, to ${preview.delivery_address}.`,
-    ...preview.warnings,
+    `${restaurant?.name}: ${list(items.map((item) => `${item.quantity} ${item.name}`))}.`,
+    `₹${total} in total, about ${eta_minutes} minutes, to ${delivery_address}.`,
+    ...warnings,
     "Say yes to order, or tell me what to change.",
   ].join(" ");
 }

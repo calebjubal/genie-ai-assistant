@@ -136,7 +136,8 @@ function Table({
 
   // Nobody has asked a visitor for a diet, and the API then excludes nothing. That is not "Non-veg".
   const diet = profile.is_guest && profile.diet === "nonveg" ? undefined : profile.diet;
-  // An allergy told in the chat counts at once, and the cart knows it. "Default settings" beside it would be wrong (M5).
+  // An allergy told in the chat counts at once, and the cart knows it. "Default settings" beside it would be wrong
+  // (M5).
   const avoids = cart?.avoiding_allergens ?? profile.allergens;
   // What a visitor says about their diet is saved from the chat, so it has to be read again.
   const onToolResult = () => {

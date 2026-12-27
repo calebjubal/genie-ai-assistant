@@ -278,7 +278,8 @@ test("a space that is missing between two pieces is put back, and no other is ad
     ),
   ];
   expect((await speak("what is it")).said).toBe(
-    "Sweet Corner 85: 1 Masala Dosa. 272 rupees in total, about 20 minutes, to 12 MG Road, Bengaluru. Say yes to order. It is ₹272.",
+    "Sweet Corner 85: 1 Masala Dosa. 272 rupees in total, about 20 minutes, to 12 MG Road, Bengaluru. Say yes to " +
+      "order. It is ₹272.",
   );
 });
 

@@ -44,7 +44,10 @@ export const typedFrom = (saved?: Pick<Profile, "address" | "address_parts">): T
     : { ...EMPTY, area: saved?.address ?? "" };
 const same = (a: Typed, b: Typed) => a.flat === b.flat && a.area === b.area && a.landmark === b.landmark;
 
-/** An address belongs to its city. A saved one must not go along to another, or an order would be sent to a street that is not there. */
+/**
+ * An address belongs to its city. A saved one must not go along to another, or an order would be sent to a street that
+ * is not there.
+ */
 export function addressIn(
   city: string,
   typed: Typed,
@@ -55,7 +58,10 @@ export function addressIn(
   return same(typed, typedFrom(saved)) ? EMPTY : typed;
 }
 
-/** What the form sends. Without a door nothing about the address changed, because the form asks for one as soon as it does. */
+/**
+ * What the form sends. Without a door nothing about the address changed, because the form asks for one as soon as it
+ * does.
+ */
 export function readAddress(form: FormData): { city: string; address_parts?: AddressParts; home?: Point } {
   const text = (name: string) => String(form.get(name) ?? "").trim();
   const [flat, area, landmark] = [text("flat"), text("area"), text("landmark")];
@@ -121,10 +127,10 @@ export function AddressFields({ profile, start }: { profile?: Profile; start?: {
         const metres = Math.round(coords.accuracy);
         if (!take(point)) return;
         if (!noMap) setSpot({ point, zoom: metres < EXACT ? 18 : 14 });
-        if (metres < EXACT)
-          return setNote(
-            `Found you, to about ${metres} metres. ${noMap ? "Save to keep it." : "Move the map until the pin is on your building."}`,
-          );
+        if (metres < EXACT) {
+          const then = noMap ? "Save to keep it." : "Move the map until the pin is on your building.";
+          return setNote(`Found you, to about ${metres} metres. ${then}`);
+        }
         setPin(null);
         setNote(
           noMap
@@ -134,9 +140,10 @@ export function AddressFields({ profile, start }: { profile?: Profile; start?: {
       },
       (error) => {
         setBusy(false);
-        setNote(
-          `${error.code === 1 ? "Your browser did not share your location." : "Your location was not found."} ${noMap ? "The address below is enough." : "Use the map, or just type the address below."}`,
-        );
+        const denied = error.code === GeolocationPositionError.PERMISSION_DENIED;
+        const why = denied ? "Your browser did not share your location." : "Your location was not found.";
+        const instead = noMap ? "The address below is enough." : "Use the map, or just type the address below.";
+        setNote(`${why} ${instead}`);
       },
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
     );

@@ -189,7 +189,8 @@ export function SignUp({ start, onDone, onLogIn }: { start?: Start; onDone: () =
         ...readProfile(form),
       });
     } catch (error) {
-      if (error instanceof RequestError && error.status === 409) setStep(0); // The email is taken, and it is on the first page.
+      // The email is taken, and it is on the first page.
+      if (error instanceof RequestError && error.status === 409) setStep(0);
       throw error;
     }
     onDone();

@@ -27,7 +27,9 @@ export const signUpInput = z.object({
 export type Known = z.infer<typeof signUpInput>;
 
 export const signUpTool =
-  "Shows the visitor a sign-up form in the chat. Pass only what they wrote about themselves, in their own words, and leave out the rest: the form asks for it. Call it again when they write more details. It never takes a password.";
+  "Shows the visitor a sign-up form in the chat. Pass only what they wrote about themselves, in their own words, " +
+  "and leave out the rest: the form asks for it. Call it again when they write more details. It never takes a " +
+  "password.";
 
 const LONGEST = { name: 80, email: 200, flat: 80, area: 120, landmark: 80 } as const;
 const DIETS = {
@@ -70,7 +72,8 @@ export function startSignUp(input: Known, said: string) {
     known,
     still_missing: [...NAMES.filter(([key]) => !known[key]).map(([, words]) => words), "password"],
     next_step:
-      "The page now shows the form under your answer. Ask in one sentence to check it and fill in the rest. Do not list the fields, and never ask for the password in the chat.",
+      "The page now shows the form under your answer. Ask in one sentence to check it and fill in the rest. Do " +
+      "not list the fields, and never ask for the password in the chat.",
   };
 }
 

@@ -2004,7 +2004,8 @@ article .primary {
     }
   }
 }
-/* Voice. The bar is always there while the microphone is on, so nobody has to guess. Five twigs sway while somebody speaks: green for the user, brown for Genie. */
+/* Voice. The bar is always there while the microphone is on, so nobody has to guess. Five twigs sway while somebody
+   speaks: green for the user, brown for Genie. */
 .voice {
   display: flex;
   flex-wrap: wrap;

@@ -25,7 +25,8 @@ const Body = z.object({
 const STATUS: Record<string, number> = { UNAUTHORIZED: 401, RATE_LIMITED: 429, INVALID_INPUT: 422 };
 
 const NOT_ANSWERING =
-  "Genie's model is not answering right now. Nothing was ordered without your yes. Try again in a minute, or pick another model.";
+  "Genie's model is not answering right now. Nothing was ordered without your yes. Try again in a minute, or pick " +
+  "another model.";
 
 /** Which models can answer, for the menu in the chat. */
 export function GET(): Response {

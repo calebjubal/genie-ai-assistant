@@ -357,7 +357,8 @@ export function Chat({
   }, [busy]);
   /**
    * True from the first click into the sign-up form until one somewhere else.
-   * Why not as long as the form is there: it opens in the middle of a conversation, and going deaf then felt like the end of it.
+   * Why not as long as the form is there: it opens in the middle of a conversation, and going deaf then felt like the
+   * end of it.
    */
   const [inForm, setInForm] = useState(false);
   useEffect(() => {
@@ -417,7 +418,8 @@ export function Chat({
     await onAccount();
     if (!cartKept) {
       const kept =
-        "You are logged in. Your account already had a cart, and it was kept. If you would rather have the dishes from this chat, tell Genie to start a new cart with them.";
+        "You are logged in. Your account already had a cart, and it was kept. If you would rather have the dishes " +
+        "from this chat, tell Genie to start a new cart with them.";
       setNote(kept);
       if (voice.on) void voice.speak(kept);
     } else if (cart?.items.length) send(SIGNED_UP);
@@ -524,7 +526,8 @@ export function Chat({
   }, [free, updates, orders, voice.on]);
   useEffect(() => {
     if (!isOrdering || !voice.on) return;
-    // Eyes-free, the countdown has to be heard. It begins again after these words, because only then can "wait" be heard.
+    // Eyes-free, the countdown has to be heard. It begins again after these words, because only then can "wait" be
+    // heard.
     announcing.current = true;
     void voice.speak(LINES.ordering).then(() => {
       announcing.current = false;
@@ -611,7 +614,8 @@ export function Chat({
                     onDone={(kept) => void goOn(kept)}
                   />
                 )}
-                {/* Pushed by the server, so it changes here without asking Genie (G3). Only a new status is read aloud, not every minute. */}
+                {/* Pushed by the server, so it changes here without asking Genie (G3). Only a new status is read
+                    aloud, not every minute. */}
                 {order &&
                   calls.some((call) => (call.output?.order as Order | undefined)?.order_id === order.order_id) && (
                     <p className="live">
@@ -684,7 +688,8 @@ export function Chat({
                   <b>See map</b>
                 </button>
               )}
-              {/* A cart filled by hand or by another assistant can be ordered from here too. An open summary has its own button. */}
+              {/* A cart filled by hand or by another assistant can be ordered from here too. An open summary has its
+                  own button. */}
               {!busy && !open && !joining && !!cart?.items.length && (
                 <div className="cart-bar">
                   <span>

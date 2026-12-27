@@ -39,6 +39,9 @@ const score = (results: CaseResult[]) =>
 
 function facts({ model, date, planned, restarts, results }: Run): [string, string][] {
   const messages = sum(results.map((result) => result.messages));
+  const calls = sum(results.map((result) => result.toolCalls));
+  const passed = results.filter((result) => result.passed).length;
+  const percent = Math.round((100 * passed) / Math.max(1, results.length));
   const seconds = results.flatMap((result) => result.seconds);
   const [input, output] = PRICES[model] ?? [];
   const cost =
@@ -46,10 +49,7 @@ function facts({ model, date, planned, restarts, results }: Run): [string, strin
       ? null
       : (sum(results.map((r) => r.inputTokens)) * input + sum(results.map((r) => r.outputTokens)) * output!) / 1e6;
   return [
-    [
-      "Task success",
-      `**${score(results)}** (${Math.round((100 * results.filter((r) => r.passed).length) / Math.max(1, results.length))}%)`,
-    ],
+    ["Task success", `**${score(results)}** (${percent}%)`],
     ...GROUPS.map(([group, title]): [string, string] => [
       title,
       score(results.filter((result) => result.group === group)),
@@ -57,7 +57,7 @@ function facts({ model, date, planned, restarts, results }: Run): [string, strin
     ["Constraint violations", `**${sum(results.map((result) => result.violations.length))}**`],
     [
       "Average tool calls",
-      `${(sum(results.map((r) => r.toolCalls)) / messages).toFixed(1)} per message, ${(sum(results.map((r) => r.toolCalls)) / results.length).toFixed(1)} per conversation`,
+      `${(calls / messages).toFixed(1)} per message, ${(calls / results.length).toFixed(1)} per conversation`,
     ],
     [
       "Latency per message",

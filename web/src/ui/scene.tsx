@@ -50,11 +50,10 @@ export function Scene() {
       />
       {LEAVES.map(([t, side]) => {
         const { x, y, angle } = along(t);
+        const place = `translate(${x.toFixed(1)} ${y.toFixed(1)})`;
+        const turn = `rotate(${(angle + side * 58).toFixed(1)}) scale(1 ${side})`;
         return (
-          <g
-            key={t}
-            transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(angle + side * 58).toFixed(1)}) scale(1 ${side})`}
-          >
+          <g key={t} transform={`${place} ${turn}`}>
             <path
               className="leaf"
               d={LEAF}

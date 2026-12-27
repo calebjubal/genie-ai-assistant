@@ -37,7 +37,9 @@ export class Ear {
   private length = 0;
   constructor(private readonly rate: number) {}
 
-  /** Forgets a sentence that has begun, for example because Genie starts to answer. What it knows about the room stays. */
+  /**
+   * Forgets a sentence that has begun, for example because Genie starts to answer. What it knows about the room stays.
+   */
   reset() {
     this.pieces = [];
     this.started = false;
@@ -94,7 +96,9 @@ function join(pieces: Float32Array[]): Float32Array {
   return all;
 }
 
-/** A WAV file with 16,000 samples a second, which is what Whisper works with. Every browser can make it, unlike WebM. */
+/**
+ * A WAV file with 16,000 samples a second, which is what Whisper works with. Every browser can make it, unlike WebM.
+ */
 export function wav(sound: Float32Array, rate: number): ArrayBuffer {
   const step = rate / RATE;
   const count = Math.floor(sound.length / step);

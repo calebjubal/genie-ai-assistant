@@ -87,7 +87,10 @@ export function useVoice(props: Props) {
   const own = useRef(false);
   /** Somebody is speaking, according to the agent. */
   const speaking = useRef(false);
-  /** What the agent hears was said after this moment. So a quick yes is not taken for one from before the end of the summary. */
+  /**
+   * What the agent hears was said after this moment. So a quick yes is not taken for one from before the end of the
+   * summary.
+   */
   const shutUntil = useRef(0);
   const begun = () => Math.max(Date.now() - LATE_MS, Math.min(shutUntil.current, Date.now()));
   const tune = useCallback(() => {
@@ -297,7 +300,8 @@ export function useVoice(props: Props) {
             // Without headphones the microphone may hear Genie. A word or two is no proof: people do repeat those.
             if (talks && text.split(/\s+/).length > 2 && saysAll(`${latest.current.answer} ${aloud.current}`, text))
               return;
-            // They have something to say. What Genie still wanted to say can wait, but not a summary they may say yes to.
+            // They have something to say. What Genie still wanted to say can wait, but not a summary they may say yes
+            // to.
             if (talks && !latest.current.firm) skipRef.current();
             setProblem("");
             latest.current.onHeard({ text, startedAt });
@@ -350,7 +354,9 @@ export function useVoice(props: Props) {
     };
   }
 
-  /** Genie speaks, and does not listen to itself meanwhile. Waits for the rest of an answer that is still being heard. */
+  /**
+   * Genie speaks, and does not listen to itself meanwhile. Waits for the rest of an answer that is still being heard.
+   */
   const speak = useCallback(
     async (text: string) => {
       const mine = ++saying.current;

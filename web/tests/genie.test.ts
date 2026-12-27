@@ -321,7 +321,8 @@ describe("another restaurant's cart", () => {
     // Real words of a model that asked without trying the add first.
     const inWords = [
       genie(
-        "Adding Gulab Jamun would mean starting a new cart, as it's a different restaurant. Would you like me to do that, or keep your Masala Dosa?",
+        "Adding Gulab Jamun would mean starting a new cart, as it's a different restaurant. Would you like me to " +
+          "do that, or keep your Masala Dosa?",
       ),
     ];
     expect(mayReplaceCart(inWords, "yes")).toBe(true);
