@@ -188,8 +188,11 @@ details .timeline { margin-top: .6rem; }
 .ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .6rem; } .ideas button { display: flex; align-items: center; gap: .75rem; text-align: left; padding: .55rem 1rem .55rem .75rem; border-radius: var(--leaf); } .ideas button:hover { background: var(--tint); border-color: var(--clover); }
 article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } article .primary { justify-self: start; }
 .user { justify-self: end; align-self: flex-end; max-width: 80%; background: var(--tint); border-radius: var(--leaf); padding: .5rem .9rem; }
-.trace { border-left: 2px solid var(--bark); border-bottom-left-radius: .5rem; padding-left: 1rem; font-size: .9rem; color: var(--soft); }
-.trace li { position: relative; } .trace li::before { content: ""; position: absolute; left: -1.05rem; top: .25rem; width: .75rem; height: .65rem; border: solid var(--bark); border-width: 0 0 2px 2px; border-bottom-left-radius: 100%; }
+/* Genie's steps grow on the order tracker's branch, so both read as one plant. A finished step is a leaf, one
+   that still runs, waits or was refused is a bud. The branch repeats, so an opened step does not stretch it. */
+.trace { position: relative; padding-left: 2.6rem; font-size: .9rem; color: var(--soft); }
+.trace::before { content: ""; position: absolute; left: .55rem; top: .2rem; bottom: .2rem; width: .85rem; border-radius: .4rem; background: url("/map/branch.svg") top / 100% 2.55rem repeat-y; }
+.trace li { position: relative; } .trace li::before { content: ""; position: absolute; left: -1.6rem; top: .2rem; width: 1.35rem; height: 1.13rem; background: url("/map/bud.svg") center / contain no-repeat; } .trace li.done::before { background-image: url("/map/leaf.svg"); }
 .trace summary { list-style: none; display: flex; gap: .5rem; padding: .15rem 0; } .trace summary::-webkit-details-marker { display: none; }
 .trace i { font-style: normal; font-weight: 700; width: 1rem; text-align: center; flex: none; } .trace b { margin-left: auto; white-space: nowrap; }
 .trace .done i { color: var(--clover); } .trace .refused { color: var(--red); } .trace .needs-you { color: var(--amber); }
