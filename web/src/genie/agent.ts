@@ -8,7 +8,7 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import { convertToModelMessages, dynamicTool, isStepCount, streamText, type ToolSet } from "ai";
 import { callApi, type Caller, type Refusal } from "../mcp/api";
 import { serveMcp } from "../mcp/server";
-import { allowedConfirmation, alreadyAsked, isPlainYes, justPlaced, mayReplaceCart, ORDER_CART, saysNothing } from "./consent";
+import { allowedConfirmation, alreadyAsked, isPlainYes, justOffered, justPlaced, mayReplaceCart, ORDER_CART, saysNothing } from "./consent";
 import { modelChain, type NamedModel } from "./models";
 import { instructionsFor } from "./prompt";
 import { saidBy, SIGN_UP, SIGNED_UP, signUpInput, signUpTool, startSignUp } from "./signup";
@@ -60,7 +60,7 @@ export async function prepareTurn({ caller, history, text, spoken = false, uncle
   const placed = justPlaced(history);
   // "Yes" to "anything else?" names no dish either.
   const askAllergy = !asked && unclearAllergy;
-  const mustAsk = askAllergy || (!asked && cart.items.length === 0 && (saysNothing(text) || (placed && isPlainYes(text))));
+  const mustAsk = askAllergy || (!asked && cart.items.length === 0 && ((saysNothing(text) && !justOffered(history)) || (placed && isPlainYes(text))));
   const mayReplace = mayReplaceCart(history, text);
   const malformed = new Set<string>();
   // "maybe": the answer was lost, so nobody knows whether the dish is in the cart.
