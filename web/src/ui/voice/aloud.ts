@@ -2,7 +2,7 @@
  * How Genie is heard (bonus: voice).
  *
  * Three ways, all with the page still working if one is missing: the sound that Gemini Live sends with
- * its answer, four recorded sentences in the same voice, and the browser's own voice for everything else.
+ * its answer, a few recorded sentences in the same voice, and the browser's own voice for everything else.
  */
 import { experimental_decodeRealtimeAudio as decode } from "ai";
 import { sentences } from "@/genie/spoken";
@@ -13,6 +13,13 @@ export const LINES = {
   again: "I could not answer that. Please say it again.",
   unsure: "I am not sure what you said, so nothing was ordered. To order, say yes again or press the button.",
   ordering: "Ordering now. Say wait to stop.",
+  more: "Would you like to order anything else?",
+  accepted: "The restaurant has accepted your order.",
+  preparing: "Your food is being prepared.",
+  rider: "A rider is on the way to pick up your food.",
+  onway: "Your food is on its way to you.",
+  near: "Your rider is almost there.",
+  arrived: "Your order has reached your location. Enjoy your meal!",
 };
 
 /** Chrome falls silent in the middle of a long text, and pauses for a second after each piece. So: a few pieces, none of them long. */

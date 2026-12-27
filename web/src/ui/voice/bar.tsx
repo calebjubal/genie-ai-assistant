@@ -7,11 +7,13 @@ export const Microphone = () => (
   <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d="M12 3.500a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3M8.500 21h7" /></svg>
 );
 
-export function VoiceBar({ voice, busy, form }: { voice: Voice; busy: boolean; form: boolean }) {
+type Props = { voice: Voice; busy: boolean; /** What Genie says of itself right now, for the eyes. */ line: string; /** A form with personal details is open, so nothing is recorded. */ form: boolean; /** Listens again although the form is open. */ onListen?: () => void };
+
+export function VoiceBar({ voice, busy, line, form, onListen }: Props) {
   if (!voice.on) return voice.problem ? <p className="note" role="alert">{voice.problem}</p> : null;
-  const [state, words] = voice.talking ? ["talking", "Genie is speaking"]
+  const [state, words] = voice.talking ? ["talking", line || "Genie is speaking"]
     : busy ? ["still", "Genie is thinking"]
-    : form ? ["still", "Fill in the form. I listen again after that."]
+    : form ? ["still", "I wait while the form is open"]
     : voice.hearing ? ["hearing", "I hear you"]
     : voice.writing ? ["still", "Writing it down"]
     : ["open", voice.problem || "Listening"];
@@ -20,6 +22,7 @@ export function VoiceBar({ voice, busy, form }: { voice: Voice; busy: boolean; f
       <span className="twigs" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} />)}</span>
       <p><b>{words}</b><small>Groq writes down what you say, Google Gemini answers. Twiggy keeps only the text.</small></p>
       {voice.talking && <button onClick={voice.skip}>Skip</button>}
+      {form && !voice.talking && !busy && onListen && <button onClick={onListen}>Keep talking</button>}
       <button aria-label="Stop voice" onClick={() => voice.stop()}>Stop</button>
     </div>
   );

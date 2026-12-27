@@ -110,6 +110,14 @@ export function saysNothing(text: string): boolean {
   return words.length > 0 && words.every((word) => SAYS_NOTHING.has(word));
 }
 
+/** True right after an order. Genie has asked then whether there is anything else (M4). */
+export function justPlaced(history: GenieMessage[]): boolean {
+  const last = history.at(-1);
+  return last?.role === "assistant" && placedIn(last);
+}
+export const placedIn = (message: GenieMessage) =>
+  toolCalls(message).some(({ tool, output }) => tool === "place_order" && !!output && !output.error && output.status !== "needs_second_confirmation");
+
 /** True if Genie's last message was a question and nothing else, so it must not ask a second time. */
 export function alreadyAsked(history: GenieMessage[]): boolean {
   const last = history.at(-1);
