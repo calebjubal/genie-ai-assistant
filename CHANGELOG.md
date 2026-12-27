@@ -24,6 +24,7 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - **"Record intact" at the top of the chat.** It said that nobody had changed the audit log, which means nothing to somebody who is hungry. The log itself is still written and checked, and `GET /api/audit` shows it.
 
 ### Fixed
+- **The sign-up form stays while it is filled in (M1, bonus voice).** Somebody who spoke and then clicked straight into the form lost it, with everything typed so far, because the sentence was sent and the form is hidden while Genie answers. The sentence now waits, and goes along when the account is ready or after a click outside the form.
 - **Noise is no order any more (bonus voice, M5).** Two noisy seconds were written down as "Paneer tikka, idli, biryani, gulab jamun", which is the end of the hint that Whisper gets. Genie searched for it.
 - **No old news about a cancelled order (bonus voice, G3).** "The restaurant has accepted your order" could still be waiting for its turn, and was said after the cancellation.
 - **Spaces in what Genie says (bonus voice).** Google sometimes sends the written words in pieces without the space between them, such as "272 rupeesin total". They are put back, so the check for a false "added" sees whole words as well (M5).
