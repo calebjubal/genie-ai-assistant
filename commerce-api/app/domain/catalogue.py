@@ -142,11 +142,16 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
             and (not phrase.nonveg_only or option.dish.veg_type == "nonveg")
         )
 
+    def sold_anywhere(words: list[str]) -> bool:
+        with ctx.sessions() as db:
+            foods = db.execute(select(Dish.name, Restaurant.cuisine).join(Restaurant).distinct())
+            return any(matches_words(words, f"{name} {cuisine}") for name, cuisine in foods)
+
     # Each step narrows the last, so an empty result can say which step emptied it.
-    wanted = _match_text(everything, phrase.typed, asked.cuisine)
+    wanted = _match_text(everything, phrase.typed, asked.cuisine, sold_anywhere)
     unknown: list[str] = []
     if not wanted:
-        unknown, wanted = _closest(everything, phrase.typed, asked.cuisine)
+        unknown, wanted = _closest(everything, phrase.typed, asked.cuisine, sold_anywhere)
     is_open = [option for option in wanted if takes_orders(option.restaurant, at)]
     safe = [option for option in is_open if suits(option)]
     order = _order(phrase.sort or "best" if asked.sort == "best" else asked.sort)
@@ -187,6 +192,10 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
         for option, why in _distinct(ranked)[:3]
     ]
     message = _explain(reason, eater, wanted, is_open, at)
+    if not wanted and alternatives:
+        # Why a dish by name: with only a list beside it, models asked "something else?" and named nothing (M4).
+        first = alternatives[0]
+        message += f" Other dishes that suit this person are listed, such as {first.name} for {rupees(first.price)}."
     if unknown:
         # Three are enough to understand it, also when somebody passes a whole paragraph.
         words = " or ".join(f'"{word}"' for word in list(dict.fromkeys(unknown))[:3])
@@ -196,10 +205,15 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
     return SearchResult(total_matches=0, applied=applied, restaurants=[], no_match=no_match)
 
 
-def _match_text(options: list[Option], typed: list[str], cuisine: str | None) -> list[Option]:
+def _match_text(
+    options: list[Option], typed: list[str], cuisine: str | None, sold_anywhere: Callable[[list[str]], bool]
+) -> list[Option]:
     """Restaurant names mislead: "Biryani Hub 96" sells seafood. So a word matches
     the dish or cuisine first, and a restaurant name only if nothing else does.
-    A full name is different: "masala dosa from Dosa Co 25" means that place."""
+    A full name is different: "masala dosa from Dosa Co 25" means that place.
+
+    Why sold_anywhere: nobody in Bengaluru sells biryani, and the search answered "biryani" with the desserts
+    of "Biryani Express 31". Words that are a dish in another city are a wish for that dish, not a name (M2)."""
     if cuisine:
         cuisine_words = parse_query(cuisine).words
         options = [option for option in options if matches_words(cuisine_words, option.restaurant.cuisine)]
@@ -213,10 +227,13 @@ def _match_text(options: list[Option], typed: list[str], cuisine: str | None) ->
     # "10 paneer biryanis" is a quantity, but the 7 in "Spice House 7" is a name.
     names = [word for word in words if not word.isdigit()]
     by_dish = [o for o in options if names and matches_words(names, f"{o.dish.name} {o.restaurant.cuisine}")]
-    return by_dish or [option for option in options if matches_words(typed, option.restaurant.name)]
+    by_name = [] if by_dish else [option for option in options if matches_words(typed, option.restaurant.name)]
+    return by_dish or ([] if by_name and sold_anywhere(words) else by_name)
 
 
-def _closest(options: list[Option], typed: list[str], cuisine: str | None) -> tuple[list[str], list[Option]]:
+def _closest(
+    options: list[Option], typed: list[str], cuisine: str | None, sold_anywhere: Callable[[list[str]], bool]
+) -> tuple[list[str], list[Option]]:
     """The words that no menu here has, and what matches with them corrected or left out.
 
     Why: speech is misheard ("gulab jam unto my cart"), and one such word made the search say that nobody
@@ -231,7 +248,7 @@ def _closest(options: list[Option], typed: list[str], cuisine: str | None) -> tu
     words = [word for word in guessed if word]
     if all(word.isdigit() for word in words):
         return [], []
-    found = _match_text(options, words, cuisine)
+    found = _match_text(options, words, cuisine, sold_anywhere)
     return (unknown, found) if found else ([], [])
 
 
@@ -271,7 +288,8 @@ def _explain(reason: EmptyReason, eater: Eater, wanted: list[Option], is_open: l
     # Why "on Twiggy": without it, an assistant told the user that no restaurant in the whole city has the dish.
     match reason:
         case "NOT_AVAILABLE_IN_CITY":
-            return f"No restaurant on Twiggy in {eater.city} has this on its menu."
+            # Why "at any price": Genie advised a bigger budget for a dessert that nobody in the city sells.
+            return f"No restaurant on Twiggy in {eater.city} has this on its menu, at any price."
         case "RESTAURANT_CLOSED":
             text = "The restaurants on Twiggy that have this are closed right now."
             opens = next_opening((option.restaurant for option in wanted), at) if at else None
