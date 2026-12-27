@@ -65,7 +65,7 @@ The model is replaceable, so a provider running out of quota does not stop the d
 | Way to switch | Used for |
 |---|---|
 | `LLM_PROVIDER` | The default |
-| "Model" in the sidebar | Comparing models by hand |
+| The model's menu in the message box | Comparing models by hand |
 | `npm run eval -- --provider groq` | Comparing models on the same intents |
 | `LLM_FALLBACKS` | Automatic switch when a provider fails |
 
