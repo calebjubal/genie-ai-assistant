@@ -15,6 +15,8 @@ How Genie works inside: the loop, the tools, the models and the limits. Its plac
 | `signup.ts` | What a visitor wrote about themselves, and when the sign-up form opens |
 | `consent.ts` | Whether this message is a "yes", and to which order |
 | `prompt.ts` | What the model is told. No safety rule depends on it |
+| `live.ts` | One spoken turn: the model that thinks and speaks, and the checks on what it said |
+| `spoken.ts` | The words for the ear, above all the order summary |
 | `models.ts` | Which model answers, and what happens when it cannot |
 | `trace.ts` | The readable line for each tool call |
 | `types.ts` | The shapes shared with the page |
@@ -83,8 +85,34 @@ The chat shows which model answered. Automatic switching is off during evals, so
 |---|---|---|
 | Steps per message | 10, and the last must be an answer | A model that loops still ends with a sentence |
 | Messages | 20 a minute for each user, and five new visitors a minute from one address | One user cannot use up the model quota |
+| Spoken messages | 10 a minute for each user, up to 20 seconds each | The speech service takes few recordings a day |
 | Waiting for the first word | 10 seconds with a backup, 30 without | A stuck provider should cost seconds, not the conversation |
 | History | The last 20 messages | Enough for "swap the paneer", without paying for old ones |
+
+## Voice
+
+Voice is a second way in and out of the same agent. Nothing about ordering is decided here.
+
+1. The browser finds where somebody speaks and sends only that, as a WAV file (`web/src/ui/voice/ear.ts`).
+2. `/genie/voice` lets Groq's Whisper write it down and rejects doubtful words (`web/src/genie/hear.ts`). A short style text makes Whisper write Hinglish in Latin letters. The API needs those to find an allergy.
+3. The words go into the outbox like typed ones, and from there to Genie. Genie is told that its answer will be heard, so it names two dishes at most.
+4. Gemini 4 Live thinks, calls the tools and speaks, all in one model, through the realtime connection of the AI SDK (`web/src/genie/live.ts`). The page plays the sound while it arrives. Then it listens again.
+5. If that model does not answer, the written Genie takes over with the same tools, and the browser's own voice reads (`web/src/ui/voice/aloud.ts`). Once a tool has run there is no takeover, because starting over could add a dish twice.
+
+`prepareTurn` in `agent.ts` builds the tools, the limits and the instructions for both models. So the voice has no second way to an order.
+
+The voice model is less careful than the written one, so code checks two things after each answer:
+
+| What it did in our tests | What the code does |
+|---|---|
+| Said "I've added it" without calling a tool, in 2 of 4 tries | Sends it back once to do it. A reminder next to every message made this rare |
+| Said only a part of the order summary | Asks once for the exact words. If a part is still missing, the page reads the whole summary |
+
+Why Whisper still writes down what you say, although Gemini Live could listen by itself: whether `place_order` is offered at all depends on your words, so they have to be known before the model starts.
+
+Why the connection is on the server and not in the browser: the tools and the check for a yes are there. A page could leave them out.
+
+Why not Deepgram, LiveKit or Pipecat: Deepgram's Voice Agent needs one more account and key. LiveKit and Pipecat need a server that runs all the time, and Twiggy runs in Vercel functions. What keeps a misheard word from ordering is in [SAFETY.md](SAFETY.md#a-spoken-yes).
 
 ## Memory
 

@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Profile } from "@/genie/types";
 import { LogIn, SignUp } from "./account";
+import type { Opening } from "./chat";
 import { CITIES } from "./address";
 import { Arrow, FirstWords, greetingAt, Ideas, ideasAt } from "./greeting";
 import { messageOf, request } from "./request";
 import { Scene } from "./scene";
+import { Microphone } from "./voice/bar";
 
 const Brand = () => <h1><img src="/map/lamp.svg" alt="" />Twiggy Genie</h1>;
 
@@ -25,17 +27,17 @@ const Pitch = () => (
 );
 
 /** The home page for someone who is not logged in. They can start at once, and sign up when they order. */
-export function Landing({ onStart }: { onStart: (city: string, text: string) => Promise<void> }) {
+export function Landing({ onStart }: { onStart: (city: string, opening: Opening) => Promise<void> }) {
   const [city, setCity] = useState(CITIES[0]!);
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
-  async function start(text: string) {
-    if (!text.trim() || busy) return;
+  async function start(text: string, voice = false) {
+    if ((!text.trim() && !voice) || busy) return;
     setBusy(true);
     setProblem("");
     try {
-      await onStart(city, text.trim());
+      await onStart(city, { text: text.trim(), voice });
     } catch (error) {
       setProblem(messageOf(error));
       setBusy(false);
@@ -56,6 +58,7 @@ export function Landing({ onStart }: { onStart: (city: string, text: string) => 
           <textarea aria-label="Message to Genie" rows={2} maxLength={1000} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Spicy dosa under ₹300, no peanuts"
             onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void start(draft); } }} />
           <label className="deliver"><span>Deliver in</span><select value={city} onChange={(event) => setCity(event.target.value)}>{CITIES.map((name) => <option key={name}>{name}</option>)}</select></label>
+          <button type="button" className="talk-button" disabled={busy} onClick={() => void start(draft, true)}><Microphone /><span>Talk</span></button>
           <button className="primary send" aria-label="Ask Genie" disabled={busy || !draft.trim()}><Arrow /></button>
         </form>
         {problem && <p className="problem" role="alert">{problem}</p>}

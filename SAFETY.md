@@ -87,6 +87,22 @@ The page adds a pause of five seconds after a yes, with "Wait, not yet". A yes t
 
 The agent loop also adds a dish only once per message. A real model repeated the call and doubled the food. If the quantity is wrong, the model sets it with `update_cart_item`.
 
+## A spoken "yes"
+
+A spoken message takes the same way as a typed one, so every rule above holds. But a microphone can mishear, and Whisper invents words: in our test it wrote a line of Turkish subtitles for two silent seconds, and was sure of it. So a few things come first:
+
+- **Silence never leaves the browser.** `ear.ts` sends only sound that is clearly louder than the room for as long as a short word.
+- **Doubtful words count for nothing.** If Whisper is unsure about one part, the whole recording is rejected. Without its unclear half, "yes, but no onions" would be a plain yes.
+- **The summary comes from the preview:** dishes, total, time, address and warnings. The voice model gets these words to say, and code compares what it said with them. If anything is missing, the page reads the whole summary itself.
+- **"Added" needs a tool call.** If the voice model says it changed something but called no tool, it is sent back to do it.
+- **The five seconds after a yes begin after "Ordering now. Say wait to stop."** Anything said in that time joins the yes, which is then no plain yes any more.
+- **When in doubt, no order.** If something is heard in those seconds but not understood, the line breaks, or the microphone goes off, the yes is withdrawn.
+- **Genie does not hear itself.** It listens only when it is silent, and not while the sign-up form is open. The microphone goes off after 45 seconds without a word, and when the page is left.
+
+The recording goes to Groq to be written down, and the text to Google, as with typed messages. Twiggy keeps only the text. Passwords are typed, never spoken.
+
+Tests: `voice.test.ts`, `live.test.ts`, and `outbox.test.ts` for the five seconds. The withdrawn yes was checked by hand in Chrome.
+
 ## Stopping and looking back
 
 - **Cutting off assistants.** "Disconnect all" in Genie, or `DELETE /api/tokens`, ends every token of outside assistants at once.
@@ -96,6 +112,7 @@ The agent loop also adds a dish only once per message. A real model repeated the
 ## What is not guaranteed
 
 - **An outside assistant can confirm without asking its user.** We cannot see that conversation. The server still guarantees that a preview was issued, that nothing changed since, and that large orders take two steps.
+- **Speech recognition can mishear an allergy.** The text appears in the chat and the cart shows what is kept out. Allergies in the profile always count, whatever was heard.
 - **Allergen data is only as good as the dataset.** It tracks seven allergens, and fish is not one of them. A user who names another one is told that it cannot be verified.
 - **The audit trail is not signed.** Someone who can write to the database could rebuild the whole chain.
 - **A model can still be unhelpful.** It can misunderstand, or suggest something the user does not like. The [evals](README.md#eval-results) measure that.

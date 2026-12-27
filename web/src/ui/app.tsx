@@ -6,7 +6,7 @@ import { rupees } from "@/genie/trace";
 import type { Cart, GenieMessage, Order, Profile } from "@/genie/types";
 import { dietWords, ProfileDialog } from "./account";
 import { CITIES } from "./address";
-import { Chat } from "./chat";
+import { Chat, type Opening } from "./chat";
 import { ConnectDialog } from "./connect";
 import { usualOrders } from "@/genie/usual";
 import { CartPanel, isActive, OrderPanel, PastOrders, useLiveOrder } from "./panels";
@@ -31,16 +31,16 @@ export function App() {
     }
   }, []);
   useEffect(() => void loadProfile(), [loadProfile]);
-  // What somebody typed on the home page. The chat sends it when it opens, and only once.
-  const typed = useRef<string | null>(null);
+  // What somebody typed on the home page, or that they want to talk. The chat asks for it when it opens, and only once.
+  const typed = useRef<Opening | null>(null);
   const first = useCallback(() => {
-    const text = typed.current;
+    const opening = typed.current;
     typed.current = null;
-    return text;
+    return opening;
   }, []);
-  async function visit(city: string, text: string) {
+  async function visit(city: string, opening: Opening) {
     await request("/api/auth/guest", "POST", { city });
-    typed.current = text;
+    typed.current = opening;
     await loadProfile();
   }
 
@@ -50,7 +50,7 @@ export function App() {
   return <Table profile={profile} reloadProfile={loadProfile} first={first} />;
 }
 
-function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProfile: () => Promise<void>; first: () => string | null }) {
+function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProfile: () => Promise<void>; first: () => Opening | null }) {
   const [talk, setTalk] = useState<Talk | null>(null);
   const [cart, setCart] = useState<Cart | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);

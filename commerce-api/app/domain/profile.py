@@ -20,7 +20,9 @@ _ALLERGEN_WORDS: dict[str, tuple[str, ...]] = {
     "nut": ("peanut", "tree_nut"),
     # Fish is not tracked by the dataset, so it is kept and handled as unverified.
     "seafood": ("shellfish", "fish"),
-    **{word: ("peanut",) for word in ("peanut", "groundnut", "moongphali")},
+    # Why so many spellings: speech recognition writes the Hindi word a little differently each time.
+    **{word: ("peanut",) for word in (
+        "peanut", "groundnut", "moongphali", "moongfali", "mungphali", "mungfali", "mumfali", "moomfali")},
     **{word: ("tree_nut",) for word in (
         "tree_nut", "treenut", "cashew", "almond", "walnut", "pistachio", "hazelnut", "pecan", "kaju", "badam")},
     **{word: ("dairy",) for word in (

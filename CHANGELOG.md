@@ -7,9 +7,11 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 ## Unreleased
 
 ### Added
+- **Voice ordering (bonus).** Press "Talk" and speak, also in Hinglish. Genie answers with a natural voice and listens again: Gemini 4 Live thinks, uses the tools and speaks in one model. Code makes sure that the order summary is said in full, and that "added" was really added. Without that model, the written Genie answers and the browser reads. A spoken yes has the same rules as a typed one, and is withdrawn if anything after it was not understood. The peanut allergy is now also found in the spellings speech recognition uses, such as "mungfali".
 - **How to connect Claude Desktop (M3).** The README has the settings to copy. Claude Desktop placed an order on the live server with them.
 
 ### Changed
+- **Genie's steps grow on a branch (G1).** They use the brown branch, the leaves and the buds of the order tracker: a leaf is a finished step, a bud is one that runs, waits or was refused.
 - **Restaurants keep their opening hours (M2, M5).** Only `is_open` counted before, so Claude Desktop could order at 1:21 in the morning from a kitchen that closes at 23:00. Search, menus, suggestions, the cart, the preview and the order now all follow `open_hours`, in India time. Restaurants with `is_open: false` stay closed at every hour. An empty search says when the first restaurant opens. The live site runs with `OPENING_HOURS=false` until judging is over, so that it can be tested at any hour.
 
 ### Fixed

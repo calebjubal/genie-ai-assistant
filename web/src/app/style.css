@@ -49,7 +49,7 @@ h1 { display: flex; align-items: center; gap: .6rem; } h1 img { width: 2rem; hei
 .landing { min-height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); } .landing > header { grid-area: auto; display: flex; justify-content: space-between; padding: .75rem max(1.25rem, 50vw - 36rem); border-bottom: 3px solid var(--bark); } .landing header h1 { margin: 0; } .landing header .button:focus-visible { outline-color: var(--card); }
 .landing > main { display: grid; gap: 1.25rem; align-content: center; width: min(100%, 46rem); margin: 0 auto; padding: 2rem 1.25rem; }
 .landing h2 { font-size: clamp(2.1rem, 5.6vw, 3.5rem); line-height: 1.06; text-align: center; text-wrap: balance; margin-bottom: .5rem; }
-.ask { grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; align-items: center; background: var(--card); border: 1px solid var(--edge); border-radius: 1.4rem; padding: .7rem .7rem .7rem .5rem; box-shadow: 0 10px 30px rgb(125 85 51 / .14); } .ask:focus-within { border-color: var(--clover); box-shadow: 0 0 0 1px var(--clover), 0 10px 30px rgb(125 85 51 / .14); }
+.ask { grid-template-columns: minmax(0, 1fr) auto auto; gap: .25rem .5rem; align-items: center; background: var(--card); border: 1px solid var(--edge); border-radius: 1.4rem; padding: .7rem .7rem .7rem .5rem; box-shadow: 0 10px 30px rgb(125 85 51 / .14); } .ask:focus-within { border-color: var(--clover); box-shadow: 0 0 0 1px var(--clover), 0 10px 30px rgb(125 85 51 / .14); }
 .ask textarea { grid-column: 1 / -1; border: 0; background: none; outline: none; resize: none; font-size: 1.1rem; padding: .35rem .7rem; field-sizing: content; min-height: 3.6rem; max-height: 10rem; }
 .deliver { justify-self: start; display: flex; align-items: center; gap: .3rem; color: var(--soft); font-size: .9rem; padding-left: .7rem; } .deliver select { border: 0; background: none; padding: .2rem; min-height: 2.5rem; color: var(--ink); font-weight: 600; cursor: pointer; }
 .send { display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; }
@@ -188,8 +188,11 @@ details .timeline { margin-top: .6rem; }
 .ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .6rem; } .ideas button { display: flex; align-items: center; gap: .75rem; text-align: left; padding: .55rem 1rem .55rem .75rem; border-radius: var(--leaf); } .ideas button:hover { background: var(--tint); border-color: var(--clover); }
 article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } article .primary { justify-self: start; }
 .user { justify-self: end; align-self: flex-end; max-width: 80%; background: var(--tint); border-radius: var(--leaf); padding: .5rem .9rem; }
-.trace { border-left: 2px solid var(--bark); border-bottom-left-radius: .5rem; padding-left: 1rem; font-size: .9rem; color: var(--soft); }
-.trace li { position: relative; } .trace li::before { content: ""; position: absolute; left: -1.05rem; top: .25rem; width: .75rem; height: .65rem; border: solid var(--bark); border-width: 0 0 2px 2px; border-bottom-left-radius: 100%; }
+/* Genie's steps grow on the order tracker's branch, so both read as one plant. A finished step is a leaf, one
+   that still runs, waits or was refused is a bud. The branch repeats, so an opened step does not stretch it. */
+.trace { position: relative; padding-left: 2.6rem; font-size: .9rem; color: var(--soft); }
+.trace::before { content: ""; position: absolute; left: .55rem; top: .2rem; bottom: .2rem; width: .85rem; border-radius: .4rem; background: url("/map/branch.svg") top / 100% 2.55rem repeat-y; }
+.trace li { position: relative; } .trace li::before { content: ""; position: absolute; left: -1.6rem; top: .2rem; width: 1.35rem; height: 1.13rem; background: url("/map/bud.svg") center / contain no-repeat; } .trace li.done::before { background-image: url("/map/leaf.svg"); }
 .trace summary { list-style: none; display: flex; gap: .5rem; padding: .15rem 0; } .trace summary::-webkit-details-marker { display: none; }
 .trace i { font-style: normal; font-weight: 700; width: 1rem; text-align: center; flex: none; } .trace b { margin-left: auto; white-space: nowrap; }
 .trace .done i { color: var(--clover); } .trace .refused { color: var(--red); } .trace .needs-you { color: var(--amber); }
@@ -219,6 +222,11 @@ article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } 
 .on-way { display: none; }
 .cart-bar { display: flex; align-items: center; gap: .8rem; font-size: .9rem; } .cart-bar span { flex: 1; min-width: 0; } .cart-bar button { min-height: 2.25rem; }
 .composer { display: flex; gap: .5rem; }
+/* Voice. The bar is always there while the microphone is on, so nobody has to guess. Five twigs sway while somebody speaks: green for the user, brown for Genie. */
+.talk-button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; color: var(--clover); font-weight: 600; } .composer .talk-button { padding-inline: .7rem; }
+.voice { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; border: 1px solid var(--clover); border-radius: var(--leaf); background: var(--card); padding: .5rem .75rem; } .voice p { flex: 1 1 7rem; min-width: 0; } .voice b, .voice small { display: block; } .voice small { color: var(--soft); font-size: .8rem; line-height: 1.3; }
+.twigs { display: flex; align-items: center; gap: 4px; height: 1.8rem; color: var(--clover); } .twigs i { width: 4px; height: 100%; border-radius: 4px 1px; background: currentColor; transform: scaleY(.2); } [data-state="talking"] .twigs { color: var(--bark); } [data-state="still"] .twigs { color: var(--edge); } [data-state="hearing"] .twigs i, [data-state="talking"] .twigs i { transform: scaleY(.65); }
+@media (prefers-reduced-motion: no-preference) { :is([data-state="hearing"], [data-state="talking"]) .twigs i { animation: sway .9s ease-in-out infinite alternate; } .twigs i:nth-child(2n) { animation-delay: -.35s; } .twigs i:nth-child(3n) { animation-delay: -.6s; } @keyframes sway { from { transform: scaleY(.25); } to { transform: scaleY(1); } } }
 .composer textarea { flex: 1; border-radius: 10px; padding-block: .6rem; resize: none; field-sizing: content; max-height: 9rem; }
 
 /* One column: the chat, the cart or the orders, in turn. The message box stays in all three, so

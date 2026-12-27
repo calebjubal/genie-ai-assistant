@@ -4,30 +4,22 @@
  * The browser sends only the new message. The conversation comes from the database, because the
  * decision whether an order may be placed depends on what Genie really showed before.
  */
-import { consumeStream, createUIMessageStreamResponse, toUIMessageStream } from "ai";
+import { consumeStream, createUIMessageStream, createUIMessageStreamResponse, toUIMessageStream } from "ai";
 import { after } from "next/server";
 import { z } from "zod";
-import { vouchFor } from "@/commerce";
-import { runTurn } from "@/genie/agent";
+import { prepareTurn, runTurn } from "@/genie/agent";
+import { fromAnotherSite, loggedIn, refuse } from "@/genie/door";
+import { canSpeak, speakTurn, type Sound } from "@/genie/live";
 import { choices, modelsFor } from "@/genie/models";
-import type { GenieMessage } from "@/genie/types";
-import { callApi, type Caller } from "@/mcp/api";
+import type { AnswerFacts, GenieMessage } from "@/genie/types";
+import { callApi } from "@/mcp/api";
 
 export const maxDuration = 120;
 
-const SESSION = "twiggy_session";
-const Body = z.object({ conversation_id: z.uuid(), text: z.string().trim().min(1).max(1000), provider: z.string().max(20).optional() });
+const Body = z.object({ conversation_id: z.uuid(), text: z.string().trim().min(1).max(1000), provider: z.string().max(20).optional(), spoken: z.boolean().optional() });
 const STATUS: Record<string, number> = { UNAUTHORIZED: 401, RATE_LIMITED: 429, INVALID_INPUT: 422 };
 
-const refuse = (status: number, code: string, message: string) =>
-  Response.json({ error: { code, message } }, { status, headers: { "cache-control": "no-store" } });
-
-function loggedIn(request: Request): Caller | null {
-  const session = /(?:^|;\s*)twiggy_session=([\w-]+)/.exec(request.headers.get("cookie") ?? "")?.[1];
-  if (!session) return null;
-  // Only our own cookie is passed on. The channel makes the audit log say "genie".
-  return { headers: { cookie: `${SESSION}=${session}`, ...vouchFor(request), "x-twiggy-channel": "genie" } };
-}
+const NOT_ANSWERING = "Genie's model is not answering right now. Nothing was ordered without your yes. Try again in a minute, or pick another model.";
 
 /** Which models can answer, for the menu in the chat. */
 export function GET(): Response {
@@ -35,15 +27,12 @@ export function GET(): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  // Why (M1): browsers attach the login cookie to requests that other sites start.
-  const origin = request.headers.get("origin");
-  const host = request.headers.get("host");
-  if (origin && origin !== `https://${host}` && origin !== `http://${host}`) return refuse(403, "UNAUTHORIZED", "This request came from another site.");
+  if (fromAnotherSite(request)) return refuse(403, "UNAUTHORIZED", "This request came from another site.");
   const caller = loggedIn(request);
   if (!caller) return refuse(401, "UNAUTHORIZED", "Log in to talk to Genie.");
   const body = Body.safeParse(await request.json().catch(() => null));
   if (!body.success) return refuse(422, "INVALID_INPUT", "Send a message of up to 1,000 characters.");
-  const { conversation_id, text, provider } = body.data;
+  const { conversation_id, text, provider, spoken } = body.data;
   const models = modelsFor(provider);
   if (models.length === 0) return refuse(503, "NO_MODEL", "Genie has no LLM key yet. Add one to web/.env, as described in the README.");
 
@@ -53,21 +42,42 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const history = saved.data.history as GenieMessage[];
-    const { result, facts, model, close } = await runTurn({ caller, history, text, models });
-    let toolCalls = 0;
-    const stream = toUIMessageStream<never, GenieMessage>({
-      stream: result.stream as never,
-      sendReasoning: false,
-      onError: () => "Genie's model is not answering right now. Nothing was ordered without your yes. Try again in a minute, or pick another model.",
-      messageMetadata: ({ part }) => {
-        if (part.type === "tool-call") toolCalls += 1;
-        return part.type === "finish" ? facts(part.totalUsage, toolCalls) : undefined;
+    const turn = { caller, history, text, models, spoken };
+    const prepared = await prepareTurn(turn);
+    let answeredBy = "";
+    const stream = createUIMessageStream<GenieMessage & { parts: { type: "data-voice"; data: Sound }[] }>({
+      execute: async ({ writer }) => {
+        if (spoken && canSpeak(provider)) {
+          let begun = false;
+          try {
+            await speakTurn({ history, text, turn: prepared, write: (chunk) => { begun = true; writer.write(chunk as never); } });
+            answeredBy = "google/live";
+            return;
+          } catch (error) {
+            console.warn("Genie's voice failed:", error instanceof Error ? error.message : error);
+            // Once a tool has run, starting over could add a dish twice.
+            if (begun) throw error;
+          }
+        }
+        const { result, facts, model } = await runTurn(turn, prepared);
+        let toolCalls = 0;
+        writer.merge(toUIMessageStream<never, GenieMessage>({
+          stream: result.stream as never,
+          sendReasoning: false,
+          onError: () => NOT_ANSWERING,
+          messageMetadata: ({ part }) => {
+            if (part.type === "tool-call") toolCalls += 1;
+            answeredBy = model();
+            return part.type === "finish" ? facts(part.totalUsage, toolCalls) : undefined;
+          },
+        }) as never);
       },
+      onError: () => NOT_ANSWERING,
       // The response ends only after this, so a quick "yes" always finds the preview it answers.
       onEnd: async ({ responseMessage }) => {
-        await close();
+        await prepared.close();
         if (responseMessage.parts.length === 0) return;
-        const reply = { conversation_id, model: model(), parts: responseMessage.parts };
+        const reply = { conversation_id, model: (responseMessage.metadata as AnswerFacts | undefined)?.model ?? answeredBy, parts: responseMessage.parts };
         const kept = await callApi(caller, { method: "POST", path: "/api/chat/replies", body: reply });
         if (!kept.ok) console.error("Genie's reply was not saved:", kept.error.message);
       },

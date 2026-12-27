@@ -11,6 +11,8 @@ router = APIRouter(prefix="/chat", tags=["Chat"], responses=SIGNED_IN_ERRORS)
 
 # Why: every message costs model calls, and the demo accounts are public.
 MESSAGES_PER_MINUTE = 20
+# Why: the speech service takes few recordings a day, and they are shared by everybody.
+RECORDINGS_PER_MINUTE = 10
 
 
 @router.get("")
@@ -24,6 +26,13 @@ def add_message(message: ChatInput, ctx: ChatUser) -> ChatTurn:
     """Saves the user's message and returns the ones before it. Allergies in the text apply to the cart from here on."""
     limit_or_refuse(ctx.sessions, f"chat:{ctx.user_id}", MESSAGES_PER_MINUTE)
     return save_message(ctx, message)
+
+
+@router.post("/recordings", responses=LIMIT_ERRORS)
+def count_recording(ctx: ChatUser) -> Done:
+    """Asked before a spoken message is written down (bonus: voice). The recording itself never comes here."""
+    limit_or_refuse(ctx.sessions, f"voice:{ctx.user_id}", RECORDINGS_PER_MINUTE)
+    return Done()
 
 
 @router.post("/replies")
