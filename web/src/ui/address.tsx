@@ -10,6 +10,7 @@
  * without a map key, and by typing alone.
  */
 import { useState } from "react";
+import { Picker } from "./picker";
 import type { AddressParts, Point, Profile } from "@/genie/types";
 import { Field } from "./field";
 import { hasMapKey, PinPicker, searchPlaces, type Found, type Spot } from "./map";
@@ -21,6 +22,7 @@ export const CENTRES: Record<string, Point> = {
   Hyderabad: { lat: 17.389, lng: 78.48 }, Chennai: { lat: 13.069, lng: 80.275 }, Pune: { lat: 18.512, lng: 73.874 },
 };
 export const CITIES = Object.keys(CENTRES);
+export const CITY_CHOICES = CITIES.map((city) => ({ value: city, words: city }));
 /** A little less than the API allows, because the two measure distance slightly differently. */
 const REACH = 39_500;
 /** Laptops often guess from the network and are kilometres off. Such a guess may show an area, but not set a home. */
@@ -146,7 +148,7 @@ export function AddressFields({ profile, start }: { profile?: Profile; start?: {
 
   return (
     <>
-      <Field label="City"><select name="city" value={city} onChange={(event) => { changeCity(event.target.value); closeMap(false); }}>{CITIES.map((name) => <option key={name}>{name}</option>)}</select></Field>
+      <Field label="City"><Picker name="city" choices={CITY_CHOICES} value={city} onChoose={(name) => { changeCity(name); closeMap(false); }} /></Field>
       <div className="locate">
         <button type="button" onClick={locate} disabled={busy}><Target />Use my current location</button>
         {!noMap && !spot && <button type="button" onClick={openMap}>{pin || pinned ? "Move the pin" : "Search or use the map"}</button>}

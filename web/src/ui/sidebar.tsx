@@ -8,7 +8,6 @@ import type { Profile } from "@/genie/types";
 
 export type View = "chat" | "cart" | "orders";
 export type Shape = "peek" | "rail" | "bar";
-export type Model = { provider: string; label: string };
 
 /** Follows a media query. The page is only drawn in the browser, so there is always a window. */
 export function useMedia(query: string): boolean {
@@ -41,6 +40,7 @@ const DRAWINGS = {
   orders: "M6 3.500h12v17l-2-1.500-2 1.500-2-1.500-2 1.500-2-1.500-2 1.500zM9 8h6M9 11.500h6M9 15h3",
   connect: "M9 4v4M15 4v4M7 8h10v3a5 5 0 0 1-10 0zM12 16v4",
   model: "M12 3.500c.8 5 2.700 7 8 8.500-5.300 1.500-7.200 3.500-8 8.500-.8-5-2.700-7-8-8.500 5.300-1.500 7.200-3.500 8-8.500z",
+  place: "M12 21c4.500-4.700 6.700-8.200 6.700-11.200a6.700 6.700 0 0 0-13.400 0C5.300 12.800 7.500 16.300 12 21zM12 12.300a2.400 2.400 0 1 0 0-4.800 2.400 2.400 0 0 0 0 4.800z",
   profile: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c.7-4 3.500-6 7.500-6s6.800 2 7.500 6",
   logout: "M14 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7M10.500 12H20M16.500 8.500 20 12l-3.500 3.500",
 };
@@ -59,21 +59,12 @@ type Props = {
   onProfile: () => void;
   onConnect: () => void;
   onLogOut: () => void;
-  models: Model[];
-  provider?: string;
-  onProvider: (provider: string) => void;
 };
 
-export function Sidebar({ shape, narrow, view, onView, inCart, arriving, profile, onProfile, onConnect, onLogOut, models, provider, onProvider }: Props) {
+export function Sidebar({ shape, narrow, view, onView, inCart, arriving, profile, onProfile, onConnect, onLogOut }: Props) {
   const place = (to: View, words: string, badge?: ReactNode) => (
     <li><button aria-current={(narrow ? view : view === "orders" ? "orders" : "cart") === to || undefined} onClick={() => onView(to)}><Icon name={to} /><span>{words}</span>{badge}</button></li>
   );
-  const picker = (
-    <select aria-label="Model that answers" value={provider ?? models[0]?.provider} onChange={(event) => onProvider(event.target.value)}>
-      {models.map((model) => <option key={model.provider} value={model.provider}>{model.label}</option>)}
-    </select>
-  );
-  const chosen = models.find((model) => model.provider === provider) ?? models[0];
   const phone = shape === "bar";
   return (
     <nav className="side" aria-label="Main">
@@ -81,9 +72,9 @@ export function Sidebar({ shape, narrow, view, onView, inCart, arriving, profile
         {narrow && place("chat", "Chat")}
         {place("cart", "Cart", inCart > 0 && <b className="count">{inCart}<span className="unseen"> in it</span></b>)}
         {place("orders", "Orders", arriving !== null && <b className="count">{arriving}<span aria-hidden>m</span><span className="unseen"> minutes left</span></b>)}
-        {phone && !profile.is_guest && <li><button popoverTarget="account"><Icon name="profile" /><span>Profile</span></button></li>}
+        {phone && <li>{profile.is_guest ? <button onClick={onProfile}><Icon name="profile" /><span>Anonymous</span></button> : <button popoverTarget="account"><Icon name="profile" /><span>Profile</span></button>}</li>}
       </ul>
-      {/* A visitor has no profile, no assistants and nothing to log out of. "Log in" is at the top of the page. */}
+      {/* A visitor is anonymous, with the default settings. They have no assistants and nothing to log out of, and "Log in" is at the top of the page. */}
       {phone ? !profile.is_guest && (
         // A native popover: Escape and a tap outside close it, with no code of ours. The entries only hide
         // it: opening a dialog already closes it, and a toggle would open it again on top.
@@ -91,15 +82,12 @@ export function Sidebar({ shape, narrow, view, onView, inCart, arriving, profile
           <p><b>{profile.name}</b><span className="quiet">{profile.address}</span></p>
           <button popoverTarget="account" popoverTargetAction="hide" onClick={onProfile}><Icon name="profile" />Edit profile</button>
           <button popoverTarget="account" popoverTargetAction="hide" onClick={onConnect}><Icon name="connect" />Connect an assistant</button>
-          {models.length > 1 && <label><Icon name="model" /><span>Model</span>{picker}</label>}
           <button popoverTarget="account" popoverTargetAction="hide" onClick={onLogOut}><Icon name="logout" />Log out</button>
         </div>
       ) : (
         <ul className="own">
           {!profile.is_guest && <li><button onClick={onConnect}><Icon name="connect" /><span>{shape === "peek" ? "Connect an assistant" : "Assistants"}</span></button></li>}
-          {/* The real menu lies unseen over the row, so it works like any other menu. */}
-          {models.length > 1 && <li><label title={chosen?.label}><Icon name="model" /><span>Model{shape === "peek" && <small>{chosen?.label}</small>}</span>{picker}</label></li>}
-          {!profile.is_guest && <li><button onClick={onProfile}><Icon name="profile" /><span>Profile{shape === "peek" && <small>{profile.name}, {profile.city}</small>}</span></button></li>}
+          <li><button onClick={onProfile}><Icon name="profile" /><span>{profile.is_guest ? "Anonymous" : "Profile"}{shape === "peek" && <small>{profile.is_guest ? "Settings for this visit" : `${profile.name}, ${profile.city}`}</small>}</span></button></li>
           {!profile.is_guest && <li><button onClick={onLogOut}><Icon name="logout" /><span>Log out</span></button></li>}
         </ul>
       )}

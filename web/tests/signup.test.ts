@@ -46,7 +46,7 @@ describe("the form under Genie's answer", () => {
   it("is filled in, except for the password, and assumes no diet", () => {
     const html = renderToStaticMarkup(createElement(SignUp, { start: { name: "Asha", email: "asha@example.com", city: "Pune", flat: "4B", area: "FC Road", allergens: ["peanut"] }, onDone: () => {}, onLogIn: () => {} }));
     for (const value of ["Asha", "asha@example.com", "4B", "FC Road"]) expect(html).toContain(`value="${value}"`);
-    expect(html).toMatch(/<option selected="">Pune/);
+    expect(html).toMatch(/<option value="Pune" selected="">/);
     expect(html).toMatch(/<input[^>]*checked=""[^>]*value="peanut"/);
     expect(html.match(/<input[^>]*name="password"[^>]*>/)![0]).not.toContain("value=");
     for (const [radio] of html.matchAll(/<input[^>]*type="radio"[^>]*>/g)) {
@@ -73,12 +73,12 @@ test("Genie knows that a visitor's diet is unknown, and only then", () => {
   expect(account).not.toContain("visitor");
 });
 
-test.each(["peek", "rail", "bar"] as const)("a visitor's sidebar (%s) has no profile to open and nothing to log out of", (shape) => {
+test.each(["peek", "rail", "bar"] as const)("a visitor's sidebar (%s) is anonymous, with nothing to log out of", (shape) => {
   const nothing = () => {};
   const html = renderToStaticMarkup(createElement(Sidebar, {
-    shape, narrow: shape === "bar", view: "chat", inCart: 1, arriving: null, profile: { is_guest: true, name: "Guest", city: "Pune" } as Profile, models: [],
-    onView: nothing, onProfile: nothing, onConnect: nothing, onLogOut: nothing, onProvider: nothing,
+    shape, narrow: shape === "bar", view: "chat", inCart: 1, arriving: null, profile: { is_guest: true, name: "Guest", city: "Pune" } as Profile,
+    onView: nothing, onProfile: nothing, onConnect: nothing, onLogOut: nothing,
   }));
   for (const word of ["Profile", "Log out", "ssistant"]) expect(html).not.toContain(word);
-  for (const word of ["Cart", "Orders"]) expect(html).toContain(word);
+  for (const word of ["Cart", "Orders", "Anonymous"]) expect(html).toContain(word);
 });

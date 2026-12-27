@@ -9,15 +9,15 @@ const nothing = () => {};
 const profile = { name: "Asha", city: "Bengaluru", address: "12 MG Road" } as Profile;
 const draw = (shape: Shape, narrow: boolean, view: View = "chat") =>
   renderToStaticMarkup(createElement(Sidebar, {
-    shape, narrow, view, inCart: 2, arriving: 12, profile, models: [{ provider: "a", label: "A" }, { provider: "b", label: "B" }],
-    onView: nothing, onProfile: nothing, onConnect: nothing, onLogOut: nothing, onProvider: nothing,
+    shape, narrow, view, inCart: 2, arriving: 12, profile,
+    onView: nothing, onProfile: nothing, onConnect: nothing, onLogOut: nothing,
   }));
 const chosen = (html: string) => [...html.matchAll(/aria-current="true"[^>]*>.*?<span>(\w+)/g)].map((match) => match[1]);
 
 describe("the sidebar", () => {
   test.each([["peek", false], ["rail", false], ["rail", true], ["bar", true]] as const)("as %s (narrow: %s) has every place, the profile and the way out, in words", (shape, narrow) => {
     const html = draw(shape, narrow).replace(/<[^>]+>/g, "|");
-    for (const words of ["Cart", "Orders", "Profile", "Log out", "Model"]) expect(html).toContain(words);
+    for (const words of ["Cart", "Orders", "Profile", "Log out"]) expect(html).toContain(words);
     expect(html).toMatch(/\|(Connect an assistant|Assistants)\|/);
     expect(html.includes("|Chat|")).toBe(narrow);
   });
