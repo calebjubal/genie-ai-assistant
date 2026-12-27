@@ -170,11 +170,14 @@ export function Chat({ conversationId, saved, provider, order, cart, tools, name
 
   const results = messages.flatMap(toolCalls).filter((call) => call.output).length;
   const seen = useRef(results);
+  const finished = useRef(messages.length);
   useEffect(() => {
-    if (seen.current === results) return;
+    // Also after an answer without a tool: "I am allergic to peanuts" changes what the page has to show.
+    if (seen.current === results && (busy || finished.current === messages.length)) return;
     seen.current = results;
+    if (!busy) finished.current = messages.length;
     onToolResult();
-  }, [results, onToolResult]);
+  }, [results, busy, messages.length, onToolResult]);
   useEffect(() => {
     // Zero is the very end here, see ".talk" in the style sheet. From there the browser follows a growing answer.
     if (box.current) box.current.scrollTop = 0;

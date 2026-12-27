@@ -100,6 +100,8 @@ function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProf
 
   // Nobody has asked a visitor for a diet, and the API then excludes nothing. That is not "Non-veg".
   const diet = profile.is_guest && profile.diet === "nonveg" ? undefined : profile.diet;
+  // An allergy told in the chat counts at once, and the cart knows it. "Default settings" beside it would be wrong (M5).
+  const avoids = cart?.avoiding_allergens ?? profile.allergens;
   // What a visitor says about their diet is saved from the chat, so it has to be read again.
   const onToolResult = () => { refresh(); if (profile.is_guest) void reloadProfile(); };
   const onAccount = async () => { await reloadProfile(); refresh(); };
@@ -129,13 +131,13 @@ function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProf
       />
       <ul className={profile.is_guest ? "rules visitor" : "rules"} aria-label="What Genie keeps to">
         {profile.is_guest ? <li className="me"><button onClick={() => setEditing(true)}><Icon name="profile" />Anonymous</button></li> : <li>{profile.city}</li>}
-        {profile.is_guest && !diet && !profile.allergens.length && !profile.budget && <li className="defaults">Default settings</li>}
+        {profile.is_guest && !diet && !avoids.length && !profile.budget && <li className="defaults">Default settings</li>}
         {diet && <li>{dietWords(diet)}</li>}
-        {profile.allergens.map((allergen) => <li key={allergen}>no {allergen.replaceAll("_", " ")}</li>)}
+        {avoids.map((allergen) => <li key={allergen}>no {allergen.replaceAll("_", " ")}</li>)}
         {profile.budget && <li>{rupees(profile.budget)} budget</li>}
         {profile.is_guest && <li className="log-in"><Link href="/login" className="button">Log in</Link></li>}
       </ul>
-      {editing && <Settings profile={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setSaved(true); void onAccount(); }} />}
+      {editing && <Settings profile={profile.is_guest ? { ...profile, allergens: avoids } : profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setSaved(true); void onAccount(); }} />}
       {/* Always there, because a screen reader only notices a change inside it. */}
       <p className="saved" role="status">{saved && <span>✓ Saved. Genie keeps to it from now on.</span>}</p>
       {connecting && <ConnectDialog onClose={() => setConnecting(false)} />}

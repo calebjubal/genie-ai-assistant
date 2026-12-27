@@ -21,6 +21,7 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - **"Record intact" at the top of the chat.** It said that nobody had changed the audit log, which means nothing to somebody who is hungry. The log itself is still written and checked, and `GET /api/audit` shows it.
 
 ### Fixed
+- **An allergy told in the chat shows at the top (M5).** The cart and every search kept to it already, but the header listed only the profile.
 - **Genie no longer waits for a model that has no quota left (M4).** Google allows 20 free requests a day for `gemini-3.8-flash`, and the live site used them up. Genie asked again every five minutes, and one message waited ten seconds for nothing. It now rests a model for as long as the provider says, and the two lite models that passed the evals answer first.
 - **An empty search speaks for Twiggy only (M2, M3).** It said "No restaurant in Bengaluru offers this", and Claude Desktop passed that on about chicken biryani. It is now "No restaurant on Twiggy in Bengaluru has this on its menu", and every assistant is told to say it that way.
 - **Assistants know that an order is accepted by itself (M3).** Claude Desktop told the user to check whether the restaurant accepts.
