@@ -3,6 +3,7 @@
  *
  * Three ways, all with the page still working if one is missing: the sound that Gemini Live sends with
  * its answer, a few recorded sentences in the same voice, and the browser's own voice for everything else.
+ * On LiveKit the agent says that last part, again in the same voice (room.ts).
  */
 import { experimental_decodeRealtimeAudio as decode } from "ai";
 import { sentences } from "@/genie/spoken";
@@ -22,6 +23,9 @@ export const LINES = {
   near: "Your rider is almost there.",
   arrived: "Your order has reached your location. Enjoy your meal!",
 };
+
+/** The page plays these itself, also on LiveKit: they start at once and cost nothing. */
+export const isRecorded = (text: string) => Object.values(LINES).includes(text);
 
 /** Chrome falls silent in the middle of a long text, and pauses for a second after each piece. So: a few pieces, none of them long. */
 export function pieces(text: string, longest = 160): string[] {
@@ -51,9 +55,17 @@ let speaker: AudioContext | undefined;
 const playing = new Set<AudioBufferSourceNode>();
 let endsAt = 0;
 let quiet: (() => void)[] = [];
+let held = false;
+
+/** Stops in the middle of a word when somebody speaks, and goes on there if it was nothing. */
+export function hold(on: boolean) {
+  held = on;
+  if (speaker) void (on ? speaker.suspend() : speaker.resume());
+}
 
 export function hush() {
   turn += 1;
+  hold(false);
   globalThis.speechSynthesis?.cancel();
   for (const piece of playing) { piece.onended = null; piece.stop(); }
   playing.clear();
@@ -77,7 +89,7 @@ function play(sound: AudioBuffer) {
     if (playing.size === 0) quiet.splice(0).forEach((done) => done());
   };
 }
-const ready = () => { speaker ??= new AudioContext(); void speaker.resume(); return speaker; };
+const ready = () => { speaker ??= new AudioContext(); if (!held) void speaker.resume(); return speaker; };
 
 /** One piece of Genie's answer, as it comes from Gemini Live: 24,000 samples a second. */
 export function playPiece(base64: string) {
