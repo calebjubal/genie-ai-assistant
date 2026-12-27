@@ -265,7 +265,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 | G1 | Streaming replies with a readable tool trace | Done and deployed | `genie-route.test.ts` |
 | G2 | "Your usual" from past orders, also "my usual from Dosa Co 25" | Done and deployed. Checked with a real model | `genie.test.ts`, evals `usual` and `usual-from-place` |
 | G3 | Live order tracking in the chat | Done and deployed. The page was checked by hand | `test_http.py` for the stream |
-| G3 | Simulated rider on a map that follows and zooms in, with an optional home pin | Done and deployed. The live site has no maps key, so it shows our own sketch of the ride. The Google map, traffic, address search and pin were checked by hand on a computer with a free Demo Key | `test_trip.py`, `trip.test.ts`, `camera.test.ts` |
+| G3 | Simulated rider on a map that follows and zooms in, with an optional home pin | Done and deployed. The live site has a Google Maps key. If Google refuses it, our own sketch of the ride takes over. The Google map, traffic, address search and pin were checked by hand on a computer with a free Demo Key | `test_trip.py`, `trip.test.ts`, `camera.test.ts` |
 
 ### Bonus
 
