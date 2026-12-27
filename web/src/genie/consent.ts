@@ -32,25 +32,49 @@ export function shownConfirmation(history: GenieMessage[]): string | null {
   return shown;
 }
 
-const YES =
-  /(?<![\p{L}\p{M}])(yes+|yep|yeah|yup|ya|ok|okay|sure|confirm|confirmed|go ahead|place it|place the order|order it|do it|proceed|sounds good|looks good|perfect|haa*n?|ji|theek hai|thik hai|kar do|kardo|हाँ|हां|जी|ठीक है)(?![\p{L}\p{M}])|👍|✅/u;
+/**
+ * Finds any of the listed words or phrases, but never as a part of a longer word.
+ * Why not \b: it knows only Latin letters, and speech is written down in Hindi letters too.
+ */
+const anyOf = ({ raw }: TemplateStringsArray) => {
+  const words = raw[0]!.trim().split(/\s*,\s*/);
+  return new RegExp(`(?<![\\p{L}\\p{M}])(${words.join("|")})(?![\\p{L}\\p{M}])`, "u");
+};
+
+/** Without the dot below a Hindi letter, which is written in two ways: "जोड़" and "जोड" are the same word. */
+export const undotted = (text: string) => text.normalize("NFD").replaceAll("\u093c", "");
+
+const YES_WORDS = anyOf`
+  yes+, yep, yeah, yup, ya, ok, okay, sure, confirm, confirmed, go ahead, place it, place the order, order it, do it,
+  proceed, sounds good, looks good, perfect,
+  haa*n?, ji, theek hai, thik hai, kar do, kardo,
+  हाँ, हां, जी, ठीक है
+`;
+const saysYes = (said: string) => YES_WORDS.test(said) || /👍|✅/u.test(said);
+
 // Anything that adds a condition, a change or a doubt. "Yes, but make it two" is not a yes to this preview.
-const NOT_JUST_YES =
-  /(?<![\p{L}\p{M}])(no|not|don'?t|never|wait|stop|cancel|later|hold|but|except|instead|change|swap|replace|remove|add|extra|more|less|make|also|without|if|after|before|first|what|which|why|how|when|who|is|does|can|one|two|three|nahi+n?|mat|ruko|lekin|नहीं|मत|रुको|लेकिन)(?![\p{L}\p{M}])|[?\d]|n't/u;
+const CHANGES_OR_DOUBTS = anyOf`
+  no, not, don'?t, never, wait, stop, cancel, later, hold, but, except, instead, change, swap, replace, remove, add,
+  extra, more, less, make, also, without, if, after, before, first, what, which, why, how, when, who, is, does, can,
+  one, two, three,
+  nahi+n?, mat, ruko, lekin,
+  नहीं, मत, रुको, लेकिन
+`;
 // The same in Hindi, in both scripts, because LiveKit writes either. "Haan, do kar do" is "yes, make it two",
-// and the "do" of "kar do" is no number. Written without the dot below a letter, which is taken away first.
-const NOT_JUST_HAAN =
-  /(?<![\p{L}\p{M}])(aur|ek|do(?=\s+kar)|teen|char|bina|badal|hata|daal|jod|pehle|baad|agar|magar|kya|kitn[aei]|kab|zyada|kam|wal[aei]|bhi|और|एक|दो(?=\s+कर)|तीन|चार|बिना|बदल|हटा|डाल|जोड|पहले|बाद|अगर|मगर|क्या|कितना|कितने|कितनी|कब|ज्यादा|कम|वाला|वाली|वाले|भी)(?![\p{L}\p{M}])/u;
+// and the "do" of "kar do" is no number. The words are compared without the dot below a letter.
+const HINDI_CHANGES_OR_DOUBTS = anyOf`
+  aur, ek, do(?=\s+kar), teen, char, bina, badal, hata, daal, jod, pehle, baad, agar, magar, kya, kitn[aei], kab,
+  zyada, kam, wal[aei], bhi,
+  और, एक, दो(?=\s+कर), तीन, चार, बिना, बदल, हटा, डाल, जोड, पहले, बाद, अगर, मगर, क्या, कितना, कितने, कितनी, कब,
+  ज्यादा, कम, वाला, वाली, वाले, भी
+`;
 
 /** True only for a plain yes. When in doubt it is false, and Genie asks again. */
 export function isPlainYes(text: string): boolean {
   const said = text.toLowerCase().replaceAll("’", "'").trim();
-  return (
-    said.length <= 80 &&
-    YES.test(said) &&
-    !NOT_JUST_YES.test(said) &&
-    !NOT_JUST_HAAN.test(said.normalize("NFD").replaceAll("\u093c", ""))
-  );
+  const addsSomething =
+    CHANGES_OR_DOUBTS.test(said) || /[?\d]|n't/.test(said) || HINDI_CHANGES_OR_DOUBTS.test(undotted(said));
+  return said.length <= 80 && saysYes(said) && !addsSomething;
 }
 
 export function allowedConfirmation(history: GenieMessage[], text: string): string | null {
@@ -62,9 +86,10 @@ const NEW_CART =
   /\b(new|fresh|naya) cart\b|\b(replace|empty|clear|drop|forget) (the |my |this |that )?(old |current )?cart\b|\bstart over\b/;
 const NO_NEW_CART = /\bno (new|fresh|naya) cart\b|\b(don'?t|do not|never|not) (\w+ ){0,4}(cart|over)\b/;
 const SWITCHES = /\b(new|other) (one|place|restaurant)\b|\bswitch\b|\breplace (it|them)\b|\bstart (a )?(new|fresh)\b/;
-const ASKS =
-  /(?<![\p{L}\p{M}])(what|how|why|when|where|which|who|kitn[aei]|kya|kab|kaise|kyu+n?)(?![\p{L}\p{M}])|^(is|are|does|did|will|would|has|have|should)\b/u;
-const KEEPS_IT = /(?<![\p{L}\p{M}])(no|nope|not|don'?t|never|keep|cancel|wait|nahi+n?|mat|नहीं|मत)(?![\p{L}\p{M}])/u;
+const QUESTION_WORDS = anyOf`what, how, why, when, where, which, who, kitn[aei], kya, kab, kaise, kyu+n?`;
+const asksSomething = (said: string) =>
+  QUESTION_WORDS.test(said) || /^(is|are|does|did|will|would|has|have|should)\b/.test(said);
+const KEEPS_IT = anyOf`no, nope, not, don'?t, never, keep, cancel, wait, nahi+n?, mat, नहीं, मत`;
 export const startNewCart = (restaurant: string) => `Start a new cart with ${restaurant}.`;
 export const keepCart = (restaurant: string) => `Keep my cart from ${restaurant}.`;
 
@@ -97,7 +122,7 @@ export function openCartChoice(history: GenieMessage[]): { from: string; to: str
 export function mayReplaceCart(history: GenieMessage[], text: string): boolean {
   const said = text.toLowerCase().replaceAll("’", "'");
   const last = history.at(-1);
-  if (ASKS.test(said) || NO_NEW_CART.test(said)) return false;
+  if (asksSomething(said) || NO_NEW_CART.test(said)) return false;
   if (NEW_CART.test(said)) return true;
   if (said.includes("?") || KEEPS_IT.test(said)) return false;
   // Models also ask in their own words, without trying first. A yes to that counts as well.
@@ -106,17 +131,19 @@ export function mayReplaceCart(history: GenieMessage[], text: string): boolean {
     /\b(new|naya|fresh|replac\w*) (your |the |my )?(current |existing )?cart\b[^?]*\?/i.test(textOf(last));
   const choice = openCartChoice(history);
   return (
-    ((askedInWords || choice !== null) && (YES.test(said) || SWITCHES.test(said))) ||
+    ((askedInWords || choice !== null) && (saysYes(said) || SWITCHES.test(said))) ||
     (choice !== null && names(said, choice))
   );
 }
 
+/** Words that are left when somebody is hungry and says nothing else. */
 const SAYS_NOTHING = new Set(
-  (
-    "i i'm im am we me us you can could would will want wanna need like feel feeling order get give bring find show some something anything thing stuff nice good great tasty yummy delicious best " +
-    "food meal eat eating hungry starving to for of a an the and please hi hey hello genie now today here my is so very really " +
-    "kuch kuchh accha acha achha achcha badhiya mast khana khane khila khilao do de dedo mangwa mangao chahiye mujhe hai bhai yaar bhook lagi ko ka"
-  ).split(" "),
+  `i i'm im am we me us you can could would will want wanna need like feel feeling order get give bring find show some
+  something anything thing stuff nice good great tasty yummy delicious best food meal eat eating hungry starving to
+  for of a an the and please hi hey hello genie now today here my is so very really kuch kuchh accha acha achha
+  achcha badhiya mast khana khane khila khilao do de dedo mangwa mangao chahiye mujhe hai bhai yaar bhook lagi ko ka`.split(
+    /\s+/,
+  ),
 );
 
 /**
