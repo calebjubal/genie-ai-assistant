@@ -216,6 +216,8 @@ How a turn works, when Genie asks and when it acts, its tools, limits and models
 | One kind of menu, drawn by us: a list with a leaf beside the chosen line | It is still a real `<select>`, so the keyboard, screen readers and forms work without code of ours. Chrome, Edge and Safari 27 show our list (`appearance: base-select`). Firefox opens its own, with the same words |
 | A visitor is "Anonymous", with default settings: any food, no allergies, no budget | They can see and change what Genie goes by before anybody asks for a name. "Anything" is not written as "Non-veg", because nobody chose a diet |
 | "Talk" in the message box. A strip in it shows what the microphone is doing: listening, hearing you, or Genie speaking | Nobody has to guess whether it is on. Five twigs sway, green for the user and brown for Genie |
+| The conversation ends only with "Stop" | A form, a click, a typed message, a new chat or a long silence only make it wait. Somebody who talks has their hands full, and would not notice that nobody listens any more |
+| While the voice is on, Genie tells each new stage of an order, and after an order it asks whether there is anything else | Nobody has to look at the map. If several stages passed while somebody was speaking, only the newest is told |
 | "Try again" after a failure | Repeating "add a dosa" could add a second one. If some steps already ran, it asks Genie to go on instead |
 | A visible "Disconnect all", in the window that connects assistants | Calls `DELETE /api/tokens`, which cuts off every outside assistant |
 | Timeline with a "now" marker | Live order tracking (G3). On a phone, a bar above the message box shows the status and leads to the map |

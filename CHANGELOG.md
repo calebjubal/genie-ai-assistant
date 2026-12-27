@@ -9,8 +9,11 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 ### Added
 - **Voice ordering (bonus).** Press "Talk" and speak, also in Hinglish. Genie answers with a natural voice and listens again: Gemini 4 Live thinks, uses the tools and speaks in one model. Code makes sure that the order summary is said in full, and that "added" was really added. Without that model, the written Genie answers and the browser reads. A spoken yes has the same rules as a typed one, and is withdrawn if anything after it was not understood. The peanut allergy is now also found in the spellings speech recognition uses, such as "mungfali".
 - **How to connect Claude Desktop (M3).** The README has the settings to copy. Claude Desktop placed an order on the live server with them.
+- **Genie tells how the order is doing (bonus voice, G3).** While you talk with it, it says when the restaurant accepts, when the food is prepared, when a rider comes, when it is on its way, almost there, and at your location.
+- **"Would you like to order anything else?" (M4).** Genie asks after every order, typed or spoken. If the model forgets, the page asks.
 
 ### Changed
+- **A spoken conversation ends only with "Stop".** The microphone went off after 45 seconds without speech, even while somebody was typing, and also in another tab, after one failed recording and with a new chat. Now it waits and goes on. Nothing is recorded while a form is open or another tab is in front.
 - **One message box for the home page and the chat (M4).** The words are on top, and below them where the food goes, which model answers, and one round button: "Talk" while the box is empty, "Send" once there is something in it. The cart, the rider, the microphone and the five seconds before an order lie in the same card.
 - **Menus of our own.** The city and the model are chosen from a list in Twiggy's style, with a leaf beside the chosen line. The model has a readable name, and its menu moved from the sidebar to the message box. Firefox still opens its own list.
 - **A visitor is anonymous, with default settings (M1).** Any food, no allergies, no budget. Press "Anonymous" to see and change them without an account.
