@@ -2,7 +2,12 @@
 import { createGoogle } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
 import { APICallError } from "ai";
-import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4StreamPart, LanguageModelV4StreamResult } from "@ai-sdk/provider";
+import type {
+  LanguageModelV4,
+  LanguageModelV4CallOptions,
+  LanguageModelV4StreamPart,
+  LanguageModelV4StreamResult,
+} from "@ai-sdk/provider";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 
 const PROVIDERS = {
@@ -23,11 +28,22 @@ const PROVIDERS = {
   },
 };
 type ProviderName = keyof typeof PROVIDERS;
-/** `ready` is waited for before each request, outside the model's own time limit. The evals keep to a free quota with it. */
+/**
+ * `ready` is waited for before each request, outside the model's own time limit. The evals keep to a free quota with
+ * it.
+ */
 export type NamedModel = { name: string; model: LanguageModelV4; ready?: () => Promise<void> };
 const isProvider = (name: string): name is ProviderName => Object.hasOwn(PROVIDERS, name);
-/** Why several models for one provider: a new model is often overloaded while its neighbours are not, and one key covers all. */
-const modelIds = (name: ProviderName) => PROVIDERS[name].model().split(",").map((id) => id.trim()).filter(Boolean);
+/**
+ * Why several models for one provider: a new model is often overloaded while its neighbours are not, and one key covers
+ * all.
+ */
+const modelIds = (name: ProviderName) =>
+  PROVIDERS[name]
+    .model()
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
 const label = (name: ProviderName, id = modelIds(name)[0]) => `${name}/${id}`;
 
 function order(): ProviderName[] {
@@ -68,7 +84,9 @@ const isResting = ({ name }: NamedModel) => Date.now() < (restsUntil.get(name) ?
 export function restAfter(error: unknown): number {
   if (!APICallError.isInstance(error)) return REST_MS;
   // Groq sends a header, Google a field in the body: "retryDelay": "38325s".
-  const seconds = Number(error.responseHeaders?.["retry-after"] ?? error.responseBody?.match(/"retryDelay":\s*"([\d.]+)s"/)?.[1]);
+  const seconds = Number(
+    error.responseHeaders?.["retry-after"] ?? error.responseBody?.match(/"retryDelay":\s*"([\d.]+)s"/)?.[1],
+  );
   return Math.min(Math.max(seconds * 1000 || 0, REST_MS), LONGEST_REST_MS);
 }
 
@@ -77,7 +95,11 @@ const PATIENCE_MS = { withBackup: 10_000, last: 30_000 };
 const CARRIES_NOTHING = ["stream-start", "response-metadata", "raw", "ping"];
 
 /** Starts an answer and waits until it really begins, because many providers report a full quota only then. */
-async function start(model: LanguageModelV4, options: LanguageModelV4CallOptions, patience: number): Promise<LanguageModelV4StreamResult> {
+async function start(
+  model: LanguageModelV4,
+  options: LanguageModelV4CallOptions,
+  patience: number,
+): Promise<LanguageModelV4StreamResult> {
   const slow = new AbortController();
   const timer = setTimeout(() => slow.abort(new Error("The model did not start to answer in time")), patience);
   try {
@@ -143,7 +165,11 @@ export function modelChain(wanted: NamedModel[]) {
     provider: "genie",
     modelId: "chain",
     supportedUrls: {},
-    doStream: (options) => attempt((next) => start(next, options, current < models.length - 1 ? PATIENCE_MS.withBackup : PATIENCE_MS.last), options.abortSignal),
+    doStream: (options) =>
+      attempt(
+        (next) => start(next, options, current < models.length - 1 ? PATIENCE_MS.withBackup : PATIENCE_MS.last),
+        options.abortSignal,
+      ),
     doGenerate: (options) => attempt((next) => next.doGenerate(options), options.abortSignal),
   };
   return { model, moveOn, answeredBy: () => now().name, switched: () => now() !== wanted[0] };

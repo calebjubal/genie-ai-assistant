@@ -41,19 +41,57 @@ export function Composer({ draft, onDraft, onSend, onTalk, placeholder, above, t
     <div className="write">
       <div className={big ? "composer big" : "composer"}>
         {above}
-        <form onSubmit={(event) => { event.preventDefault(); onSend(); }}>
-          <textarea aria-label="Message to Genie" aria-describedby="write-hint" rows={big ? 2 : 1} maxLength={LONGEST} value={draft} onChange={(event) => onDraft(event.target.value)} onKeyDown={onKeyDown} placeholder={placeholder} />
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSend();
+          }}
+        >
+          <textarea
+            aria-label="Message to Genie"
+            aria-describedby="write-hint"
+            rows={big ? 2 : 1}
+            maxLength={LONGEST}
+            value={draft}
+            onChange={(event) => onDraft(event.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder={placeholder}
+          />
           <div className="tools">
             {tools}
             {/* The keys keep React from turning one button into the other under a finger that is still down. */}
-            {empty && onTalk
-              ? <button key="talk" type="button" className="talk-button" aria-label="Talk to Genie" disabled={disabled} onClick={onTalk}><Microphone /><span>Talk</span></button>
-              : <button key="send" className="primary send" aria-label="Send" title="Send" disabled={disabled || empty}><Arrow /></button>}
+            {empty && onTalk ? (
+              <button
+                key="talk"
+                type="button"
+                className="talk-button"
+                aria-label="Talk to Genie"
+                disabled={disabled}
+                onClick={onTalk}
+              >
+                <Microphone />
+                <span>Talk</span>
+              </button>
+            ) : (
+              <button key="send" className="primary send" aria-label="Send" title="Send" disabled={disabled || empty}>
+                <Arrow />
+              </button>
+            )}
           </div>
         </form>
       </div>
       <p className="hint" id="write-hint">
-        {left <= 100 ? <b>{left} characters left</b> : <>Genie orders only after your yes.<span className="keys"> <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> starts a new line.</span></>}
+        {left <= 100 ? (
+          <b>{left} characters left</b>
+        ) : (
+          <>
+            Genie orders only after your yes.
+            <span className="keys">
+              {" "}
+              <kbd>Enter</kbd> sends, <kbd>Shift</kbd> <kbd>Enter</kbd> starts a new line.
+            </span>
+          </>
+        )}
       </p>
     </div>
   );

@@ -46,13 +46,36 @@ export function App() {
     await loadProfile();
   }
 
-  if (problem) return <main className="notice"><p className="problem" role="alert">{problem}</p><button onClick={loadProfile}>Try again</button></main>;
-  if (profile === "loading") return <main className="notice"><p className="quiet" role="status">Loading…</p></main>;
+  if (problem)
+    return (
+      <main className="notice">
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+        <button onClick={loadProfile}>Try again</button>
+      </main>
+    );
+  if (profile === "loading")
+    return (
+      <main className="notice">
+        <p className="quiet" role="status">
+          Loading…
+        </p>
+      </main>
+    );
   if (!profile) return <Landing onStart={visit} />;
   return <Table profile={profile} reloadProfile={loadProfile} first={first} />;
 }
 
-function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProfile: () => Promise<void>; first: () => Opening | null }) {
+function Table({
+  profile,
+  reloadProfile,
+  first,
+}: {
+  profile: Profile;
+  reloadProfile: () => Promise<void>;
+  first: () => Opening | null;
+}) {
   const [talk, setTalk] = useState<Talk | null>(null);
   const [cart, setCart] = useState<Cart | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -92,71 +115,207 @@ function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProf
     let current = true;
     request<{ conversation_id: string | null; messages: SavedMessage[] }>("/api/chat").then(
       ({ conversation_id: id, messages }) =>
-        current && setTalk(id ? { id, saved: messages.map(({ model, ...message }) => ({ ...message, metadata: model ? { model } : undefined })) } : newTalk()),
+        current &&
+        setTalk(
+          id
+            ? {
+                id,
+                saved: messages.map(({ model, ...message }) => ({
+                  ...message,
+                  metadata: model ? { model } : undefined,
+                })),
+              }
+            : newTalk(),
+        ),
       () => current && setTalk(newTalk()),
     );
-    return () => { current = false; };
+    return () => {
+      current = false;
+    };
   }, []);
 
   // Nobody has asked a visitor for a diet, and the API then excludes nothing. That is not "Non-veg".
   const diet = profile.is_guest && profile.diet === "nonveg" ? undefined : profile.diet;
-  // An allergy told in the chat counts at once, and the cart knows it. "Default settings" beside it would be wrong (M5).
+  // An allergy told in the chat counts at once, and the cart knows it. "Default settings" beside it would be wrong
+  // (M5).
   const avoids = cart?.avoiding_allergens ?? profile.allergens;
   // What a visitor says about their diet is saved from the chat, so it has to be read again.
-  const onToolResult = () => { refresh(); if (profile.is_guest) void reloadProfile(); };
-  const onAccount = async () => { await reloadProfile(); refresh(); };
+  const onToolResult = () => {
+    refresh();
+    if (profile.is_guest) void reloadProfile();
+  };
+  const onAccount = async () => {
+    await reloadProfile();
+    refresh();
+  };
   // On a wide screen the chat stays, and "chat" and "cart" look the same.
   // Somebody who is talking goes on talking in the new chat. Only "Stop" ends that.
   const talking = useRef(false);
-  const onVoice = useCallback((on: boolean) => { talking.current = on; }, []);
+  const onVoice = useCallback((on: boolean) => {
+    talking.current = on;
+  }, []);
   const carried = useRef(false);
   const opening = useCallback(() => {
     const goesOn = carried.current;
     carried.current = false;
     return first() ?? (goesOn ? { text: "", voice: true } : null);
   }, [first]);
-  const startOver = () => { carried.current = talking.current; setTalk(newTalk()); setView("chat"); };
+  const startOver = () => {
+    carried.current = talking.current;
+    setTalk(newTalk());
+    setView("chat");
+  };
   const inCart = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
   const onWay = order && isActive(order) ? order : null;
   const Settings = profile.is_guest ? AnonymousDialog : ProfileDialog;
   // What an answer depends on, beside the words it answers: where the food goes, and which model reads them.
   const tools = (
     <>
-      {profile.is_guest
-        ? <Picker quiet label="Deliver in" icon={<Icon name="place" />} choices={CITY_CHOICES} value={profile.city} onChoose={(city) => void request("/api/profile", "PATCH", { city }).then(onAccount, console.warn)} />
-        : <button type="button" className="place" title={`Deliver to ${profile.address}`} onClick={() => setEditing(true)}><Icon name="place" /><span><span className="unseen">Deliver to </span>{profile.address}</span></button>}
-      {models && models.length > 1 && <Picker quiet label="Model that answers" icon={<Icon name="model" />} choices={modelChoices(models)} value={provider ?? models[0]!.provider} onChoose={setProvider} />}
+      {profile.is_guest ? (
+        <Picker
+          quiet
+          label="Deliver in"
+          icon={<Icon name="place" />}
+          choices={CITY_CHOICES}
+          value={profile.city}
+          onChoose={(city) => void request("/api/profile", "PATCH", { city }).then(onAccount, console.warn)}
+        />
+      ) : (
+        <button
+          type="button"
+          className="place"
+          title={`Deliver to ${profile.address}`}
+          onClick={() => setEditing(true)}
+        >
+          <Icon name="place" />
+          <span>
+            <span className="unseen">Deliver to </span>
+            {profile.address}
+          </span>
+        </button>
+      )}
+      {models && models.length > 1 && (
+        <Picker
+          quiet
+          label="Model that answers"
+          icon={<Icon name="model" />}
+          choices={modelChoices(models)}
+          value={provider ?? models[0]!.provider}
+          onChoose={setProvider}
+        />
+      )}
     </>
   );
   return (
     <div className="page" data-shape={shape} data-view={view}>
       <header>
-        <h1><img src="/map/lamp.svg" alt="" /><span>Twiggy Genie</span></h1>
-        <button className="new-chat" onClick={startOver}><Icon name="new" /><span>New chat</span></button>
+        <h1>
+          <img src="/map/lamp.svg" alt="" />
+          <span>Twiggy Genie</span>
+        </h1>
+        <button className="new-chat" onClick={startOver}>
+          <Icon name="new" />
+          <span>New chat</span>
+        </button>
       </header>
       <Sidebar
-        shape={shape} narrow={narrow} view={view} onView={setView} inCart={inCart} arriving={onWay && onWay.minutes_remaining > 0 ? onWay.minutes_remaining : null}
-        profile={profile} onProfile={() => setEditing(true)} onConnect={() => setConnecting(true)} onLogOut={() => void request("/api/auth/logout", "POST").finally(reloadProfile)}
+        shape={shape}
+        narrow={narrow}
+        view={view}
+        onView={setView}
+        inCart={inCart}
+        arriving={onWay && onWay.minutes_remaining > 0 ? onWay.minutes_remaining : null}
+        profile={profile}
+        onProfile={() => setEditing(true)}
+        onConnect={() => setConnecting(true)}
+        onLogOut={() => void request("/api/auth/logout", "POST").finally(reloadProfile)}
       />
       <ul className={profile.is_guest ? "rules visitor" : "rules"} aria-label="What Genie keeps to">
-        {profile.is_guest ? <li className="me"><button onClick={() => setEditing(true)}><Icon name="profile" />Anonymous</button></li> : <li>{profile.city}</li>}
-        {profile.is_guest && !diet && !avoids.length && !profile.budget && <li className="defaults">Default settings</li>}
+        {profile.is_guest ? (
+          <li className="me">
+            <button onClick={() => setEditing(true)}>
+              <Icon name="profile" />
+              Anonymous
+            </button>
+          </li>
+        ) : (
+          <li>{profile.city}</li>
+        )}
+        {profile.is_guest && !diet && !avoids.length && !profile.budget && (
+          <li className="defaults">Default settings</li>
+        )}
         {diet && <li>{dietWords(diet)}</li>}
-        {avoids.map((allergen) => <li key={allergen}>no {allergen.replaceAll("_", " ")}</li>)}
+        {avoids.map((allergen) => (
+          <li key={allergen}>no {allergen.replaceAll("_", " ")}</li>
+        ))}
         {profile.budget && <li>{rupees(profile.budget)} budget</li>}
-        {profile.is_guest && <li className="log-in"><Link href="/login" className="button">Log in</Link></li>}
+        {profile.is_guest && (
+          <li className="log-in">
+            <Link href="/login" className="button">
+              Log in
+            </Link>
+          </li>
+        )}
       </ul>
-      {editing && <Settings profile={profile.is_guest ? { ...profile, allergens: avoids } : profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setSaved(true); void onAccount(); }} />}
+      {editing && (
+        <Settings
+          profile={profile.is_guest ? { ...profile, allergens: avoids } : profile}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            setSaved(true);
+            void onAccount();
+          }}
+        />
+      )}
       {/* Always there, because a screen reader only notices a change inside it. */}
-      <p className="saved" role="status">{saved && <span>✓ Saved. Genie keeps to it from now on.</span>}</p>
+      <p className="saved" role="status">
+        {saved && <span>✓ Saved. Genie keeps to it from now on.</span>}
+      </p>
       {connecting && <ConnectDialog onClose={() => setConnecting(false)} />}
-      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} orders={orders} covered={editing || connecting} onVoice={onVoice} cart={cart} tools={tools} name={profile.is_guest ? null : profile.name} city={profile.city} visitor={profile.is_guest ? { city: profile.city, diet } : undefined} first={opening} onAccount={onAccount} usual={habit && habit.times_ordered > 1 ? habit.restaurant : undefined} onToolResult={onToolResult} onSend={() => setView("chat")} onTrack={() => setView("orders")} /> : <section className="chat" aria-busy />}
+      {talk ? (
+        <Chat
+          key={talk.id}
+          conversationId={talk.id}
+          saved={talk.saved}
+          provider={provider}
+          order={order}
+          orders={orders}
+          covered={editing || connecting}
+          onVoice={onVoice}
+          cart={cart}
+          tools={tools}
+          name={profile.is_guest ? null : profile.name}
+          city={profile.city}
+          visitor={profile.is_guest ? { city: profile.city, diet } : undefined}
+          first={opening}
+          onAccount={onAccount}
+          usual={habit && habit.times_ordered > 1 ? habit.restaurant : undefined}
+          onToolResult={onToolResult}
+          onSend={() => setView("chat")}
+          onTrack={() => setView("orders")}
+        />
+      ) : (
+        <section className="chat" aria-busy />
+      )}
       <aside key={view === "orders" ? "orders" : "cart"} aria-label={view === "orders" ? "Orders" : "Cart"}>
-        {models?.length === 0 && <p className="problem" role="alert">Genie has no LLM key yet. Add one to web/.env and restart.</p>}
+        {models?.length === 0 && (
+          <p className="problem" role="alert">
+            Genie has no LLM key yet. Add one to web/.env and restart.
+          </p>
+        )}
         {view === "orders" ? (
           <>
             {order && <OrderPanel key={order.order_id} order={order} />}
-            <PastOrders orders={orders.filter((past) => past.order_id !== orderId)} cart={cart} first={!order} onAdded={(all) => { refresh(); if (all) setView("cart"); }} />
+            <PastOrders
+              orders={orders.filter((past) => past.order_id !== orderId)}
+              cart={cart}
+              first={!order}
+              onAdded={(all) => {
+                refresh();
+                if (all) setView("cart");
+              }}
+            />
           </>
         ) : (
           <>

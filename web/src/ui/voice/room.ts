@@ -9,7 +9,12 @@ import type { RemoteTrack, Room } from "livekit-client";
 /** The same as in voice-agent/src/protocol.ts. The two are deployed apart, so neither can import from the other. */
 const TOPIC = "genie";
 type FromPage = { do: "say"; id: number; text: string; firm: boolean } | { do: "hush" };
-type FromAgent = { is: "ready" } | { is: "hearing"; on: boolean } | { is: "heard"; text: string } | { is: "unclear" } | { is: "said"; id: number; cut: boolean; failed: boolean };
+type FromAgent =
+  | { is: "ready" }
+  | { is: "hearing"; on: boolean }
+  | { is: "heard"; text: string }
+  | { is: "unclear" }
+  | { is: "said"; id: number; cut: boolean; failed: boolean };
 
 /** LiveKit starts an agent that has slept in 10 to 20 seconds. The page listens by itself meanwhile. */
 const READY_MS = 40_000;
@@ -26,7 +31,12 @@ export type Told = {
 /** How a sentence ended. "failed": nobody heard it. */
 export type Said = "whole" | "cut" | "failed";
 
-export type VoiceRoom = { say: (text: string, firm: boolean) => Promise<Said>; hush: () => void; mute: (on: boolean) => void; leave: () => void };
+export type VoiceRoom = {
+  say: (text: string, firm: boolean) => Promise<Said>;
+  hush: () => void;
+  mute: (on: boolean) => void;
+  leave: () => void;
+};
 
 /** Resolves once the agent listens. Rejects if that does not work. `left` ends the attempt. */
 export async function enterRoom(microphone: MediaStreamTrack, told: Told, left: AbortSignal): Promise<VoiceRoom> {
@@ -54,7 +64,10 @@ export async function enterRoom(microphone: MediaStreamTrack, told: Told, left: 
   };
   let ready = () => {};
   let lost = (_: Error) => {};
-  const answered = new Promise<void>((resolve, reject) => { ready = resolve; lost = reject; });
+  const answered = new Promise<void>((resolve, reject) => {
+    ready = resolve;
+    lost = reject;
+  });
 
   room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack) => {
     if (track.kind !== Track.Kind.Audio) return;
@@ -80,7 +93,10 @@ export async function enterRoom(microphone: MediaStreamTrack, told: Told, left: 
   };
   room.on(RoomEvent.Disconnected, gone);
   room.on(RoomEvent.ParticipantDisconnected, gone);
-  const stopped = () => { lost(new Error("Not needed any more.")); close(); };
+  const stopped = () => {
+    lost(new Error("Not needed any more."));
+    close();
+  };
   left.addEventListener("abort", stopped, { once: true });
 
   const timer = setTimeout(() => lost(new Error("No agent came.")), READY_MS);
@@ -100,20 +116,33 @@ export async function enterRoom(microphone: MediaStreamTrack, told: Told, left: 
   }
 
   const tell = (message: FromPage) => {
-    if (open) void room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(message)), { reliable: true, topic: TOPIC }).catch(gone);
+    if (open)
+      void room.localParticipant
+        .publishData(new TextEncoder().encode(JSON.stringify(message)), { reliable: true, topic: TOPIC })
+        .catch(gone);
   };
   let last = 0;
   return {
-    say: (text, firm) => new Promise((resolve) => {
-      if (!open) return resolve("failed");
-      const id = ++last;
-      const done = (said: Said) => { clearTimeout(late); waiting.delete(id); resolve(said); };
-      const late = setTimeout(() => done("failed"), SAYING_MS);
-      waiting.set(id, done);
-      tell({ do: "say", id, text, firm });
-    }),
-    hush: () => { if (waiting.size > 0) tell({ do: "hush" }); },
+    say: (text, firm) =>
+      new Promise((resolve) => {
+        if (!open) return resolve("failed");
+        const id = ++last;
+        const done = (said: Said) => {
+          clearTimeout(late);
+          waiting.delete(id);
+          resolve(said);
+        };
+        const late = setTimeout(() => done("failed"), SAYING_MS);
+        waiting.set(id, done);
+        tell({ do: "say", id, text, firm });
+      }),
+    hush: () => {
+      if (waiting.size > 0) tell({ do: "hush" });
+    },
     mute: (on) => void (on ? published.mute() : published.unmute()),
-    leave: () => { left.removeEventListener("abort", stopped); close(); },
+    leave: () => {
+      left.removeEventListener("abort", stopped);
+      close();
+    },
   };
 }

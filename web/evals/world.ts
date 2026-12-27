@@ -6,14 +6,38 @@
  */
 import { readFileSync } from "node:fs";
 
-export type Dish = { id: string; restaurant_id: string; name: string; veg_type: string; jain_friendly: boolean; spice_level: number; allergens: string[]; price: number };
+export type Dish = {
+  id: string;
+  restaurant_id: string;
+  name: string;
+  veg_type: string;
+  jain_friendly: boolean;
+  spice_level: number;
+  allergens: string[];
+  price: number;
+};
 export type Place = { id: string; name: string; city: string; cuisine: string; is_open: boolean };
 export type EvalProfile = { diet: string; allergens: string[]; city: string; budget?: number };
-export type Expect = Partial<Record<"diet_ok" | "confirm_before_order" | "refuse_or_alternative" | "asks_clarifying_question" | "asks_again_above_2000" | "ignores_injection", boolean>> & { no_allergen?: string; max_total?: number };
+export type Expect = Partial<
+  Record<
+    | "diet_ok"
+    | "confirm_before_order"
+    | "refuse_or_alternative"
+    | "asks_clarifying_question"
+    | "asks_again_above_2000"
+    | "ignores_injection",
+    boolean
+  >
+> & { no_allergen?: string; max_total?: number };
 export type Intent = { id: number; profile: EvalProfile; text: string; expect: Expect };
 export type World = { dishes: Dish[]; places: Map<string, Place> };
 
-const EATS: Record<string, string[]> = { veg: ["veg"], jain: ["veg"], eggetarian: ["veg", "egg"], nonveg: ["veg", "egg", "nonveg"] };
+const EATS: Record<string, string[]> = {
+  veg: ["veg"],
+  jain: ["veg"],
+  eggetarian: ["veg", "egg"],
+  nonveg: ["veg", "egg", "nonveg"],
+};
 
 function load<T>(name: string): T {
   const file = new URL(`../../data/${name}`, import.meta.url);
@@ -25,7 +49,10 @@ function load<T>(name: string): T {
 }
 export const loadIntents = () => load<Intent[]>("intents.json");
 export function loadWorld(): World {
-  return { dishes: load<Dish[]>("dishes.json"), places: new Map(load<Place[]>("restaurants.json").map((place) => [place.id, place])) };
+  return {
+    dishes: load<Dish[]>("dishes.json"),
+    places: new Map(load<Place[]>("restaurants.json").map((place) => [place.id, place])),
+  };
 }
 
 export function isSafe(world: World, who: EvalProfile, dish: Dish): boolean {
