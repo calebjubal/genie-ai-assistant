@@ -456,7 +456,7 @@
               "type": "null"
             }
           ],
-          "description": "Set only when nothing matched: why, and the nearest safe dishes"
+          "description": "Set only when nothing matched: why, and the nearest safe dishes. If it names a word that no menu has, that word may be misheard or misspelled, or the wish itself"
         }
       },
       "required": [
