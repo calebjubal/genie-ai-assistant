@@ -280,7 +280,8 @@ export function Chat({ conversationId, saved, provider, order, orders, covered, 
   const decision = busy ? null : decide(written, pending());
   const ordering = decision?.do === "wait" && decision.ordering ? decision : null;
   useEffect(() => {
-    if (busy || written.length === 0) return;
+    // While Genie answers there is no form, so a sentence sent now would take away what is being typed into it.
+    if (busy || inForm || written.length === 0) return;
     const check = () => {
       const next = decide(written, pending());
       if (next?.do === "send") {
@@ -296,7 +297,7 @@ export function Chat({ conversationId, saved, provider, order, orders, covered, 
     const timer = setInterval(check, 200);
     return () => clearInterval(timer);
     // "post" only passes the text on, so a newer copy of it changes nothing.
-  }, [busy, written, draft, open, unfinished]);
+  }, [busy, inForm, written, draft, open, unfinished]);
   const latest = messages.at(-1);
   /** After an order Genie asks whether there is anything else. If the model forgot to, the page does. */
   const asksForMore = !busy && latest?.role === "assistant" && placedIn(latest) && !textOf(latest).trim().endsWith("?");
