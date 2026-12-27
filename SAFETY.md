@@ -97,7 +97,9 @@ A spoken message takes the same way as a typed one, so every rule above holds. B
 - **"Added" needs a tool call.** If the voice model says it changed something but called no tool, it is sent back to do it.
 - **The five seconds after a yes begin after "Ordering now. Say wait to stop."** Anything said in that time joins the yes, which is then no plain yes any more.
 - **When in doubt, no order.** If something is heard in those seconds but not understood, the line breaks, or the microphone goes off, the yes is withdrawn.
-- **Genie does not hear itself.** It listens only when it is silent, and not while the sign-up form is open. The microphone goes off after 45 seconds without a word, and when the page is left.
+- **Genie does not hear itself.** It listens only when it is silent.
+- **The microphone stays on until "Stop", so there are moments when nothing is recorded.** From the first click into the sign-up form until a click somewhere else, while the settings are open, and while another tab is in front, no sound leaves the page. The sign-up form alone does not close the ear: it opens in the middle of a conversation, and that felt like the end of it. Whoever leaves the tab during the five seconds takes the yes back, because nobody can say "wait" to a page that does not listen.
+- **News is no question.** Genie tells how an order is doing, but never while a summary is open: an "okay" to the news would be a yes to that order. The sentences are fixed and follow the status from the API, so no model can say that food has arrived when it has not. News that still waits for its turn is dropped when the order is cancelled.
 
 The recording goes to Groq to be written down, and the text to Google, as with typed messages. Twiggy keeps only the text. Passwords are typed, never spoken.
 

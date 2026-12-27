@@ -8,7 +8,7 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import { convertToModelMessages, dynamicTool, isStepCount, streamText, type ToolSet } from "ai";
 import { callApi, type Caller, type Refusal } from "../mcp/api";
 import { serveMcp } from "../mcp/server";
-import { allowedConfirmation, alreadyAsked, mayReplaceCart, ORDER_CART, saysNothing } from "./consent";
+import { allowedConfirmation, alreadyAsked, isPlainYes, justPlaced, mayReplaceCart, ORDER_CART, saysNothing } from "./consent";
 import { modelChain, type NamedModel } from "./models";
 import { instructionsFor } from "./prompt";
 import { saidBy, SIGN_UP, SIGNED_UP, signUpInput, signUpTool, startSignUp } from "./signup";
@@ -57,7 +57,9 @@ export async function prepareTurn({ caller, history, text, spoken = false }: Ask
   const confirmation = allowedConfirmation(history, text);
   const asked = alreadyAsked(history);
   // With a filled cart, "order please" does mean something.
-  const mustAsk = !asked && cart.items.length === 0 && saysNothing(text);
+  const placed = justPlaced(history);
+  // "Yes" to "anything else?" names no dish either.
+  const mustAsk = !asked && cart.items.length === 0 && (saysNothing(text) || (placed && isPlainYes(text)));
   const mayReplace = mayReplaceCart(history, text);
   const malformed = new Set<string>();
   // "maybe": the answer was lost, so nobody knows whether the dish is in the cart.
@@ -143,7 +145,7 @@ export async function prepareTurn({ caller, history, text, spoken = false }: Ask
     });
   }
   const allowed = Object.keys(tools).filter((name) => name !== "place_order" || confirmation);
-  const instructions = instructionsFor({ profile, cart, orders, mayPlace: confirmation !== null, alreadyAsked: asked, mustAsk, spoken });
+  const instructions = instructionsFor({ profile, cart, orders, mayPlace: confirmation !== null, alreadyAsked: asked, justPlaced: placed, mustAsk, spoken });
   return { tools, allowed, instructions, mustAsk, malformed, /** A button asked for the summary, so there is nothing to decide. */ wantsSummary: [ORDER_CART, SIGNED_UP].includes(text.trim()), close: () => client.close() };
 }
 export type PreparedTurn = Awaited<ReturnType<typeof prepareTurn>>;
