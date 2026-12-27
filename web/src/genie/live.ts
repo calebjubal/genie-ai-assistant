@@ -53,13 +53,24 @@ export function conversation(history: GenieMessage[], text: string): string {
 }
 
 /** Words that say something was changed, in English and in Hindi. Said without a tool call, they are not true. */
-const CLAIMS = /\b(added|removed|placed|ordered|cancell?ed|updated|changed|replaced|swapped)\b|\b(kar|daal|hata|ho)\s?(di|gay)|(कर|डाल|हटा)\s?(दि|दी)|हो\s?गय/iu;
+const CLAIMS = /\b(added|removed|placed|ordered|cancell?ed|updated|changed|replaced|swapped)\b|\b(kar|daal|hata|jod|badal|ho)\s?(di|gay)|(कर|डाल|हटा|जोड|बदल)\s?(दि|दी)|(हो|जुड)\s?गय/iu;
+
+/** Tools that find something and change nothing. */
+const LOOKS = new Set(["search_restaurants", "get_menu", "get_suggestions"]);
+/** Words that say the cart is different now. After a search alone they are just as untrue. */
+const CLAIMS_CART = /\b(added|removed|updated|replaced|swapped)\b|\b(daal|hata|jod|badal)\s?(di|gay)|(डाल|हटा|जोड|बदल)\s?(दि|दी)|जुड\s?गय/iu;
+/** Without the dot below a Hindi letter. It is written in two ways, and "जोड़ दिया" (added) slipped through. */
+const undotted = (text: string) => text.normalize("NFD").replaceAll("\u093c", "");
 
 /**
  * The next piece of what is said, with the space Google sometimes leaves out ("272 rupeesin total").
  * Every piece is made of whole words. Glued together they read badly, and "wasadded" would get past CLAIMS.
  */
 export const spaced = (said: string, piece: string) => (/[\p{L}\p{M}\p{N}.,!?:;)]$/u.test(said) && /^[\p{L}\p{N}₹(]/u.test(piece) ? ` ${piece}` : piece);
+
+/** The dishes an empty search listed instead, without their size: "Lemon Rice (Regular)" is spoken as "Lemon Rice". */
+const nearest = (output: ToolCall["output"]): string[] =>
+  ((output?.no_match as { alternatives?: { name: string }[] } | undefined)?.alternatives ?? []).map(({ name }) => name.replace(/\s*\(.*$/, "").toLowerCase());
 
 const needsYes = ({ tool, output }: Pick<ToolCall, "tool" | "output">) =>
   !!output && !output.error && !!output.confirmation_id && (tool === "preview_order" || output.status === "needs_second_confirmation");
@@ -78,7 +89,7 @@ export async function speakTurn({ history, text, turn, write }: Job): Promise<vo
   const wait = () => { clearTimeout(patience); patience = setTimeout(() => giveUp("did not answer"), PATIENCE_MS); };
   wait();
   const usage = { inputTokens: 0, outputTokens: 0 };
-  let textId = "", said = "", calls = 0;
+  let textId = "", said = "", calls = 0, onlyLooked = true;
   const endText = () => { if (textId) write({ type: "text-end", id: textId }); textId = ""; };
   try {
     const session = await connectRealtime({
@@ -96,15 +107,21 @@ export async function speakTurn({ history, text, turn, write }: Job): Promise<vo
     const pending = new Set<Promise<void>>();
     let answered = true;
     let toConfirm = "";
+    let instead: string[] = [];
     const reminded = new Set<string>();
     /**
      * What the model still owes the user, once each.
-     * Why in code: in tests it sometimes said "added" without adding anything, or left out part of a summary.
+     * Why in code: in tests it sometimes said "added" without adding anything, left out part of a summary,
+     * or said only that there is no dessert, although the search had named dishes that do suit the user.
      */
     const owed = () => {
-      const claim = calls === 0 && (turn.wantsSummary || CLAIMS.test(said));
-      const next = claim ? "(You called no tool, so nothing has happened. Call the tools for my message now, then tell me what happened.)"
-        : toConfirm && !saysAll(said, toConfirm) ? `(Now say exactly these words, all of them, and nothing else: ${toConfirm})` : "";
+      // Names in Hindi letters cannot be compared.
+      const onlyNo = instead.length > 0 && !/\p{Script=Devanagari}/u.test(said) && !instead.some((name) => said.toLowerCase().includes(name));
+      const claim = calls === 0 && (turn.wantsSummary || CLAIMS.test(undotted(said)));
+      const next = calls > 0 && onlyLooked && CLAIMS_CART.test(undotted(said)) ? "(That is not true yet: this turn changed nothing in the cart. Call add_to_cart or update_cart_item for it now, then preview_order if I wanted to order, and tell me the result.)"
+        : claim ? "(You called no tool, so nothing has happened. Call the tools for my message now, then tell me what happened.)"
+        : toConfirm && !saysAll(said, toConfirm) ? `(Now say exactly these words, all of them, and nothing else: ${toConfirm})`
+        : onlyNo ? "(You said what is not possible. Now offer me one or two of the alternatives that the search listed, with their prices, in one short sentence.)" : "";
       if (!next || reminded.has(next)) return "";
       reminded.add(next);
       return next;
@@ -122,6 +139,8 @@ export async function speakTurn({ history, text, turn, write }: Job): Promise<vo
         output = { error: { code: "INVALID_INPUT", message: error instanceof Error ? error.message : "The call was not valid." } as never };
       }
       write({ type: "tool-output-available", toolCallId: id, output, dynamic: true });
+      if (!LOOKS.has(tool)) onlyLooked = false;
+      instead = nearest(output);
       if (needsYes({ tool, output })) toConfirm = orderAloud({ tool, output });
       // The cart changed after the summary, so nobody may say yes to it any more.
       else if (["preview_order", "add_to_cart", "update_cart_item"].includes(tool)) toConfirm = "";
