@@ -47,7 +47,7 @@ def test_an_empty_search_says_why(search, query, profile, reason):
 def test_an_empty_search_speaks_for_twiggy_and_not_for_the_whole_city(search):
     # An assistant repeats the sentence. "No restaurant in Bengaluru offers this" would be untrue.
     message = search({"city": "Bengaluru", "diet": "veg"}, query="chicken biryani").no_match.message
-    assert message == "No restaurant on Twiggy in Bengaluru has this on its menu."
+    assert message.startswith("No restaurant on Twiggy in Bengaluru has this on its menu, at any price.")
 
 
 def test_every_filter_holds(search):
@@ -63,6 +63,27 @@ def test_every_filter_holds(search):
 def test_a_dish_name_wins_over_a_misleading_restaurant_name(search):
     found = matched(search({"city": "Chennai"}, query="biryani", limit=20))
     assert found and all("Biryani" in DISHES[dish]["name"] for dish in found)
+
+
+@pytest.mark.parametrize(
+    ("query", "city"),
+    [("biryani", "Bengaluru"), ("biriyani", "Bengaluru"), ("dosa", "Delhi"), ("chaat", "Pune"), ("sweet", "Mumbai")],
+)
+def test_a_restaurant_name_never_answers_a_wish_for_a_dish(search, query, city):
+    # "Biryani Express 31" sells desserts, and Rasmalai was the answer to "biryani".
+    result = search({"city": city, "budget": 5000}, query=query)
+    assert result.restaurants == [] and result.no_match.reason == "NOT_AVAILABLE_IN_CITY"
+    first = result.no_match.alternatives[0]
+    assert result.no_match.message == (
+        f"No restaurant on Twiggy in {city} has this on its menu, at any price. "
+        f"Other dishes that suit this person are listed, such as {first.name} for \u20b9{first.price}."
+    )
+
+
+@pytest.mark.parametrize("query", ["biryani express", "biryani 31", "express 31"])
+def test_part_of_a_restaurant_name_still_finds_it(search, query):
+    result = search({"city": "Bengaluru", "budget": 5000}, query=query, limit=20)
+    assert "Biryani Express 31" in [place.name for place in result.restaurants]
 
 
 def test_the_profile_budget_is_the_default_cap(search):
@@ -171,4 +192,4 @@ def test_the_closest_dishes_keep_every_rule(search):
 
 def test_words_no_menu_is_close_to_change_nothing(search):
     message = search({"city": "Bengaluru"}, query="sushi").no_match.message
-    assert message == "No restaurant on Twiggy in Bengaluru has this on its menu."
+    assert message.startswith("No restaurant on Twiggy in Bengaluru has this on its menu, at any price.")
