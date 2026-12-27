@@ -4,7 +4,7 @@
  * Only what is new is told, and only the newest: three stages that passed while Genie was
  * speaking become one sentence. The words are fixed, so no model can say that food has arrived when it has not.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Order, Trip } from "@/genie/types";
 import { request } from "../request";
 import { away, NEAR, riderAt, viewAt } from "../trip";
@@ -54,7 +54,7 @@ export const underWay = (orders: Order[]) =>
   orders.filter((order) => order.status !== "DELIVERED" && order.status !== "CANCELLED").slice(0, MOST);
 
 /** Follows every order that is under way while the voice is on. */
-export function useStages(on: boolean, orders: Order[], tell: (update: Update) => void) {
+function useStages(on: boolean, orders: Order[], tell: (update: Update) => void) {
   const latest = useRef(tell);
   latest.current = tell;
   /** What the user knows already. "first" takes the next status as known: it is on the page, and is not news. */
@@ -107,4 +107,31 @@ export function useStages(on: boolean, orders: Order[], tell: (update: Update) =
     begun.current = true;
     return () => stops.forEach((stop) => stop());
   }, [on, ids]);
+}
+
+type Speaker = { on: boolean; speak: (text: string) => Promise<void> };
+
+/**
+ * Says the news about the orders, one at a time and only while `free`: nobody else speaks, and nothing waits for an
+ * answer. Returns the words that are being said, for the eyes.
+ */
+export function useNews(voice: Speaker, orders: Order[], free: boolean): string {
+  /** What Genie has not told yet: the newest stage of each order. */
+  const [updates, setUpdates] = useState<Update[]>([]);
+  const [line, setLine] = useState("");
+  useStages(voice.on, orders, (update) => setUpdates((old) => [...old.filter(({ id }) => id !== update.id), update]));
+  useEffect(() => {
+    if (!voice.on) return void (updates.length && setUpdates([]));
+    const next = stillTrue(updates, orders)[0];
+    if (!free || !next) return;
+    // A moment later, so that somebody who is about to answer can begin.
+    const timer = setTimeout(() => {
+      const words = updateAloud(next, underWay(orders).length > 1);
+      setUpdates((old) => old.filter((update) => update !== next));
+      setLine(words);
+      void voice.speak(words).then(() => setLine(""));
+    }, 1_500);
+    return () => clearTimeout(timer);
+  }, [free, updates, orders, voice.on]);
+  return line;
 }
