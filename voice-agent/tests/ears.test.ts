@@ -14,6 +14,16 @@ test("words without a voice are what a model makes of a fan, so they count for n
   expect(turn("Thank you for watching.", false)).toEqual({ kind: "nothing" });
 });
 
+test("the end of a sentence counts even if its words come after the turn is closed", () => {
+  const ears = new Ears();
+  ears.speaking();
+  ears.silent(1_000);
+  expect(ears.finished("Yes, place the order,", 1_600)).toEqual({ kind: "heard", text: "Yes, place the order," });
+  expect(ears.finished("but no peanuts.", 2_400)).toEqual({ kind: "heard", text: "but no peanuts." });
+  expect(ears.finished("...", 2_500)).toEqual({ kind: "nothing" });
+  expect(ears.finished("Thank you for watching.", 7_000)).toEqual({ kind: "nothing" });
+});
+
 test("a voice without words is unclear: it may have been \"wait\"", () => {
   expect(turn("")).toEqual({ kind: "unclear" });
   expect(turn("...")).toEqual({ kind: "unclear" });

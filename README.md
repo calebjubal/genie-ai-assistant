@@ -270,7 +270,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 |---|---|---|
 | Suggestions by time of day and weather, as the MCP tool `get_suggestions` | Done and deployed. Tried by hand with real weather | `test_suggest.py` |
 | Voice ordering: speak, and Genie answers aloud. Press "Talk" in the message box | Done and deployed. Spoken orders were tried on the live site in Chrome with recorded voices, not with a person at a microphone | `voice.test.ts`, `live.test.ts`, `stages.test.ts`, `outbox.test.ts`, `test_http.py` |
-| Interrupting Genie, through LiveKit | Done on a laptop, not deployed yet. [All 40 sample intents were spoken](#eval-results) with recorded voices | `room.test.ts`, `voice-agent/tests` |
+| Interrupting Genie, through LiveKit | Done and deployed. [All 40 sample intents were spoken](#eval-results) on a laptop, with recorded voices | `room.test.ts`, `voice-agent/tests` |
 | Hinglish | Done and deployed | The "hinglish" conversation in the [evals](#eval-results) |
 
 **Voice needs `GOOGLE_GENERATIVE_AI_API_KEY`, and LiveKit or `GROQ_API_KEY` to hear you.** Gemini 4 Live thinks, uses the tools and speaks the answer.

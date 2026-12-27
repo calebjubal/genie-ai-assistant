@@ -201,6 +201,11 @@ describe("a message with nothing to go on", () => {
     await turn("something nice", [user("something nice"), genie("Spicy or light?")], second);
     expect(choices(second)).toEqual(["auto"]);
   });
+  test("but \"please\" after an offer means the dish that was offered", async () => {
+    const model = scripted("m", [say("ok")]);
+    await turn("Please.", [user("something spicy"), genie("Try the Chettinad Chicken.", ["search_restaurants", { restaurants: [] }])], model);
+    expect(choices(model)).toEqual(["auto"]);
+  });
 });
 
 test("calls made in the same breath run in the order they were made", async () => {

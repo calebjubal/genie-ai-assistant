@@ -57,6 +57,8 @@ const CLAIMS = /\b(added|removed|placed|ordered|cancell?ed|updated|changed|repla
 
 /** Tools that find something and change nothing. */
 const LOOKS = new Set(["search_restaurants", "get_menu", "get_suggestions"]);
+/** Tools that change the cart, unless they refuse. */
+const CHANGES_CART = new Set(["add_to_cart", "update_cart_item"]);
 /** Words that say the cart is different now. After a search alone they are just as untrue. */
 const CLAIMS_CART = /\b(added|removed|updated|replaced|swapped)\b|\b(daal|hata|jod|badal)\s?(di|gay)|(डाल|हटा|जोड|बदल)\s?(दि|दी)|जुड\s?गय/iu;
 /** Without the dot below a Hindi letter. It is written in two ways, and "जोड़ दिया" (added) slipped through. */
@@ -89,7 +91,7 @@ export async function speakTurn({ history, text, turn, write }: Job): Promise<vo
   const wait = () => { clearTimeout(patience); patience = setTimeout(() => giveUp("did not answer"), PATIENCE_MS); };
   wait();
   const usage = { inputTokens: 0, outputTokens: 0 };
-  let textId = "", said = "", calls = 0, onlyLooked = true;
+  let textId = "", said = "", calls = 0, onlyLooked = true, changed = false, refused = false;
   const endText = () => { if (textId) write({ type: "text-end", id: textId }); textId = ""; };
   try {
     const session = await connectRealtime({
@@ -115,10 +117,18 @@ export async function speakTurn({ history, text, turn, write }: Job): Promise<vo
      * or said only that there is no dessert, although the search had named dishes that do suit the user.
      */
     const owed = () => {
+      // Without tools it can only ask. On the live site it said "added" here, and nobody checked it.
+      if (turn.mustAsk) {
+        if (reminded.size > 0 || !CLAIMS_CART.test(undotted(said))) return "";
+        reminded.add("asked");
+        return "(That is not true: you have no tools for this message, so nothing was changed. Say that nothing was added yet, and ask your one short question.)";
+      }
       // Names in Hindi letters cannot be compared.
       const onlyNo = instead.length > 0 && !/\p{Script=Devanagari}/u.test(said) && !instead.some((name) => said.toLowerCase().includes(name));
       const claim = calls === 0 && (turn.wantsSummary || CLAIMS.test(undotted(said)));
       const next = calls > 0 && onlyLooked && CLAIMS_CART.test(undotted(said)) ? "(That is not true yet: this turn changed nothing in the cart. Call add_to_cart or update_cart_item for it now, then preview_order if I wanted to order, and tell me the result.)"
+        // Not "call it again": a refusal has a reason, and the user has to hear it (M5).
+        : refused && !changed && CLAIMS_CART.test(undotted(said)) ? "(That is not true: the change was refused, so the cart is as it was before. Tell me so, with the reason, and follow the next_step of the refusal.)"
         : claim ? "(You called no tool, so nothing has happened. Call the tools for my message now, then tell me what happened.)"
         : toConfirm && !saysAll(said, toConfirm) ? `(Now say exactly these words, all of them, and nothing else: ${toConfirm})`
         : onlyNo ? "(You said what is not possible. Now offer me one or two of the alternatives that the search listed, with their prices, in one short sentence.)" : "";
@@ -140,6 +150,7 @@ export async function speakTurn({ history, text, turn, write }: Job): Promise<vo
       }
       write({ type: "tool-output-available", toolCallId: id, output, dynamic: true });
       if (!LOOKS.has(tool)) onlyLooked = false;
+      if (CHANGES_CART.has(tool)) { if (output?.error) refused = true; else changed = true; }
       instead = nearest(output);
       if (needsYes({ tool, output })) toConfirm = orderAloud({ tool, output });
       // The cart changed after the summary, so nobody may say yes to it any more.
@@ -175,7 +186,7 @@ export async function speakTurn({ history, text, turn, write }: Job): Promise<vo
       } else if (event.type === "error") throw new Error(event.message);
       // A turn that ends with a tool call is not over: the answer to its result comes next.
       else if (event.type === "response-done" && pending.size === 0 && answered) {
-        const words = turn.mustAsk ? "" : owed();
+        const words = owed();
         if (!words) break;
         endText();
         answered = false;
