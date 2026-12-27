@@ -34,6 +34,10 @@ export const updateAloud = ({ restaurant, stage }: Update, several: boolean) => 
   return several ? `About your order from ${restaurant}. ${LINES[stage]}` : LINES[stage];
 };
 
+/** News waits for its turn. If the order was cancelled meanwhile, "the restaurant has accepted" is not true any more. */
+export const stillTrue = (updates: Update[], orders: Order[]) =>
+  updates.filter(({ id }) => orders.find((order) => order.order_id === id)?.status !== "CANCELLED");
+
 /** More at once would use up the connections a browser allows to one site. */
 const MOST = 3;
 export const underWay = (orders: Order[]) => orders.filter((order) => order.status !== "DELIVERED" && order.status !== "CANCELLED").slice(0, MOST);

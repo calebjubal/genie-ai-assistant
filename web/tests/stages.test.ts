@@ -5,7 +5,7 @@ import { justPlaced, shownConfirmation } from "@/genie/consent";
 import { instructionsFor } from "@/genie/prompt";
 import type { Cart, GenieMessage, Order, Profile, Trip } from "@/genie/types";
 import { LINES } from "@/ui/voice/aloud";
-import { newer, stageOf, underWay, updateAloud } from "@/ui/voice/stages";
+import { newer, stageOf, stillTrue, underWay, updateAloud } from "@/ui/voice/stages";
 
 const at = (second: number) => new Date(second * 1000).toISOString();
 const trip: Trip = {
@@ -39,6 +39,14 @@ test("two orders on their way are told apart, and finished ones are not followed
   expect(updateAloud(update, true)).toContain("Dosa Co 25");
   const orders = (["PREPARING", "DELIVERED", "CANCELLED", "PLACED"] as const).map((status) => ({ status }) as Order);
   expect(underWay(orders).map(({ status }) => status)).toEqual(["PREPARING", "PLACED"]);
+});
+
+test("news about an order that was cancelled meanwhile is not told", () => {
+  const news = [{ id: "1", restaurant: "Dosa Co 25", stage: "accepted" }, { id: "2", restaurant: "Sweet Corner 85", stage: "rider" }] as const;
+  const orders = [{ order_id: "1", status: "CANCELLED" }, { order_id: "2", status: "PREPARING" }] as Order[];
+  expect(stillTrue([...news], orders).map(({ id }) => id)).toEqual(["2"]);
+  // An order that the page has not read yet is new, not gone.
+  expect(stillTrue([...news], [])).toHaveLength(2);
 });
 
 test("every sentence of the page is recorded", () => {

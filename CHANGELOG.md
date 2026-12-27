@@ -13,7 +13,7 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - **"Would you like to order anything else?" (M4).** Genie asks after every order, typed or spoken. If the model forgets, the page asks.
 
 ### Changed
-- **A spoken conversation ends only with "Stop".** The microphone went off after 45 seconds without speech, even while somebody was typing, and also in another tab, after one failed recording and with a new chat. Now it waits and goes on. Nothing is recorded while a form is open or another tab is in front.
+- **A spoken conversation ends only with "Stop".** The microphone went off after 45 seconds without speech, even while somebody was typing, and also in another tab, after one failed recording and with a new chat. Now it waits and goes on. Nothing is recorded while somebody fills in a form or another tab is in front. When the sign-up form opens, Genie says so and keeps listening.
 - **One message box for the home page and the chat (M4).** The words are on top, and below them where the food goes, which model answers, and one round button: "Talk" while the box is empty, "Send" once there is something in it. The cart, the rider, the microphone and the five seconds before an order lie in the same card.
 - **Menus of our own.** The city and the model are chosen from a list in Twiggy's style, with a leaf beside the chosen line. The model has a readable name, and its menu moved from the sidebar to the message box. Firefox still opens its own list.
 - **A visitor is anonymous, with default settings (M1).** Any food, no allergies, no budget. Press "Anonymous" to see and change them without an account.
@@ -24,6 +24,8 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - **"Record intact" at the top of the chat.** It said that nobody had changed the audit log, which means nothing to somebody who is hungry. The log itself is still written and checked, and `GET /api/audit` shows it.
 
 ### Fixed
+- **Noise is no order any more (bonus voice, M5).** Two noisy seconds were written down as "Paneer tikka, idli, biryani, gulab jamun", which is the end of the hint that Whisper gets. Genie searched for it.
+- **No old news about a cancelled order (bonus voice, G3).** "The restaurant has accepted your order" could still be waiting for its turn, and was said after the cancellation.
 - **Spaces in what Genie says (bonus voice).** Google sometimes sends the written words in pieces without the space between them, such as "272 rupeesin total". They are put back, so the check for a false "added" sees whole words as well (M5).
 - **An allergy told in the chat shows at the top (M5).** The cart and every search kept to it already, but the header listed only the profile.
 - **Genie no longer waits for a model that has no quota left (M4).** Google allows 20 free requests a day for `gemini-3.8-flash`, and the live site used them up. Genie asked again every five minutes, and one message waited ten seconds for nothing. It now rests a model for as long as the provider says, and the two lite models that passed the evals answer first.

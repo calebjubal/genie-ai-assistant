@@ -19,7 +19,7 @@ import type { Sound } from "@/genie/live";
 import { answerAloud, openOrder, orderAloud, saysAll } from "@/genie/spoken";
 import { LINES } from "./voice/aloud";
 import { VoiceBar } from "./voice/bar";
-import { underWay, updateAloud, useStages, type Update } from "./voice/stages";
+import { stillTrue, underWay, updateAloud, useStages, type Update } from "./voice/stages";
 import { useVoice } from "./voice/use-voice";
 
 const MARKS = { working: "…", done: "✓", refused: "✕", "needs you": "!" };
@@ -191,10 +191,22 @@ export function Chat({ conversationId, saved, provider, order, orders, covered, 
 
   const answeredAt = useRef(0);
   useEffect(() => { if (!busy) answeredAt.current = Date.now(); }, [busy]);
-  /** Somebody would rather go on talking than fill in the form that is open. */
-  const [overForm, setOverForm] = useState(false);
-  const filling = covered || (!!joining && !overForm);
-  useEffect(() => { if (!joining) setOverForm(false); }, [!joining]);
+  /**
+   * True from the first click into the sign-up form until one somewhere else.
+   * Why not as long as the form is there: it opens in the middle of a conversation, and going deaf then felt like the end of it.
+   */
+  const [inForm, setInForm] = useState(false);
+  useEffect(() => {
+    if (!joining) return setInForm(false);
+    const moved = ({ target }: Event) => setInForm(!!document.querySelector(".sign-up")?.contains(target as Node));
+    document.addEventListener("focusin", moved);
+    document.addEventListener("pointerdown", moved);
+    return () => {
+      document.removeEventListener("focusin", moved);
+      document.removeEventListener("pointerdown", moved);
+    };
+  }, [!joining]);
+  const filling = covered || inForm;
   const voice = useVoice({
     // Not while an address or a password is being filled in: people read those out to themselves.
     deaf: busy || filling,
@@ -288,6 +300,8 @@ export function Chat({ conversationId, saved, provider, order, orders, covered, 
   const latest = messages.at(-1);
   /** After an order Genie asks whether there is anything else. If the model forgot to, the page does. */
   const asksForMore = !busy && latest?.role === "assistant" && placedIn(latest) && !textOf(latest).trim().endsWith("?");
+  /** Whoever only listens does not see that a form has opened. */
+  const mentionsForm = !joining || /\bform\b/i.test(latest ? textOf(latest) : "");
   const read = useRef<string>(undefined);
   useEffect(() => {
     // Older answers are not read when the microphone goes on. A summary that is still open is: a yes would answer it.
@@ -301,7 +315,8 @@ export function Chat({ conversationId, saved, provider, order, orders, covered, 
       // A yes needs the whole summary. If Genie left out a part, the page reads all of it.
       const rest = asked && !saysAll(textOf(latest), orderAloud(asked)) ? orderAloud(asked) : "";
       void voice.speak(voiced.current ? rest : answerAloud(messages)).then(() => {
-        if (asksForMore && !voice.wasSkipped() && read.current === latest.id) void voice.speak(LINES.more);
+        const more = asksForMore ? LINES.more : mentionsForm ? "" : LINES.form;
+        if (more && !voice.wasSkipped() && read.current === latest.id) void voice.speak(more);
       });
     }
   }, [voice.on, busy, latest?.id, error]);
@@ -320,7 +335,7 @@ export function Chat({ conversationId, saved, provider, order, orders, covered, 
   const free = voice.on && !busy && !unfinished && !voice.talking && written.length === 0 && open === null;
   useEffect(() => {
     if (!voice.on) return void (updates.length && setUpdates([]));
-    const next = updates[0];
+    const next = stillTrue(updates, orders)[0];
     if (!free || !next) return;
     // A moment later, so that somebody who is about to answer can begin.
     const timer = setTimeout(() => {
@@ -330,7 +345,7 @@ export function Chat({ conversationId, saved, provider, order, orders, covered, 
       void voice.speak(words).then(() => setLine(""));
     }, 1_500);
     return () => clearTimeout(timer);
-  }, [free, updates, voice.on]);
+  }, [free, updates, orders, voice.on]);
   useEffect(() => {
     if (!isOrdering || !voice.on) return;
     // Eyes-free, the countdown has to be heard. It begins again after these words, because only then can "wait" be heard.
@@ -422,7 +437,7 @@ export function Chat({ conversationId, saved, provider, order, orders, covered, 
                 {ordering.until !== null && <button className="primary" onClick={() => { post(written.map((piece) => piece.text).join("\n")); setWritten([]); }}>Order now</button>}
               </div>
             )}
-            <VoiceBar voice={voice} busy={busy} line={line} form={filling} onListen={covered ? undefined : () => setOverForm(true)} />
+            <VoiceBar voice={voice} busy={busy} line={line} form={filling} onListen={covered ? undefined : () => setInForm(false)} />
           </>}
         />
       </div>

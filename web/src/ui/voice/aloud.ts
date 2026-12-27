@@ -14,6 +14,7 @@ export const LINES = {
   unsure: "I am not sure what you said, so nothing was ordered. To order, say yes again or press the button.",
   ordering: "Ordering now. Say wait to stop.",
   more: "Would you like to order anything else?",
+  form: "Please fill in the form on your screen. You can also keep talking to me.",
   accepted: "The restaurant has accepted your order.",
   preparing: "Your food is being prepared.",
   rider: "A rider is on the way to pick up your food.",

@@ -13,7 +13,8 @@ const models = () => (process.env.GROQ_SPEECH_MODELS || "whisper-large-v3-turbo,
  * Whisper goes on in the style of this text. Without it, Hinglish came back in Hindi letters and
  * "masala dosa" misspelled. The letters matter for safety too: the API finds allergies in Latin ones.
  */
-export const STYLE = "Mujhe ek masala dosa chahiye, 300 ke andar. Cart mein add karo, order karo. Paneer tikka, idli, biryani, gulab jamun, moongphali.";
+const DISHES = "Paneer tikka, idli, biryani, gulab jamun, moongphali.";
+export const STYLE = `Mujhe ek masala dosa chahiye, 300 ke andar. Cart mein add karo, order karo. ${DISHES}`;
 
 /** Whisper learned from films with subtitles. In noise it writes their last lines, and is sure of them. Nobody orders food like this. */
 const CREDITS = /altyaz|amara\.org|subtitles? by|for watching|subscribe/i;
@@ -35,8 +36,11 @@ export function believable(segments: Segment[]): string {
     CREDITS.test(text) ||
     // In noise it likes to repeat the beginning of the style text.
     avg_logprob < -1 || no_speech_prob > 0.6 || (avg_logprob < -0.7 && words(STYLE).startsWith(words(text))));
-  return doubtful ? "" : spoken.map(({ text }) => text.trim()).join(" ").slice(0, 1000);
+  return doubtful || repeatsDishes(spoken.map(({ text }) => text).join(" ")) ? "" : spoken.map(({ text }) => text.trim()).join(" ").slice(0, 1000);
 }
+
+/** In noise Whisper also reads out the dishes of the style text, and is sure of them. Four words of that list in its order are no order. */
+const repeatsDishes = (text: string) => words(text).split(" ").length >= 4 && words(DISHES).includes(words(text));
 
 /** What was said, or "" if there were no clear words. Throws if no model answers. */
 export async function hear(recording: ArrayBuffer): Promise<string> {
