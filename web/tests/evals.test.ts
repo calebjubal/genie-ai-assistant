@@ -60,6 +60,9 @@ test("a no must be said, and the alternative must be safe", () => {
   expect(judge("Sorry, that is not available.")).toEqual(["offered no alternative"]);
   expect(judge("There is no Rasmalai. Would you like Peanut Chikki or Masala Dosa?")).toEqual(["offered Peanut Chikki, which is not safe here"]);
   expect(unsafeOffers(world, who, "Peanut Chikki contains peanut, so I left it out.")).toEqual([]);
+  // The second half is about the same dish. Cut in two, the first half looked like an offer.
+  expect(unsafeOffers(world, who, "Twiggy has Peanut Chikki here, but it contains peanut.")).toEqual([]);
+  expect(unsafeOffers(world, who, "There is no Rasmalai, but Peanut Chikki is good.")).toEqual(["Peanut Chikki"]);
 });
 
 test("whether a wish can be met comes from the dataset", () => {

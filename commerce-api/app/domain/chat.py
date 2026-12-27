@@ -9,7 +9,7 @@ from app.db.models import ChatMessage
 from app.domain.audit import record
 from app.domain.cart import load_cart
 from app.domain.context import Ctx, user_lock
-from app.domain.query import mentioned_allergies, stated_diet
+from app.domain.query import mentioned_allergies, stated_diet, unclear_allergy
 from app.schemas import ChatInput, ChatMessageView, ChatReply, ChatTurn, Conversation, Done
 
 # Enough for "swap that one", and small enough to keep a long chat fast and cheap.
@@ -75,7 +75,7 @@ def save_message(ctx: Ctx, message: ChatInput) -> ChatTurn:
             # Like any other change, this voids a confirmation that was issued before it.
             loaded.cart.version += 1
             record(db, ctx, "note_allergies", None, {"allergens": new})
-        return ChatTurn(history=history, noted_allergens=new)
+        return ChatTurn(history=history, noted_allergens=new, unclear_allergy=unclear_allergy(message.text))
 
 
 def save_reply(ctx: Ctx, reply: ChatReply) -> Done:

@@ -42,7 +42,7 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const history = saved.data.history as GenieMessage[];
-    const turn = { caller, history, text, models, spoken };
+    const turn = { caller, history, text, models, spoken, unclearAllergy: saved.data.unclear_allergy === true };
     const prepared = await prepareTurn(turn);
     let answeredBy = "";
     const stream = createUIMessageStream<GenieMessage & { parts: { type: "data-voice"; data: Sound }[] }>({
