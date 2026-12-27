@@ -96,7 +96,7 @@ Gemini is the default. Groq and OpenRouter are alternatives, for when a model ha
 | How | Effect |
 |---|---|
 | `LLM_PROVIDER=groq` in `.env` | Changes the default |
-| "Model" in the sidebar, or under "Profile" on a phone | Changes it for that conversation |
+| The menu with the model's name in the message box | Changes it for that conversation |
 | `npm run eval -- --provider groq` | Runs the evals on that provider |
 | `LLM_FALLBACKS=groq,openrouter` | Switches automatically if a provider fails |
 
@@ -268,7 +268,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 | Feature | Status | Proof |
 |---|---|---|
 | Suggestions by time of day and weather, as the MCP tool `get_suggestions` | Done and deployed. Tried by hand with real weather | `test_suggest.py` |
-| Voice ordering: speak, and Genie answers aloud. Press "Talk" on the home page or the microphone in the chat | Done, not deployed yet. Spoken orders were tried in Chrome with recorded voices, not with a person at a microphone | `voice.test.ts`, `live.test.ts`, `outbox.test.ts`, `test_http.py` |
+| Voice ordering: speak, and Genie answers aloud. Press "Talk" in the message box | Done, not deployed yet. Spoken orders were tried in Chrome with recorded voices, not with a person at a microphone | `voice.test.ts`, `live.test.ts`, `outbox.test.ts`, `test_http.py` |
 | Hinglish | Done and deployed | The "hinglish" conversation in the [evals](#eval-results) |
 
 **Voice needs `GROQ_API_KEY` and `GOOGLE_GENERATIVE_AI_API_KEY`.** Groq's Whisper writes down what you say. Gemini 4 Live thinks, uses the tools and speaks the answer. Without Google's key, or if it does not answer, the written Genie answers and your browser's own voice reads. Groq's free plan takes 100 recordings a day for each of two models. How a misheard word is kept from ordering is in [SAFETY.md](SAFETY.md#a-spoken-yes).
@@ -388,3 +388,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | Tested models answer first, and a model without quota is left alone until it resets | Asked why the first model did not answer on the live site | The AI had put the newest model first, although it has 20 free requests a day and no eval results, and had made Genie ask it again every five minutes. The live logs showed both |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | Voice ordering, with speech in and speech out | Asked for it as the last bonus | The first filter dropped only the unclear part of a recording, so "yes, but no onions" could have become a plain "yes". Now one unclear part rejects all of it. The first spoken summary took 45 seconds, and is now shorter |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | A natural voice: Gemini 4 Live thinks and speaks | Asked for a more human voice, and for a voice framework that also runs the LLM | In 2 of 4 tries the voice model said "added" without adding anything. A reminder next to the message fixed the tries that followed, and code now checks it. Its "thinking" mode never came back from "let me add that", so it is off |
+| 2026-12-27 | Claude Code (Claude Opus 5.6) | Compared the message boxes of ChatGPT, Claude, Gemini and food apps, then built one box and one kind of menu for the whole site, and an anonymous profile for visitors | Asked to remove "record intact", for an anonymous profile with default settings, and for better menus and a better chat box | The new menus shared a style name with the map's pin, and were 240 pixels high in the first picture. On a phone the "Talk" button was cut off |

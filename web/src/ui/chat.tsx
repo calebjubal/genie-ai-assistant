@@ -2,21 +2,23 @@
 /** The conversation (M4), with every tool call shown as it happens (G1). */
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepCart, openCartChoice, ORDER_CART, shownConfirmation, startNewCart } from "@/genie/consent";
 import { namedDishes } from "@/genie/dishes";
 import { openSignUp, SIGNED_UP } from "@/genie/signup";
 import { describe, rupees, STATUS_WORDS } from "@/genie/trace";
 import { textOf, toolCalls, type Cart, type Dish, type GenieMessage, type Order, type Preview, type ToolCall } from "@/genie/types";
 import { LogIn, SignUp, type Start } from "./account";
+import { Composer } from "./composer";
 import { FirstWords, Ideas, ideasAt } from "./greeting";
+import { modelName } from "./models";
 import { bundle, decide, type Written } from "./outbox";
 import { isActive, statusOf, timeLeft } from "./panels";
 import { Sprig } from "./scene";
 import type { Sound } from "@/genie/live";
 import { answerAloud, openOrder, orderAloud, saysAll } from "@/genie/spoken";
 import { LINES } from "./voice/aloud";
-import { Microphone, VoiceBar } from "./voice/bar";
+import { VoiceBar } from "./voice/bar";
 import { useVoice } from "./voice/use-voice";
 
 const MARKS = { working: "…", done: "✓", refused: "✕", "needs you": "!" };
@@ -122,7 +124,7 @@ function PreviewCard({ preview, cart, held, onYes, onCheck }: { preview: Preview
 function Facts({ message }: { message: GenieMessage }) {
   const { model, switched, seconds } = message.metadata ?? {};
   if (!model) return null;
-  return <p className="facts">Answered by {model.split("/").at(-1)}{seconds ? ` in ${Math.max(1, Math.round(seconds))} s` : ""}{switched && ", because the first model did not answer"}</p>;
+  return <p className="facts">Answered by {modelName(model)}{seconds ? ` in ${Math.max(1, Math.round(seconds))} s` : ""}{switched && ", because the first model did not answer"}</p>;
 }
 
 /** The visitor's details, asked for where they already are (M1). Under Genie's answer, because it belongs to it. */
@@ -137,9 +139,9 @@ function Account({ start, onDone }: { start: Start; onDone: (cartKept: boolean) 
 
 /** What somebody typed on the home page, or that they want to talk. */
 export type Opening = { text: string; voice: boolean };
-type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; cart: Cart | null; /** Null for a visitor. */ name: string | null; city: string; usual?: string; visitor?: { city: string; diet?: string }; /** How the chat was started on the home page: typed or spoken. It is given out once. */ first: () => Opening | null; onAccount: () => Promise<void>; onToolResult: () => void; onSend: () => void; onTrack: () => void };
+type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; cart: Cart | null; /** The menus in the message box. */ tools: ReactNode; /** Null for a visitor. */ name: string | null; city: string; usual?: string; visitor?: { city: string; diet?: string }; /** How the chat was started on the home page: typed or spoken. It is given out once. */ first: () => Opening | null; onAccount: () => Promise<void>; onToolResult: () => void; onSend: () => void; onTrack: () => void };
 
-export function Chat({ conversationId, saved, provider, order, cart, name, city, usual, visitor, first, onAccount, onToolResult, onSend, onTrack }: Props) {
+export function Chat({ conversationId, saved, provider, order, cart, tools, name, city, usual, visitor, first, onAccount, onToolResult, onSend, onTrack }: Props) {
   const [draft, setDraft] = useState("");
   const chosen = useRef(provider);
   chosen.current = provider;
@@ -168,11 +170,14 @@ export function Chat({ conversationId, saved, provider, order, cart, name, city,
 
   const results = messages.flatMap(toolCalls).filter((call) => call.output).length;
   const seen = useRef(results);
+  const finished = useRef(messages.length);
   useEffect(() => {
-    if (seen.current === results) return;
+    // Also after an answer without a tool: "I am allergic to peanuts" changes what the page has to show.
+    if (seen.current === results && (busy || finished.current === messages.length)) return;
     seen.current = results;
+    if (!busy) finished.current = messages.length;
     onToolResult();
-  }, [results, onToolResult]);
+  }, [results, busy, messages.length, onToolResult]);
   useEffect(() => {
     // Zero is the very end here, see ".talk" in the style sheet. From there the browser follows a growing answer.
     if (box.current) box.current.scrollTop = 0;
@@ -305,12 +310,6 @@ export function Chat({ conversationId, saved, provider, order, cart, name, city,
     const last = messages.at(-1);
     if (said) send(last?.role === "assistant" && toolCalls(last).length > 0 ? "Please go on." : textOf(said));
   }
-  function onKeyDown(event: KeyboardEvent) {
-    // isComposing: Enter also picks a word on Hindi and other keyboards.
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    submit();
-  }
 
   // Also between two tool calls, when nothing else on the page moves.
   const waiting = busy && (latest?.role !== "assistant" || !textOf(latest));
@@ -365,26 +364,27 @@ export function Chat({ conversationId, saved, provider, order, cart, name, city,
         {error && <div className="problem" role="alert"><p>{errorText(error)}</p><button onClick={retry}>Try again</button></div>}
       </div></div>
       <div className="dock">
-        {/* The last moment to change your mind. Nothing has been sent yet. */}
-        {ordering && (
-          <div className="hold" role="status">
-            <span>{ordering.until === null ? voice.on ? "Nothing is ordered while one of us is speaking." : "Finish writing. Nothing is ordered until you send it." : `Ordering in ${Math.max(1, Math.ceil((ordering.until - Math.max(now, 0)) / 1000))} s`}</span>
-            <button onClick={() => setWritten([])}>Wait, not yet</button>
-            {ordering.until !== null && <button className="primary" onClick={() => { post(written.map((piece) => piece.text).join("\n")); setWritten([]); }}>Order now</button>}
-          </div>
-        )}
-        {/* On a small screen the map is in the other view. This says how the order is doing and leads there. */}
-        {order && isActive(order) && <button className="on-way" onClick={onTrack}><img src="/map/rider.svg" alt="" /><span>{statusOf(order)}</span><b>See map</b></button>}
-        {/* A cart filled by hand or by another assistant can be ordered from here too. An open summary has its own button. */}
-        {!busy && !open && !joining && !!cart?.items.length && (
-          <div className="cart-bar"><span>In your cart: {cart.items.reduce((sum, item) => sum + item.quantity, 0)} from {cart.restaurant?.name}</span><b className="figure">{rupees(cart.total)}</b><button className="primary" onClick={() => send(ORDER_CART)}>Order this</button></div>
-        )}
-        <VoiceBar voice={voice} busy={busy} form={!!joining} />
-        <form className="composer" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-          <textarea aria-label="Message to Genie" rows={1} maxLength={1000} value={draft} onChange={(event) => { typedAt.current = Date.now(); setDraft(event.target.value); }} onKeyDown={onKeyDown} placeholder="Spicy dosa under ₹300" />
-          {!voice.on && <button type="button" className="talk-button" aria-label="Talk to Genie" title="Talk to Genie" onClick={() => void voice.start()}><Microphone /></button>}
-          <button className="primary" disabled={!draft.trim()}>Send</button>
-        </form>
+        <Composer
+          draft={draft} onDraft={(text) => { typedAt.current = Date.now(); setDraft(text); }} onSend={submit} onTalk={voice.on ? undefined : () => void voice.start()} tools={tools}
+          placeholder={joining ? "Fill in the form above, or ask something else" : busy ? "Write on. Genie reads it next" : ordering ? "Changed your mind? Write it here" : open ? "Say yes, or what to change" : voice.on ? "Or write it here" : "Spicy dosa under ₹300"}
+          above={<>
+            {/* On a small screen the map is in the other view. This says how the order is doing and leads there. */}
+            {order && isActive(order) && <button className="on-way" onClick={onTrack}><img src="/map/rider.svg" alt="" /><span>{statusOf(order)}</span><b>See map</b></button>}
+            {/* A cart filled by hand or by another assistant can be ordered from here too. An open summary has its own button. */}
+            {!busy && !open && !joining && !!cart?.items.length && (
+              <div className="cart-bar"><span>In your cart: {cart.items.reduce((sum, item) => sum + item.quantity, 0)} from {cart.restaurant?.name}</span><b className="figure">{rupees(cart.total)}</b><button className="primary" onClick={() => send(ORDER_CART)}>Order this</button></div>
+            )}
+            {/* The last moment to change your mind. Nothing has been sent yet. */}
+            {ordering && (
+              <div className="hold" role="status">
+                <span>{ordering.until === null ? voice.on ? "Nothing is ordered while one of us is speaking." : "Finish writing. Nothing is ordered until you send it." : `Ordering in ${Math.max(1, Math.ceil((ordering.until - Math.max(now, 0)) / 1000))} s`}</span>
+                <button onClick={() => setWritten([])}>Wait, not yet</button>
+                {ordering.until !== null && <button className="primary" onClick={() => { post(written.map((piece) => piece.text).join("\n")); setWritten([]); }}>Order now</button>}
+              </div>
+            )}
+            <VoiceBar voice={voice} busy={busy} form={!!joining} />
+          </>}
+        />
       </div>
     </main>
   );
