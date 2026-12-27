@@ -75,7 +75,8 @@ export default defineAgent({
       turnHandling: {
         turnDetection: new inference.TurnDetector(),
         // Somebody who thinks aloud ("a dosa and… two idlis") needs a moment. Two turns would be two answers.
-        endpointing: { minDelay: 600, maxDelay: 3_000 },
+        // Not shorter than the 1.3 seconds the words need: after a small pause, the second half comes on its own.
+        endpointing: { minDelay: 1_300, maxDelay: 3_000 },
         // Why not "adaptive", the default: it holds back what is said over Genie until it is sure. In our test
         // "Add one masala dosa to my cart" came out as "To my card". A lost "no peanuts" would be worse (M5).
         interruption: { mode: "vad", minDuration: 400, resumeFalseInterruption: true },
@@ -86,6 +87,7 @@ export default defineAgent({
     const { AgentSessionEventTypes: On } = voice;
     session.on(On.UserStateChanged, ({ newState }) => {
       if (newState === "speaking") ears.speaking();
+      else ears.silent();
       void tell({ is: "hearing", on: newState === "speaking" });
     });
     session.on(On.UserTranscriptionTimeout, () => pass(ears.lost()));

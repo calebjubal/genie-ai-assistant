@@ -114,6 +114,12 @@ export function saysNothing(text: string): boolean {
   return words.length > 0 && words.every((word) => SAYS_NOTHING.has(word));
 }
 
+/** True if Genie's last message came from looking at dishes. "Please" then means one of them (M4). */
+export function justOffered(history: GenieMessage[]): boolean {
+  const last = history.at(-1);
+  return last?.role === "assistant" && toolCalls(last).some(({ tool, output }) => ["search_restaurants", "get_menu", "get_suggestions"].includes(tool) && !!output && !output.error);
+}
+
 /** True right after an order. Genie has asked then whether there is anything else (M4). */
 export function justPlaced(history: GenieMessage[]): boolean {
   const last = history.at(-1);

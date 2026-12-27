@@ -91,7 +91,7 @@ The agent loop also adds a dish only once per message. A real model repeated the
 
 A spoken message takes the same way as a typed one, so every rule above holds. But a microphone can mishear, and speech models invent words: in our test Whisper wrote a line of Turkish subtitles for two silent seconds, and was sure of it. So a few things come first:
 
-- **Words without a voice are ignored.** On LiveKit the sound goes to the voice agent while the microphone is on, and a turn counts only if a voice was heard in it. Without LiveKit, silence does not even leave the browser: `ear.ts` sends only sound that is clearly louder than the room for as long as a short word.
+- **Words without a voice are ignored.** On LiveKit the sound goes to the voice agent while the microphone is on, and words count only if a voice was heard with them or in the five seconds before. Without LiveKit, silence does not even leave the browser: `ear.ts` sends only sound that is clearly louder than the room for as long as a short word.
 - **The voice agent cannot order.** It hears and speaks, and has no login, no tools and no language model. The page gets a pass for one new room, for two minutes and for a microphone only. It does not say who the user is.
 - **Hindi in both scripts.** Speech models write "Mujhe doodh se allergy hai" in Latin or in Hindi letters. The API reads both, and so does the check for a plain yes.
 - **Somebody listens behind the agent's back.** If the agent has died, the page notices words that the agent did not, writes them down by itself and leaves the room. So a "wait" in the five seconds is heard even then.

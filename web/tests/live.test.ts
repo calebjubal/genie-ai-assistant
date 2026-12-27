@@ -69,6 +69,32 @@ test("\"added\" after nothing but a search is sent back to be done, and after a 
   expect(sent).toHaveLength(3);
 });
 
+test("\"added\" after a refused change is taken back, and after a second try that worked it is not", async () => {
+  const no = { error: { code: "RESTAURANT_CLOSED", message: "Closed.", next_step: "Offer another one." } };
+  run.add_to_cart.mockResolvedValueOnce(no as never);
+  script = [calls("add_to_cart", { dish_id: "D1" }), says("I have added the Chettinad Chicken to your cart."), says("Sorry, that restaurant is closed.")];
+  const { said } = await speak("please");
+  expect(sent[2].text).toContain("the change was refused");
+  expect(said).toContain("Sorry, that restaurant is closed.");
+  sent = [];
+  run.add_to_cart.mockResolvedValueOnce(no as never);
+  script = [calls("add_to_cart", { dish_id: "D1" }), calls("add_to_cart", { dish_id: "D2" }), says("I have added it.")];
+  await speak("please");
+  expect(sent).toHaveLength(3);
+});
+
+test("\"added\" in a turn that may only ask is taken back, once", async () => {
+  script = [says("I have added the Fried Rice."), says("Nothing was added yet. Which dish?")];
+  const { said } = await speak("please", { mustAsk: true });
+  expect(offered).toEqual([]);
+  expect(sent[1].text).toContain("nothing was changed");
+  expect(said).toContain("Which dish?");
+  sent = [];
+  script = [says("Spicy or light?")];
+  await speak("something nice", { mustAsk: true });
+  expect(sent).toHaveLength(1);
+});
+
 test("a bare \"we do not have that\" is followed by a dish the search listed", async () => {
   // Heard in the spoken test of "a dessert under 150" in Hyderabad.
   const none = { no_match: { message: "None here.", alternatives: [{ name: "Veg Thali (Coastal) (Regular)", price: 399 }, { name: "Lemon Rice", price: 409 }] } };
