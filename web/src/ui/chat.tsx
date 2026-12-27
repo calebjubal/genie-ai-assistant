@@ -3,7 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { keepCart, openCartChoice, ORDER_CART, shownConfirmation, startNewCart } from "@/genie/consent";
+import { keepCart, openCartChoice, ORDER_CART, placedIn, shownConfirmation, startNewCart } from "@/genie/consent";
 import { namedDishes } from "@/genie/dishes";
 import { openSignUp, SIGNED_UP } from "@/genie/signup";
 import { describe, rupees, STATUS_WORDS } from "@/genie/trace";
@@ -19,6 +19,7 @@ import type { Sound } from "@/genie/live";
 import { answerAloud, openOrder, orderAloud, saysAll } from "@/genie/spoken";
 import { LINES } from "./voice/aloud";
 import { VoiceBar } from "./voice/bar";
+import { stillTrue, underWay, updateAloud, useStages, type Update } from "./voice/stages";
 import { useVoice } from "./voice/use-voice";
 
 const MARKS = { working: "…", done: "✓", refused: "✕", "needs you": "!" };
@@ -139,9 +140,9 @@ function Account({ start, onDone }: { start: Start; onDone: (cartKept: boolean) 
 
 /** What somebody typed on the home page, or that they want to talk. */
 export type Opening = { text: string; voice: boolean };
-type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; cart: Cart | null; /** The menus in the message box. */ tools: ReactNode; /** Null for a visitor. */ name: string | null; city: string; usual?: string; visitor?: { city: string; diet?: string }; /** How the chat was started on the home page: typed or spoken. It is given out once. */ first: () => Opening | null; onAccount: () => Promise<void>; onToolResult: () => void; onSend: () => void; onTrack: () => void };
+type Props = { conversationId: string; saved: GenieMessage[]; provider?: string; order: Order | null; orders: Order[]; /** A window with a form lies over the page. */ covered: boolean; onVoice: (on: boolean) => void; cart: Cart | null; /** The menus in the message box. */ tools: ReactNode; /** Null for a visitor. */ name: string | null; city: string; usual?: string; visitor?: { city: string; diet?: string }; /** How the chat was started on the home page: typed or spoken. It is given out once. */ first: () => Opening | null; onAccount: () => Promise<void>; onToolResult: () => void; onSend: () => void; onTrack: () => void };
 
-export function Chat({ conversationId, saved, provider, order, cart, tools, name, city, usual, visitor, first, onAccount, onToolResult, onSend, onTrack }: Props) {
+export function Chat({ conversationId, saved, provider, order, orders, covered, onVoice, cart, tools, name, city, usual, visitor, first, onAccount, onToolResult, onSend, onTrack }: Props) {
   const [draft, setDraft] = useState("");
   const chosen = useRef(provider);
   chosen.current = provider;
@@ -190,8 +191,25 @@ export function Chat({ conversationId, saved, provider, order, cart, tools, name
 
   const answeredAt = useRef(0);
   useEffect(() => { if (!busy) answeredAt.current = Date.now(); }, [busy]);
+  /**
+   * True from the first click into the sign-up form until one somewhere else.
+   * Why not as long as the form is there: it opens in the middle of a conversation, and going deaf then felt like the end of it.
+   */
+  const [inForm, setInForm] = useState(false);
+  useEffect(() => {
+    if (!joining) return setInForm(false);
+    const moved = ({ target }: Event) => setInForm(!!document.querySelector(".sign-up")?.contains(target as Node));
+    document.addEventListener("focusin", moved);
+    document.addEventListener("pointerdown", moved);
+    return () => {
+      document.removeEventListener("focusin", moved);
+      document.removeEventListener("pointerdown", moved);
+    };
+  }, [!joining]);
+  const filling = covered || inForm;
   const voice = useVoice({
-    deaf: busy || !!joining,
+    // Not while an address or a password is being filled in: people read those out to themselves.
+    deaf: busy || filling,
     // Said before the answer was there, it cannot be meant for it.
     onHeard: ({ text, startedAt }) => write(text, startedAt < answeredAt.current),
     onUnclear: () => {
@@ -203,6 +221,7 @@ export function Chat({ conversationId, saved, provider, order, cart, tools, name
     },
   });
   spoken.current = voice.on;
+  useEffect(() => onVoice(voice.on), [voice.on, onVoice]);
   const announcing = useRef(false);
   /** Somebody speaking is like somebody typing: nothing goes out from under them. */
   const unfinished = voice.hearing || voice.writing || (voice.talking && announcing.current);
@@ -220,8 +239,11 @@ export function Chat({ conversationId, saved, provider, order, cart, tools, name
   /** The visitor has an account now. The cart and this chat are in it, so the order goes on where it stopped. */
   async function goOn(cartKept: boolean) {
     await onAccount();
-    if (!cartKept) setNote("You are logged in. Your account already had a cart, and it was kept. If you would rather have the dishes from this chat, tell Genie to start a new cart with them.");
-    else if (cart?.items.length) send(SIGNED_UP);
+    if (!cartKept) {
+      const kept = "You are logged in. Your account already had a cart, and it was kept. If you would rather have the dishes from this chat, tell Genie to start a new cart with them.";
+      setNote(kept);
+      if (voice.on) void voice.speak(kept);
+    } else if (cart?.items.length) send(SIGNED_UP);
   }
   /** A button says something complete, so it needs no pause. What was still waiting goes along. */
   function send(text: string) {
@@ -276,6 +298,10 @@ export function Chat({ conversationId, saved, provider, order, cart, tools, name
     // "post" only passes the text on, so a newer copy of it changes nothing.
   }, [busy, written, draft, open, unfinished]);
   const latest = messages.at(-1);
+  /** After an order Genie asks whether there is anything else. If the model forgot to, the page does. */
+  const asksForMore = !busy && latest?.role === "assistant" && placedIn(latest) && !textOf(latest).trim().endsWith("?");
+  /** Whoever only listens does not see that a form has opened. */
+  const mentionsForm = !joining || /\bform\b/i.test(latest ? textOf(latest) : "");
   const read = useRef<string>(undefined);
   useEffect(() => {
     // Older answers are not read when the microphone goes on. A summary that is still open is: a yes would answer it.
@@ -288,10 +314,38 @@ export function Chat({ conversationId, saved, provider, order, cart, tools, name
       const asked = openOrder(messages);
       // A yes needs the whole summary. If Genie left out a part, the page reads all of it.
       const rest = asked && !saysAll(textOf(latest), orderAloud(asked)) ? orderAloud(asked) : "";
-      void voice.speak(voiced.current ? rest : answerAloud(messages));
+      void voice.speak(voiced.current ? rest : answerAloud(messages)).then(() => {
+        const more = asksForMore ? LINES.more : mentionsForm ? "" : LINES.form;
+        if (more && !voice.wasSkipped() && read.current === latest.id) void voice.speak(more);
+      });
     }
   }, [voice.on, busy, latest?.id, error]);
   const isOrdering = ordering !== null;
+  useEffect(() => {
+    // Behind a form nobody can say "wait", so a yes does not count any more.
+    if (!voice.on || !covered || !isOrdering) return;
+    setWritten([]);
+    setNote(LINES.unsure);
+  }, [covered, isOrdering, voice.on]);
+  /** Stages of an order that Genie has not told yet, the newest of each order. */
+  const [updates, setUpdates] = useState<Update[]>([]);
+  const [line, setLine] = useState("");
+  useStages(voice.on, orders, (update) => setUpdates((old) => [...old.filter(({ id }) => id !== update.id), update]));
+  // Never while a summary is open: an "okay" to the news would be a yes to that order.
+  const free = voice.on && !busy && !unfinished && !voice.talking && written.length === 0 && open === null;
+  useEffect(() => {
+    if (!voice.on) return void (updates.length && setUpdates([]));
+    const next = stillTrue(updates, orders)[0];
+    if (!free || !next) return;
+    // A moment later, so that somebody who is about to answer can begin.
+    const timer = setTimeout(() => {
+      const words = updateAloud(next, underWay(orders).length > 1);
+      setUpdates((old) => old.filter((update) => update !== next));
+      setLine(words);
+      void voice.speak(words).then(() => setLine(""));
+    }, 1_500);
+    return () => clearTimeout(timer);
+  }, [free, updates, orders, voice.on]);
   useEffect(() => {
     if (!isOrdering || !voice.on) return;
     // Eyes-free, the countdown has to be heard. It begins again after these words, because only then can "wait" be heard.
@@ -336,6 +390,7 @@ export function Chat({ conversationId, saved, provider, order, cart, tools, name
             <article key={message.id} className={message.role} aria-label={message.role === "user" ? "You" : "Genie"}>
               {calls.length > 0 && <Trace calls={calls} working={writing} past={!last} />}
               {textOf(message) && <p className="text">{textOf(message)}</p>}
+              {last && asksForMore && <p className="text">{LINES.more}</p>}
               {dishes.length > 0 && <Dishes dishes={dishes} onChoose={last ? send : undefined} />}
               {preview && !writing && <PreviewCard preview={preview} cart={cart} onCheck={() => send(ORDER_CART)} onYes={open === preview.confirmation_id ? () => write(YES) : undefined} held={!!ordering} />}
               {again && open && <button className="primary" disabled={!!ordering} onClick={() => write(YES)}>Yes, order for {rupees(again.output!.total as number)}</button>}
@@ -382,7 +437,7 @@ export function Chat({ conversationId, saved, provider, order, cart, tools, name
                 {ordering.until !== null && <button className="primary" onClick={() => { post(written.map((piece) => piece.text).join("\n")); setWritten([]); }}>Order now</button>}
               </div>
             )}
-            <VoiceBar voice={voice} busy={busy} form={!!joining} />
+            <VoiceBar voice={voice} busy={busy} line={line} form={filling} onListen={covered ? undefined : () => setInForm(false)} />
           </>}
         />
       </div>

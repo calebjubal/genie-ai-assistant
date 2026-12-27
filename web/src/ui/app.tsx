@@ -106,7 +106,16 @@ function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProf
   const onToolResult = () => { refresh(); if (profile.is_guest) void reloadProfile(); };
   const onAccount = async () => { await reloadProfile(); refresh(); };
   // On a wide screen the chat stays, and "chat" and "cart" look the same.
-  const startOver = () => { setTalk(newTalk()); setView("chat"); };
+  // Somebody who is talking goes on talking in the new chat. Only "Stop" ends that.
+  const talking = useRef(false);
+  const onVoice = useCallback((on: boolean) => { talking.current = on; }, []);
+  const carried = useRef(false);
+  const opening = useCallback(() => {
+    const goesOn = carried.current;
+    carried.current = false;
+    return first() ?? (goesOn ? { text: "", voice: true } : null);
+  }, [first]);
+  const startOver = () => { carried.current = talking.current; setTalk(newTalk()); setView("chat"); };
   const inCart = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
   const onWay = order && isActive(order) ? order : null;
   const Settings = profile.is_guest ? AnonymousDialog : ProfileDialog;
@@ -141,7 +150,7 @@ function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProf
       {/* Always there, because a screen reader only notices a change inside it. */}
       <p className="saved" role="status">{saved && <span>✓ Saved. Genie keeps to it from now on.</span>}</p>
       {connecting && <ConnectDialog onClose={() => setConnecting(false)} />}
-      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} cart={cart} tools={tools} name={profile.is_guest ? null : profile.name} city={profile.city} visitor={profile.is_guest ? { city: profile.city, diet } : undefined} first={first} onAccount={onAccount} usual={habit && habit.times_ordered > 1 ? habit.restaurant : undefined} onToolResult={onToolResult} onSend={() => setView("chat")} onTrack={() => setView("orders")} /> : <section className="chat" aria-busy />}
+      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} orders={orders} covered={editing || connecting} onVoice={onVoice} cart={cart} tools={tools} name={profile.is_guest ? null : profile.name} city={profile.city} visitor={profile.is_guest ? { city: profile.city, diet } : undefined} first={opening} onAccount={onAccount} usual={habit && habit.times_ordered > 1 ? habit.restaurant : undefined} onToolResult={onToolResult} onSend={() => setView("chat")} onTrack={() => setView("orders")} /> : <section className="chat" aria-busy />}
       <aside key={view === "orders" ? "orders" : "cart"} aria-label={view === "orders" ? "Orders" : "Cart"}>
         {models?.length === 0 && <p className="problem" role="alert">Genie has no LLM key yet. Add one to web/.env and restart.</p>}
         {view === "orders" ? (

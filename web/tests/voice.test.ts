@@ -70,6 +70,11 @@ test("doubtful words count for nothing, and take the rest with them", () => {
   // What Whisper really made of noise and silence: the beginning of our own hint, and Turkish subtitles.
   expect(believable([heard(" Mujhe ek", -0.8)])).toBe("");
   expect(believable([heard(" Altyazı M.K.", -0.2)])).toBe("");
+  // The end of the hint, cut off, written down for two seconds of noise. It was searched for as an order.
+  expect(believable([heard(" Paneer tikka, idli, biryani, gulab jamun, moong.", -0.2)])).toBe("");
+  expect(believable([heard(" Paneer tikka, idli,"), heard(" biryani.")])).toBe("");
+  // People do ask for one or two of them.
+  for (const order of ["Biryani, gulab jamun.", "Order karo.", "Mujhe ek masala dosa chahiye, 300 ke andar.", "Two paneer tikka and one idli."]) expect(believable([heard(order)])).toBe(order);
   // Without its second half this would order.
   expect(isPlainYes(believable([heard(" Yes,"), heard(" but no onions.", -1.3)]))).toBe(false);
 });
