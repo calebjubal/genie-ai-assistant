@@ -93,14 +93,15 @@ A spoken message takes the same way as a typed one, so every rule above holds. B
 
 - **Silence never leaves the browser.** `ear.ts` sends only sound that is clearly louder than the room for as long as a short word.
 - **Doubtful words count for nothing.** If Whisper is unsure about one part, the whole recording is rejected. Without its unclear half, "yes, but no onions" would be a plain yes.
-- **The summary read aloud comes from the preview,** not from the model: dishes, total, time, address and warnings.
+- **The summary comes from the preview:** dishes, total, time, address and warnings. The voice model gets these words to say, and code compares what it said with them. If anything is missing, the page reads the whole summary itself.
+- **"Added" needs a tool call.** If the voice model says it changed something but called no tool, it is sent back to do it.
 - **The five seconds after a yes begin after "Ordering now. Say wait to stop."** Anything said in that time joins the yes, which is then no plain yes any more.
 - **When in doubt, no order.** If something is heard in those seconds but not understood, the line breaks, or the microphone goes off, the yes is withdrawn.
 - **Genie does not hear itself.** It listens only when it is silent, and not while the sign-up form is open. The microphone goes off after 45 seconds without a word, and when the page is left.
 
-The recording goes to Groq to be written down. Twiggy keeps only the text. Passwords are typed, never spoken.
+The recording goes to Groq to be written down, and the text to Google, as with typed messages. Twiggy keeps only the text. Passwords are typed, never spoken.
 
-Tests: `voice.test.ts`, and `outbox.test.ts` for the five seconds. The withdrawn yes was checked by hand in Chrome.
+Tests: `voice.test.ts`, `live.test.ts`, and `outbox.test.ts` for the five seconds. The withdrawn yes was checked by hand in Chrome.
 
 ## Stopping and looking back
 

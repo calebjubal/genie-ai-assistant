@@ -498,7 +498,7 @@ commerce-api/        Deployment 2, FastAPI
 web/                 Deployment 1, Next.js
   src/proxy.ts       forwards /api to the Commerce API
   src/mcp/           the MCP server: tools, exported types, calls to the API
-  src/genie/         the agent: loop, consent, prompt, provider switch, trace
+  src/genie/         the agent: loop, voice model, consent, prompt, provider switch, trace
   src/ui/            login, chat, cart, tracking; voice/ listens and speaks
   src/app/           /mcp, /genie and the page
   tests/live/        checks a running deployment over MCP
@@ -569,7 +569,9 @@ Extra suites beyond the sample intents:
 
 - **An external assistant can confirm without asking its user.** The server cannot see that conversation. It guarantees that a preview was issued, that nothing changed since, and that large orders take two steps. In Genie we also enforce the user's "yes" in code.
 - **Allergen safety is only as good as the dataset.** It tracks seven allergens. Fish is not one of them: "Fish Fry" lists no allergens. A user who names an untracked allergen is told it cannot be verified.
-- **You cannot interrupt Genie by voice.** It does not listen while it speaks, because it would hear itself. "Skip" ends the speech. The voice is the one of the browser, so it sounds different on every computer. Hindi letters need a Hindi voice there.
+- **You cannot interrupt Genie by voice.** It does not listen while it speaks, because it would hear itself. "Skip" ends the speech. If Gemini Live is not available, the voice of the browser reads, which sounds different on every computer.
+- **A spoken answer shows its buttons late.** The sound arrives about as fast as it is spoken, and the order button appears when the answer is complete.
+- **The free plan is small for voice.** One spoken order step used 28,000 to 45,000 tokens in our tests, and Google counts the tokens of each minute. Above the limit the written Genie answers.
 - **Changes made elsewhere show up late.** If an external assistant edits the cart while Genie is open, the panel updates on the next message or when the window regains focus.
 - **The typed address is not verified.** Without a pin, delivery times count from the city centre. The words are not compared with the pin, but the profile warns when the address changed and the pin did not. There is one address per account, and no list of Home, Work and Other.
 - **Visitors leave rows behind.** Each one gets a user, a cart and a chat, and nothing removes those who never return. One address can start five visits a minute.
