@@ -138,3 +138,37 @@ def test_a_dish_from_a_named_restaurant(search):
     result = search({"city": "Bengaluru"}, query="masala dosa from Sweet Corner 85")
     assert [place.name for place in result.restaurants] == ["Sweet Corner 85"]
     assert all("Masala Dosa" in dish.name for dish in result.restaurants[0].dishes)
+
+
+@pytest.mark.parametrize(
+    ("query", "city", "word", "dish"),
+    [
+        ("gulab jam unto", "Bengaluru", "unto", "Gulab Jamun"),
+        ("masala dosha", "Bengaluru", "dosha", "Masala Dosa"),
+        ("gulab jamin", "Bengaluru", "jamin", "Gulab Jamun"),
+        # The word nobody knows may be the wish itself, so it is always named and never dropped in silence.
+        ("vegan gulab jamun", "Bengaluru", "vegan", "Gulab Jamun"),
+    ],
+)
+def test_one_unknown_word_does_not_hide_a_dish(search, query, city, word, dish):
+    result = search({"city": city, "budget": 2000}, query=query)
+    assert result.restaurants == [] and result.no_match.reason == "NOT_AVAILABLE_IN_CITY"
+    assert result.no_match.message == (f'Nothing on Twiggy in {city} matches "{word}". The closest dishes are listed.')
+    assert result.no_match.alternatives
+    assert all(dish in option.name for option in result.no_match.alternatives)
+
+
+def test_the_closest_dishes_keep_every_rule(search):
+    profile = {"diet": "nonveg", "allergens": ["dairy"], "city": "Bengaluru", "budget": 2000}
+    result = search(profile, query="gulab jam unto")
+    offered = [dish.dish_id for dish in result.no_match.alternatives]
+    assert offered and all(is_safe(profile, dish) for dish in offered)
+    assert result.no_match.reason == "NOT_SAFE_FOR_PROFILE"
+    assert result.no_match.message.startswith(
+        'Nothing on Twiggy in Bengaluru matches "unto". About the closest dishes: '
+    )
+
+
+def test_words_no_menu_is_close_to_change_nothing(search):
+    message = search({"city": "Bengaluru"}, query="sushi").no_match.message
+    assert message == "No restaurant on Twiggy in Bengaluru has this on its menu."
