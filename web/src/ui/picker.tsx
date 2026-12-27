@@ -7,7 +7,12 @@
  */
 import type { ReactNode } from "react";
 
-export type Choice = { value: string; words: string; /** A few quiet words under the name. */ note?: string };
+export type Choice = {
+  value: string;
+  words: string;
+  /** A few quiet words under the name. */
+  note?: string;
+};
 
 type Props = {
   choices: readonly Choice[];

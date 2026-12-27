@@ -84,6 +84,8 @@ def _warnings(loaded: LoadedCart) -> list[str]:
 
 
 def describe_cart(loaded: LoadedCart) -> CartView:
+    """The cart as a user or an assistant sees it: lines, total, delivery time, and what is wrong with a dish."""
+
     def line(dish: Dish, quantity: int) -> CartLine:
         problems = dish_problems(loaded.eater, dish)
         return CartLine(
@@ -133,6 +135,7 @@ def add_to_cart(ctx: Ctx, item: AddItemInput) -> CartView | Refusal:
 
 
 def _add(db: Session, ctx: Ctx, item: AddItemInput) -> CartView | Refusal:
+    """Adds a dish if the user may have it, or says why not. A refusal leaves the dishes in the cart as they were."""
     loaded = load_cart(db, ctx)
 
     # Why (M5): remembered first, even if the add is refused below. "No peanuts"

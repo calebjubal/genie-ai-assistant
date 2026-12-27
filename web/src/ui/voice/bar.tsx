@@ -20,25 +20,25 @@ type Props = {
   onListen?: () => void;
 };
 
-export function VoiceBar({ voice, busy, line, form, onListen }: Props) {
+/** What the twigs do and which words stand beside them. The first that is true wins. */
+function stateOf({ voice, busy, line, form }: Props): ["talking" | "hearing" | "still" | "open", string] {
+  if (voice.hearing) return ["hearing", "I hear you"];
+  if (voice.talking) return ["talking", line || "Genie is speaking"];
+  if (busy) return ["still", "Genie is thinking"];
+  if (form) return ["still", "I wait while you fill in the form"];
+  if (voice.writing) return ["still", "Writing it down"];
+  return ["open", voice.problem || "Listening"];
+}
+
+export function VoiceBar(props: Props) {
+  const { voice, busy, form, onListen } = props;
   if (!voice.on)
     return voice.problem ? (
       <p className="note" role="alert">
         {voice.problem}
       </p>
     ) : null;
-  const [state, words] =
-    voice.talking && !voice.hearing
-      ? ["talking", line || "Genie is speaking"]
-      : voice.hearing
-        ? ["hearing", "I hear you"]
-        : busy
-          ? ["still", "Genie is thinking"]
-          : form
-            ? ["still", "I wait while you fill in the form"]
-            : voice.writing
-              ? ["still", "Writing it down"]
-              : ["open", voice.problem || "Listening"];
+  const [state, words] = stateOf(props);
   return (
     <div className="voice" data-state={state}>
       <span className="twigs" aria-hidden>

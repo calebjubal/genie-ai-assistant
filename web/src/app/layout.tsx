@@ -1,3 +1,4 @@
+/** What every page shares: the title, the icon, the styles and how it fits a phone. */
 import type { Viewport } from "next";
 import type { ReactNode } from "react";
 import "./style.css";

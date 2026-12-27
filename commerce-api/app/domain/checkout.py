@@ -97,6 +97,7 @@ def preview_order(ctx: Ctx, options: PreviewInput) -> PreviewView | Refusal:
 
 
 def _preview(db: Session, ctx: Ctx, options: PreviewInput) -> PreviewView | Refusal:
+    """Checks every rule and issues a confirmation id for exactly this cart. Nothing is ordered."""
     loaded = load_cart(db, ctx)
     checks = _check(loaded, options.max_total)
     if failure := _first_failure(checks):
@@ -135,6 +136,9 @@ def place_order(ctx: Ctx, confirmation_id: str) -> OrderPlaced | SecondConfirmat
 
 
 def _place(db: Session, ctx: Ctx, confirmation_id: str) -> OrderPlaced | SecondConfirmation | Refusal:
+    """Orders only if the id belongs to this user, is unused and not expired, and the cart is still what the preview
+    showed. Above the limit, the first yes returns a second id instead of an order.
+    """
     again = "Preview the order and show the user the new summary."
     confirmation = db.scalar(
         select(Confirmation).where(Confirmation.id == confirmation_id, Confirmation.user_id == ctx.user_id)
@@ -183,6 +187,7 @@ def _place(db: Session, ctx: Ctx, confirmation_id: str) -> OrderPlaced | SecondC
 
 
 def _create_order(db: Session, ctx: Ctx, loaded: LoadedCart, confirmation: Confirmation, now: datetime) -> Order:
+    """Writes the order with its schedule and empties the cart. Called only after every check in _place."""
     assert loaded.restaurant and loaded.eta_minutes is not None  # check_cart refused an empty cart
     prep = max(dish.prep_minutes for dish, _ in loaded.lines)
     order = Order(

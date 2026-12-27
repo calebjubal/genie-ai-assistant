@@ -1,3 +1,4 @@
+/** Logging in and signing up (M1). */
 import { LoginPage } from "@/ui/welcome";
 
 export const metadata = { title: "Log in · Twiggy Genie" };

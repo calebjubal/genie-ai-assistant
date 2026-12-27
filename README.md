@@ -76,7 +76,7 @@ Open http://localhost:3000 and tell Genie what you feel like. You need an accoun
 | Command | Folder | Purpose |
 |---|---|---|
 | `uv run python -m scripts.setup_db` | `commerce-api` | Create the tables, load the dataset and create the demo users. Safe to repeat |
-| `uv run pytest` | `commerce-api` | All API and safety tests, in about a minute. No account or LLM key needed |
+| `uv run pytest` | `commerce-api` | All API and safety tests, in about two minutes. No account or LLM key needed |
 | `uv run mypy`, `uv run ruff check` and `uv run ruff format` | `commerce-api` | Check types and style, and lay out the code |
 | `uv run alembic revision --autogenerate -m "..."` | `commerce-api` | Create a migration after changing `app/db/models.py` |
 | `npm test` and `npm run typecheck` | `web`, `voice-agent` | Tests, Genie's included, and types. Needs no running API and no LLM key |
