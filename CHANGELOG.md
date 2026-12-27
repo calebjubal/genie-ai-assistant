@@ -12,6 +12,8 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - **Genie tells how the order is doing (bonus voice, G3).** While you talk with it, it says when the restaurant accepts, when the food is prepared, when a rider comes, when it is on its way, almost there, and at your location.
 - **"Would you like to order anything else?" (M4).** Genie asks after every order, typed or spoken. If the model forgets, the page asks.
 
+- **LiveKit hears you (bonus voice).** You can now interrupt Genie, and add something while it thinks. A small voice agent in `voice-agent/` runs on LiveKit Cloud. It hears and speaks, and cannot order. Gemini Live still gives the answers, because it starts to speak after 2 to 3 seconds. If LiveKit is away, or its free minutes are used up, the page hears by itself as before, in the middle of a conversation too. When the line comes back, so does LiveKit.
+
 ### Changed
 - **A spoken conversation ends only with "Stop".** The microphone went off after 45 seconds without speech, even while somebody was typing, and also in another tab, after one failed recording and with a new chat. Now it waits and goes on. Nothing is recorded while somebody fills in a form or another tab is in front. When the sign-up form opens, Genie says so and keeps listening.
 - **One message box for the home page and the chat (M4).** The words are on top, and below them where the food goes, which model answers, and one round button: "Talk" while the box is empty, "Send" once there is something in it. The cart, the rider, the microphone and the five seconds before an order lie in the same card.
@@ -24,6 +26,11 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 - **"Record intact" at the top of the chat.** It said that nobody had changed the audit log, which means nothing to somebody who is hungry. The log itself is still written and checked, and `GET /api/audit` shows it.
 
 ### Fixed
+- **An allergy that was misheard is asked about (M5).** "Moongphali se allergy hai" was written down as "Police se allergy hai", and Genie gave medical advice. The API now reports an allergy without a food, and Genie can then only ask which food.
+- **Hindi letters are read (M5).** "मुझे मूंगफली से एलर्जी है", typed or written by LiveKit, did not reach the code that keeps to an allergy. Now allergies and the diet are found in Hindi letters too, and "jhinga", "doodh" and "gehun" are known words.
+- **"Haan, do kar do" is no plain yes (M3).** It means "yes, make it two", but counted as a yes to the order for one. Hindi words that add or change something are now noticed in both scripts.
+- **A no comes with a dish that is possible (bonus voice, M4).** Asked for a dessert that nobody sells, the voice sometimes said only no. Code now asks once for one of the dishes the search listed.
+- **"I have added it to your cart" after nothing but a search (bonus voice, M4).** The cart was empty. Code noticed such a sentence only if no tool had been called at all. Now a search does not count.
 - **The name of a restaurant no longer answers a wish for a dish (M2, M4).** Nobody in Bengaluru sells biryani, but "biryani" found Rasmalai, because "Biryani Express 31" sells it. The same happened with "dosa" in Delhi and "chaat" in Pune. If the words are a dish in another city, the search now says that no restaurant here has it. "Biryani Express" still finds that restaurant.
 - **No more advice to pay more for something nobody sells (M4).** "Dessert under 150" in Hyderabad made Genie suggest a bigger budget, although no restaurant there has a dessert. An empty search now says "at any price", and names a dish with its price that does suit the person.
 - **One misheard word no longer hides a dish (M2, M4, M5).** "Gulab jam unto my cart" made Genie say that no restaurant in Bengaluru has Gulab Jamun. The search now names the word that no menu has, reads wrong spellings such as "dosha" and "biriyani", and lists the closest dishes. It never drops a word in silence, because in "vegan gulab jamun" that word is the wish. A different dish is offered, not put in the cart.

@@ -89,21 +89,25 @@ The agent loop also adds a dish only once per message. A real model repeated the
 
 ## A spoken "yes"
 
-A spoken message takes the same way as a typed one, so every rule above holds. But a microphone can mishear, and Whisper invents words: in our test it wrote a line of Turkish subtitles for two silent seconds, and was sure of it. So a few things come first:
+A spoken message takes the same way as a typed one, so every rule above holds. But a microphone can mishear, and speech models invent words: in our test Whisper wrote a line of Turkish subtitles for two silent seconds, and was sure of it. So a few things come first:
 
-- **Silence never leaves the browser.** `ear.ts` sends only sound that is clearly louder than the room for as long as a short word.
+- **Words without a voice are ignored.** On LiveKit the sound goes to the voice agent while the microphone is on, and a turn counts only if a voice was heard in it. Without LiveKit, silence does not even leave the browser: `ear.ts` sends only sound that is clearly louder than the room for as long as a short word.
+- **The voice agent cannot order.** It hears and speaks, and has no login, no tools and no language model. The page gets a pass for one new room, for two minutes and for a microphone only. It does not say who the user is.
+- **Hindi in both scripts.** Speech models write "Mujhe doodh se allergy hai" in Latin or in Hindi letters. The API reads both, and so does the check for a plain yes.
+- **Somebody listens behind the agent's back.** If the agent has died, the page notices words that the agent did not, writes them down by itself and leaves the room. So a "wait" in the five seconds is heard even then.
+- **An allergy that makes no sense is asked about.** "Moongphali se allergy" was once written down as "police se allergy", and the peanut was gone. The API now reports an allergy without a food, and Genie gets no tools for that message: it can only ask which food. It asks once.
 - **Doubtful words count for nothing.** If Whisper is unsure about one part, the whole recording is rejected. Without its unclear half, "yes, but no onions" would be a plain yes.
 - **The summary comes from the preview:** dishes, total, time, address and warnings. The voice model gets these words to say, and code compares what it said with them. If anything is missing, the page reads the whole summary itself.
-- **"Added" needs a tool call.** If the voice model says it changed something but called no tool, it is sent back to do it.
+- **"Added" needs a tool call.** If the voice model says it changed something but called no tool, it is sent back to do it. The same if it says so after nothing but a search.
 - **The five seconds after a yes begin after "Ordering now. Say wait to stop."** Anything said in that time joins the yes, which is then no plain yes any more.
 - **When in doubt, no order.** If something is heard in those seconds but not understood, the line breaks, or the microphone goes off, the yes is withdrawn.
-- **Genie does not hear itself.** It listens only when it is silent.
+- **Genie does not take itself for the user.** On LiveKit it can be interrupted, so it listens while it speaks. The browser removes its voice from the microphone, and more than two words that Genie is saying at that moment are ignored. An order summary cannot be interrupted, because a yes needs all of it. Without LiveKit, it listens only when it is silent.
 - **The microphone stays on until "Stop", so there are moments when nothing is recorded.** From the first click into the sign-up form until a click somewhere else, while the settings are open, and while another tab is in front, no sound leaves the page. The sign-up form alone does not close the ear: it opens in the middle of a conversation, and that felt like the end of it. Whoever leaves the tab during the five seconds takes the yes back, because nobody can say "wait" to a page that does not listen.
 - **News is no question.** Genie tells how an order is doing, but never while a summary is open: an "okay" to the news would be a yes to that order. The sentences are fixed and follow the status from the API, so no model can say that food has arrived when it has not. News that still waits for its turn is dropped when the order is cancelled.
 
-The recording goes to Groq to be written down, and the text to Google, as with typed messages. Twiggy keeps only the text. Passwords are typed, never spoken.
+The sound goes through LiveKit to Google to be written down, or as a recording to Groq, and the text to Google, as with typed messages. Recording is turned off at LiveKit, and Twiggy keeps only the text. Passwords are typed, never spoken.
 
-Tests: `voice.test.ts`, `live.test.ts`, and `outbox.test.ts` for the five seconds. The withdrawn yes was checked by hand in Chrome.
+Tests: `voice.test.ts`, `live.test.ts`, `room.test.ts`, `voice-agent/tests`, `test_chat.py`, and `outbox.test.ts` for the five seconds. The withdrawn yes was checked by hand in Chrome.
 
 ## Stopping and looking back
 

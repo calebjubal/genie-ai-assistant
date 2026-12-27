@@ -10,7 +10,7 @@ Twiggy is a food delivery app in six Indian cities. This project lets a user say
 | **MCP server** | The same actions as MCP tools at `/mcp`, one bearer token per user | Any MCP client can order safely, even a careless one | [web/](web), Next.js |
 | **Genie** | Twiggy's own web chat, built on those MCP tools | Understand people, ask only when needed, never order without a "yes" | [web/](web), Next.js |
 
-There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Postgres database.
+There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Postgres database. A small voice agent on LiveKit Cloud can be added for people who talk to Genie.
 
 | Read | For |
 |---|---|
@@ -77,7 +77,7 @@ Open http://localhost:3000 and tell Genie what you feel like. You need an accoun
 | `uv run pytest` | `commerce-api` | All API and safety tests, in about a minute. No account or LLM key needed |
 | `uv run mypy` and `uv run ruff check` | `commerce-api` | Check types and style |
 | `uv run alembic revision --autogenerate -m "..."` | `commerce-api` | Create a migration after changing `app/db/models.py` |
-| `npm test` and `npm run typecheck` | `web` | Web tests, Genie's included, and types. Needs no running API and no LLM key |
+| `npm test` and `npm run typecheck` | `web`, `voice-agent` | Web tests, Genie's included, and types. Needs no running API and no LLM key |
 | `npm run test:live` | `web` | 30 checks over MCP against a running Twiggy, as the hidden tests would. `TWIGGY_URL` picks the address, and the default is http://localhost:3000. At night in India the Commerce API needs `OPENING_HOURS=false`, or orders are refused |
 | `npm run eval` | `web` | Hold 53 real conversations and score them. Needs a running Commerce API and an LLM key. `--model` picks the model, `--rpm` keeps to a quota, `--resume` continues a stopped run. Run the API with `OPENING_HOURS=false`, so that the hour does not change the result |
 | `npm run eval:report` | `web` | Write the saved results into this file |
@@ -119,7 +119,8 @@ Both projects are deployed from this repository, at the addresses above. They we
 | Commerce API | `commerce-api` | `DATABASE_URL`, `PROXY_SECRET`, and `WEB_ORIGINS` with the address of the web project |
 | Web app | `web` | `COMMERCE_API_URL` with the address of the API project, and the same `PROXY_SECRET`. For Genie also `GOOGLE_GENERATIVE_AI_API_KEY` or another LLM key, `GOOGLE_MODEL` and `LLM_FALLBACKS`, as in `web/.env.example` |
 
-4. **Check.** `/api/health` on the web address should report 120 restaurants and 3,000 dishes. That proves both deployments and the database work together. Then ask Genie for a dish, which proves the LLM key.
+4. **Voice agent, optional.** It runs on [LiveKit Cloud](https://cloud.livekit.io/), whose free plan is enough. Put `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` into the web project. Then log in with the `lk` command line tool and run `lk agent create` in `voice-agent`, and `lk agent deploy` after a change.
+5. **Check.** `/api/health` on the web address should report 120 restaurants and 3,000 dishes. That proves both deployments and the database work together. Then ask Genie for a dish, which proves the LLM key.
 
 #### Update a live copy
 
@@ -269,9 +270,17 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 |---|---|---|
 | Suggestions by time of day and weather, as the MCP tool `get_suggestions` | Done and deployed. Tried by hand with real weather | `test_suggest.py` |
 | Voice ordering: speak, and Genie answers aloud. Press "Talk" in the message box | Done and deployed. Spoken orders were tried on the live site in Chrome with recorded voices, not with a person at a microphone | `voice.test.ts`, `live.test.ts`, `stages.test.ts`, `outbox.test.ts`, `test_http.py` |
+| Interrupting Genie, through LiveKit | Done on a laptop, not deployed yet. [All 40 sample intents were spoken](#eval-results) with recorded voices | `room.test.ts`, `voice-agent/tests` |
 | Hinglish | Done and deployed | The "hinglish" conversation in the [evals](#eval-results) |
 
-**Voice needs `GROQ_API_KEY` and `GOOGLE_GENERATIVE_AI_API_KEY`.** Groq's Whisper writes down what you say. Gemini 4 Live thinks, uses the tools and speaks the answer. Without Google's key, or if it does not answer, the written Genie answers and your browser's own voice reads. Groq's free plan takes 100 recordings a day for each of two models. How a misheard word is kept from ordering is in [SAFETY.md](SAFETY.md#a-spoken-yes).
+**Voice needs `GOOGLE_GENERATIVE_AI_API_KEY`, and LiveKit or `GROQ_API_KEY` to hear you.** Gemini 4 Live thinks, uses the tools and speaks the answer.
+
+| Who hears | What you get | What it needs |
+|---|---|---|
+| [LiveKit](https://livekit.io/) | You can interrupt Genie, and speak while it thinks | The three `LIVEKIT_` variables, and the agent in `voice-agent/`: `npm install`, then `npm run dev` |
+| Groq's Whisper, whenever LiveKit is not there | You speak when Genie is silent | `GROQ_API_KEY`. The free plan takes 100 recordings a day for each of two models |
+
+If Gemini Live does not answer, the written Genie does, and LiveKit or your browser reads. How a misheard word is kept from ordering is in [SAFETY.md](SAFETY.md#a-spoken-yes).
 
 The dataset sells no drinks, so a coffee or a coke is never suggested. Sides are real dishes of the same restaurant. Weather comes from [Open-Meteo](https://open-meteo.com/), which gets only the position of the city centre. Set `WEATHER=false` in `commerce-api/.env` to use the time of day alone.
 
@@ -308,6 +317,15 @@ Nothing failed.
 <!-- evals:end -->
 
 Two lines were added to the instructions after these runs, on 2026-12-25. The usual budget is not a limit for the whole order, because `gemini-3.1-flash-lite` had failed "make it two" that way. And old summaries must not be repeated. Six of the longer conversations were held again that day and passed, four of them before the budget line was added. The full run has not been repeated.
+
+**Spoken (bonus).** On 2026-12-27 all 40 sample intents were also spoken, in Chrome, on a laptop, through LiveKit. A computer voice said them, and "yes" where there was something to order. In the first round 38 passed. After the fixes below, those that could be affected were repeated, and by then each of the 40 had passed. It was not one run without a stop. No rule was broken in any of them. Genie began to answer after a median of 1.8 seconds, once after 12.7 seconds, when Gemini Live did not answer and the written Genie took over. What went wrong on the way:
+
+- Genie said "I have added it to your cart" after nothing but a search. Code now sends such a sentence back.
+- "A dessert under 150" in Hyderabad got a correct no, but no other dish. Code now asks Genie for one that the search listed.
+- The recording of "a dessert under 150" really said "150 calories". It was recorded again.
+- The test microphone sent no sound at all between two sentences, so LiveKit took the line for dead. A real microphone always sends a little. The page now also goes back into the room at once after such a loss.
+- The judge did not take "nothing suits your soy allergy" for a no, and took half of "Twiggy has egg fried rice, but it contains egg" for an offer.
+- A few sentences in Hinglish came after the 40. LiveKit writes some of them in Hindi letters, which the API could not read: the peanut allergy was missed. It reads them now, and a "yes, make it two" in Hindi is no plain yes any more.
 
 More changed later that day: the suggestions tool, the question for an empty wish, and the question before a cart is replaced. Eleven of the twelve longer conversations and eight sample intents were then held with `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` or `gemini-3-flash-preview`. On the way, models searched for "something nice" instead of asking, asked twice instead of choosing, and doubled a dish after a late allergy. Each case passed on its last run, with no broken rule. The judge now also notices a doubled dish.
 
@@ -392,3 +410,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | A spoken conversation that lasts until "Stop", spoken order updates, and "anything else?" after an order | Found that the voice stopped when a form appeared or after typing, and asked for the updates and the question | The first version of the voice counted only speech as a sign of life, so it switched off while somebody was typing. On the live site, spaces were missing between spoken words, and the AI measured how Google sends them before it chose the fix |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | A search that forgives a misheard or misspelled word | Asked for the fix after a test of the live site showed the problem | The first instruction to Genie went too far: it put Kadai Paneer in the cart for "panner tikka" and said nothing. It now offers a different dish and waits. 16 sample intents were run again on two models, and all passed |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | A restaurant's name no longer answers a wish for a dish, and an empty search names one that fits | Asked for the fix after the live check showed "biryani" finding desserts | Sample intent 34 (a dessert nobody in the city sells) failed on both models although no rule was broken: Genie offered "something else" and named nothing. The search now says it in its own sentence. The first model then passed 3 of 3, the backup model 1 of 5 |
+| 2026-12-27 | Claude Code (Claude Opus 5.6) | LiveKit hears, with interruptions, and all 40 sample intents spoken in Chrome | Asked for LiveKit, and for every sample intent to be tried with it | The first version let LiveKit say the answers too, which took 4 to 23 seconds, so Gemini Live speaks again. LiveKit's default way to interrupt lost words. "Moongphali se allergy" was once heard as "police se allergy", and Genie gave medical advice: it now has to ask which food. An allergy in Hindi letters was not found by the API at all until the last spoken test |
