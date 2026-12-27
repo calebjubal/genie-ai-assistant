@@ -7,12 +7,21 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 ## Unreleased
 
 ### Added
+- **Voice ordering (bonus).** Press "Talk" and speak, also in Hinglish. Genie answers with a natural voice and listens again: Gemini 4 Live thinks, uses the tools and speaks in one model. Code makes sure that the order summary is said in full, and that "added" was really added. Without that model, the written Genie answers and the browser reads. A spoken yes has the same rules as a typed one, and is withdrawn if anything after it was not understood. The peanut allergy is now also found in the spellings speech recognition uses, such as "mungfali".
 - **How to connect Claude Desktop (M3).** The README has the settings to copy. Claude Desktop placed an order on the live server with them.
 
 ### Changed
+- **One message box for the home page and the chat (M4).** The words are on top, and below them where the food goes, which model answers, and one round button: "Talk" while the box is empty, "Send" once there is something in it. The cart, the rider, the microphone and the five seconds before an order lie in the same card.
+- **Menus of our own.** The city and the model are chosen from a list in Twiggy's style, with a leaf beside the chosen line. The model has a readable name, and its menu moved from the sidebar to the message box. Firefox still opens its own list.
+- **A visitor is anonymous, with default settings (M1).** Any food, no allergies, no budget. Press "Anonymous" to see and change them without an account.
+- **Genie's steps grow on a branch (G1).** They use the brown branch, the leaves and the buds of the order tracker: a leaf is a finished step, a bud is one that runs, waits or was refused.
 - **Restaurants keep their opening hours (M2, M5).** Only `is_open` counted before, so Claude Desktop could order at 1:21 in the morning from a kitchen that closes at 23:00. Search, menus, suggestions, the cart, the preview and the order now all follow `open_hours`, in India time. Restaurants with `is_open: false` stay closed at every hour. An empty search says when the first restaurant opens. The live site runs with `OPENING_HOURS=false` until judging is over, so that it can be tested at any hour.
 
+### Removed
+- **"Record intact" at the top of the chat.** It said that nobody had changed the audit log, which means nothing to somebody who is hungry. The log itself is still written and checked, and `GET /api/audit` shows it.
+
 ### Fixed
+- **An allergy told in the chat shows at the top (M5).** The cart and every search kept to it already, but the header listed only the profile.
 - **Genie no longer waits for a model that has no quota left (M4).** Google allows 20 free requests a day for `gemini-3.8-flash`, and the live site used them up. Genie asked again every five minutes, and one message waited ten seconds for nothing. It now rests a model for as long as the provider says, and the two lite models that passed the evals answer first.
 - **An empty search speaks for Twiggy only (M2, M3).** It said "No restaurant in Bengaluru offers this", and Claude Desktop passed that on about chicken biryani. It is now "No restaurant on Twiggy in Bengaluru has this on its menu", and every assistant is told to say it that way.
 - **Assistants know that an order is accepted by itself (M3).** Claude Desktop told the user to check whether the restaurant accepts.

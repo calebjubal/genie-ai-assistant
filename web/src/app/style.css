@@ -49,13 +49,9 @@ h1 { display: flex; align-items: center; gap: .6rem; } h1 img { width: 2rem; hei
 .landing { min-height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); } .landing > header { grid-area: auto; display: flex; justify-content: space-between; padding: .75rem max(1.25rem, 50vw - 36rem); border-bottom: 3px solid var(--bark); } .landing header h1 { margin: 0; } .landing header .button:focus-visible { outline-color: var(--card); }
 .landing > main { display: grid; gap: 1.25rem; align-content: center; width: min(100%, 46rem); margin: 0 auto; padding: 2rem 1.25rem; }
 .landing h2 { font-size: clamp(2.1rem, 5.6vw, 3.5rem); line-height: 1.06; text-align: center; text-wrap: balance; margin-bottom: .5rem; }
-.ask { grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; align-items: center; background: var(--card); border: 1px solid var(--edge); border-radius: 1.4rem; padding: .7rem .7rem .7rem .5rem; box-shadow: 0 10px 30px rgb(125 85 51 / .14); } .ask:focus-within { border-color: var(--clover); box-shadow: 0 0 0 1px var(--clover), 0 10px 30px rgb(125 85 51 / .14); }
-.ask textarea { grid-column: 1 / -1; border: 0; background: none; outline: none; resize: none; font-size: 1.1rem; padding: .35rem .7rem; field-sizing: content; min-height: 3.6rem; max-height: 10rem; }
-.deliver { justify-self: start; display: flex; align-items: center; gap: .3rem; color: var(--soft); font-size: .9rem; padding-left: .7rem; } .deliver select { border: 0; background: none; padding: .2rem; min-height: 2.5rem; color: var(--ink); font-weight: 600; cursor: pointer; }
-.send { display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; }
 .later { justify-self: center; background: var(--paper); border-radius: 999px; padding: .15rem .9rem; color: var(--soft); font-size: .95rem; text-align: center; } .later a { color: var(--clover); white-space: nowrap; }
-/* A visitor in the chat: the city can be changed, and "Log in" stays at the top right. */
-.rules.visitor { mask: none; } .rules.visitor::after { display: none; } .rules .city { padding: 0; border: 0; background: none; } .rules select { min-height: 2rem; padding: .1rem .5rem; border-radius: 999px; font-size: inherit; }
+/* A visitor in the chat is anonymous, and "Log in" stays at the top right. */
+.rules.visitor { mask: none; } .rules.visitor::after { display: none; } .rules .me { padding: 0; border: 0; background: none; } .rules .me button { display: flex; align-items: center; gap: .35rem; min-height: 2rem; padding: .1rem .75rem .1rem .5rem; border-radius: 999px; font-weight: 600; color: var(--ink); } .rules .me .icon { width: 1.15rem; height: 1.15rem; color: var(--clover); }
 .rules .log-in { margin-left: auto; padding: 0; border: 0; background: none; } .rules .button { min-height: 2.2rem; padding: .2rem 1rem; font-size: .95rem; }
 .sign-up { max-width: 32rem; } .sign-up form { padding: 1.1rem; } .sign-up h2:focus { outline: none; }
 .brand { justify-self: start; color: inherit; text-decoration: none; }
@@ -116,7 +112,6 @@ header { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap
 :is(.side li, .sheet) > :is(button, label) { position: relative; display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 2.75rem; padding: .35rem .75rem; border: 0; border-radius: var(--leaf); background: none; text-align: left; cursor: pointer; }
 .side li > :is(button, label) > span:not(.unseen) { min-width: 0; } .side small { display: block; font-size: .8rem; line-height: 1.3; color: #a9d6b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side li > :is(button, label):hover { background: #14603a; } .side li > button[aria-current] { background: var(--tint); color: var(--deep); font-weight: 600; }
-.side li select { position: absolute; inset: 0; min-height: 0; opacity: 0; cursor: pointer; } .side li label:focus-within { outline: 3px solid var(--card); outline-offset: -3px; } .side li option { color: var(--ink); }
 .side li > button:focus-visible, header button:focus-visible { outline-color: var(--card); outline-offset: -3px; }
 .count { margin-left: auto; padding: .05rem .5rem; border-radius: 999px; background: #a9ecbf; color: var(--deep); font: 600 .8rem/1.4 var(--mono); } [aria-current] > .count { background: var(--deep); color: var(--card); }
 header { padding-top: .75rem; } header button { display: flex; align-items: center; gap: .5rem; white-space: nowrap; }
@@ -188,8 +183,11 @@ details .timeline { margin-top: .6rem; }
 .ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .6rem; } .ideas button { display: flex; align-items: center; gap: .75rem; text-align: left; padding: .55rem 1rem .55rem .75rem; border-radius: var(--leaf); } .ideas button:hover { background: var(--tint); border-color: var(--clover); }
 article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } article .primary { justify-self: start; }
 .user { justify-self: end; align-self: flex-end; max-width: 80%; background: var(--tint); border-radius: var(--leaf); padding: .5rem .9rem; }
-.trace { border-left: 2px solid var(--bark); border-bottom-left-radius: .5rem; padding-left: 1rem; font-size: .9rem; color: var(--soft); }
-.trace li { position: relative; } .trace li::before { content: ""; position: absolute; left: -1.05rem; top: .25rem; width: .75rem; height: .65rem; border: solid var(--bark); border-width: 0 0 2px 2px; border-bottom-left-radius: 100%; }
+/* Genie's steps grow on the order tracker's branch, so both read as one plant. A finished step is a leaf, one
+   that still runs, waits or was refused is a bud. The branch repeats, so an opened step does not stretch it. */
+.trace { position: relative; padding-left: 2.6rem; font-size: .9rem; color: var(--soft); }
+.trace::before { content: ""; position: absolute; left: .55rem; top: .2rem; bottom: .2rem; width: .85rem; border-radius: .4rem; background: url("/map/branch.svg") top / 100% 2.55rem repeat-y; }
+.trace li { position: relative; } .trace li::before { content: ""; position: absolute; left: -1.6rem; top: .2rem; width: 1.35rem; height: 1.13rem; background: url("/map/bud.svg") center / contain no-repeat; } .trace li.done::before { background-image: url("/map/leaf.svg"); }
 .trace summary { list-style: none; display: flex; gap: .5rem; padding: .15rem 0; } .trace summary::-webkit-details-marker { display: none; }
 .trace i { font-style: normal; font-weight: 700; width: 1rem; text-align: center; flex: none; } .trace b { margin-left: auto; white-space: nowrap; }
 .trace .done i { color: var(--clover); } .trace .refused { color: var(--red); } .trace .needs-you { color: var(--amber); }
@@ -202,7 +200,7 @@ article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } 
 .dishes li { display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto auto; gap: .15rem .8rem; align-items: center; padding: .7rem .9rem; } .dishes li + li { border-top: 1px solid var(--line); }
 .dishes p { font-size: .875rem; color: var(--soft); } .food-mark { width: 1rem; height: 1rem; align-self: start; margin-top: .25rem; }
 .about { display: flex; flex-wrap: wrap; gap: 0 .9rem; align-items: center; } .spice { display: inline-flex; gap: 3px; } .spice i { width: .45rem; height: .45rem; border-radius: 50%; border: 1px solid var(--edge); } .spice .on { background: #d9480f; border-color: #d9480f; }
-.waiting { opacity: .75; } .waiting small { color: var(--soft); } .hold { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; border: 1px solid var(--clover); border-radius: 10px; background: var(--tint); padding: .5rem .75rem; } .hold span { flex: 1 1 8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.waiting { opacity: .75; } .waiting small { color: var(--soft); } .hold { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; background: var(--tint); } .hold span { flex: 1 1 8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .extras { border-top: 1px solid var(--line); padding-top: .75rem; display: grid; gap: .5rem; } .extras h3 small { margin-left: .5rem; color: var(--bark); font: 400 .85rem ui-sans-serif, system-ui, sans-serif; } .extras ul { display: grid; gap: .6rem; }
 .extras li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .6rem; align-items: center; } .extras li p { font-size: .85rem; color: var(--soft); } .extras li button { min-height: 2.25rem; } .extras a { color: inherit; }
 .thinking { display: flex; align-items: center; gap: .6rem; color: var(--soft); } .thinking svg { width: 2.25rem; height: 1.75rem; flex: none; overflow: visible; }
@@ -215,11 +213,41 @@ article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } 
 .closed { border: 1px dashed var(--edge); border-radius: 8px; padding: .4rem .8rem; justify-self: start; font-size: .9rem; } .closed small { margin-left: .6rem; color: var(--soft); font-size: inherit; }
 .facts { color: var(--soft); font-size: .8rem; }
 .assistant > :is(.trace, .steps, .facts, .live), .thinking, .talk > .note { justify-self: start; max-width: 100%; background: var(--paper); border-radius: .3rem .8rem .8rem .5rem; } .assistant > :is(.steps, .facts), .thinking, .talk > .note { align-self: start; padding: .15rem .6rem; } .assistant > .trace { padding-right: .6rem; }
-.dock { overflow: hidden; border-top: 1px solid var(--line); padding-block: .75rem max(1rem, env(safe-area-inset-bottom)); display: grid; gap: .5rem; }
+.dock { overflow: hidden; padding-block: .5rem max(.6rem, env(safe-area-inset-bottom)); }
 .on-way { display: none; }
-.cart-bar { display: flex; align-items: center; gap: .8rem; font-size: .9rem; } .cart-bar span { flex: 1; min-width: 0; } .cart-bar button { min-height: 2.25rem; }
-.composer { display: flex; gap: .5rem; }
-.composer textarea { flex: 1; border-radius: 10px; padding-block: .6rem; resize: none; field-sizing: content; max-height: 9rem; }
+.cart-bar { display: flex; align-items: center; gap: .8rem; } .cart-bar span { flex: 1; min-width: 0; } .cart-bar button { min-height: 2.25rem; }
+/* The message box: one card for the words, what they depend on, and what a food app has to say meanwhile. */
+.write { display: grid; gap: .4rem; min-width: 0; }
+.composer { min-width: 0; background: var(--card); border: 1px solid var(--edge); border-radius: 1.4rem; overflow: hidden; box-shadow: 0 6px 20px rgb(125 85 51 / .12); } .composer:has(textarea:focus) { border-color: var(--clover); box-shadow: 0 0 0 1px var(--clover), 0 6px 20px rgb(125 85 51 / .12); }
+.composer form { gap: 0; grid-template-columns: minmax(0, 1fr); } .composer textarea { border: 0; background: none; outline: none; resize: none; field-sizing: content; min-height: 0; max-height: 9rem; padding: .8rem 1.1rem .3rem; } .composer textarea::placeholder { color: var(--soft); opacity: 1; }
+.composer.big { box-shadow: 0 10px 30px rgb(125 85 51 / .14); } .composer.big textarea { font-size: 1.1rem; min-height: 4.2rem; max-height: 10rem; }
+.tools { display: flex; align-items: center; gap: .1rem; padding: .2rem .5rem .5rem; } .tools > :last-child { margin-left: auto; flex: none; }
+.talk-button, .send { height: 2.75rem; min-height: 0; } .talk-button { display: inline-flex; align-items: center; gap: .35rem; padding: 0 .95rem 0 .7rem; border-radius: var(--leaf); border-color: transparent; background: var(--tint); color: var(--deep); font-weight: 600; } .send { display: grid; place-items: center; width: 2.75rem; padding: 0; }
+/* Strips on top of the words. A line parts each from the next. */
+.composer > :not(form) { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: .5rem .6rem .5rem 1.1rem; font-size: .9rem; } .composer > .note { background: #fff3e6; }
+.hint { color: var(--soft); font-size: .8rem; text-align: center; } .hint b { color: var(--amber); } .landing .hint { justify-self: center; background: var(--paper); border-radius: 999px; padding: 0 .7rem; } .hint kbd { font: 600 .72rem var(--mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 .3rem; background: var(--card); } @media (hover: none) { .keys { display: none; } }
+
+/* Menus. Closed: a field, or in the message box only its words until it is used. The arrow is a small leaf stem. */
+.menu { appearance: none; cursor: pointer; padding-right: 2.2rem; text-overflow: ellipsis; background: var(--card) url("/map/down.svg") right .7rem center / .8rem no-repeat; } .menu:hover:not(:disabled) { border-color: var(--ink); }
+.quiet-menu { padding-right: 1.7rem; background-position-x: right .5rem; } .quiet-menu, .place { width: auto; min-width: 0; max-width: 15rem; border-color: transparent; border-radius: var(--leaf); background-color: transparent; padding-block: 0; padding-left: .6rem; font-size: .9rem; color: var(--soft); } :is(.quiet-menu, .place):hover:not(:disabled) { background-color: var(--tint); border-color: transparent; color: var(--ink); }
+.place { display: flex; align-items: center; gap: .35rem; } .place > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } :is(.quiet-menu, .place) .icon { width: 1.15rem; height: 1.15rem; color: var(--clover); }
+/* Open: our own list, where a browser allows it. Others open theirs, which works the same. */
+@supports (appearance: base-select) {
+  .menu, .menu::picker(select) { appearance: base-select; }
+  .menu { display: inline-flex; align-items: center; } .field .menu { display: flex; } .menu::picker-icon { display: none; } .menu:open { border-color: var(--clover); background-color: var(--tint); }
+  .menu > button { all: unset; display: flex; align-items: center; gap: .35rem; min-width: 0; pointer-events: none; } .menu > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .menu::picker(select) { margin-block: .4rem; min-width: max(anchor-size(width), 13rem); max-height: min(22rem, 70dvh); overflow-y: auto; scrollbar-width: thin; padding: .35rem; border: 1px solid var(--edge); border-radius: 1.1rem .4rem; background: var(--card); color: var(--ink); box-shadow: 0 14px 34px rgb(10 45 27 / .2); font-size: 1rem; }
+  .quiet-menu::picker(select) { position-area: block-start span-inline-end; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; }
+  .menu option { display: grid; grid-template-columns: minmax(0, 1fr) 1.5rem; align-items: center; gap: 0 .8rem; min-height: 2.6rem; padding: .35rem .6rem .35rem .8rem; border-radius: .8rem .3rem; white-space: normal; cursor: pointer; }
+  .menu option small { grid-row: 2; color: var(--soft); font-size: .8rem; line-height: 1.3; } .menu option:is(:hover, :focus-visible) { background: var(--tint); outline: none; } .menu option:focus-visible { box-shadow: inset 0 0 0 2px var(--clover); }
+  .menu option:checked { font-weight: 600; color: var(--deep); } .menu option small { font-weight: 400; }
+  .menu option::checkmark { content: ""; order: 1; grid-column: 2; grid-row: 1 / span 2; width: 1.35rem; height: 1.13rem; background: url("/map/leaf.svg") center / contain no-repeat; }
+  @media (prefers-reduced-motion: no-preference) { .menu::picker(select) { opacity: 0; translate: 0 .3rem; transition: opacity .14s, translate .14s, display .14s allow-discrete, overlay .14s allow-discrete; } .menu:open::picker(select) { opacity: 1; translate: 0; } @starting-style { .menu:open::picker(select) { opacity: 0; translate: 0 .3rem; } } }
+}
+/* Voice. The bar is always there while the microphone is on, so nobody has to guess. Five twigs sway while somebody speaks: green for the user, brown for Genie. */
+.voice { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; } .voice p { flex: 1 1 7rem; min-width: 0; } .voice b, .voice small { display: block; } .voice small { color: var(--soft); font-size: .8rem; line-height: 1.3; }
+.twigs { display: flex; align-items: center; gap: 4px; height: 1.8rem; color: var(--clover); } .twigs i { width: 4px; height: 100%; border-radius: 4px 1px; background: currentColor; transform: scaleY(.2); } [data-state="talking"] .twigs { color: var(--bark); } [data-state="still"] .twigs { color: var(--edge); } [data-state="hearing"] .twigs i, [data-state="talking"] .twigs i { transform: scaleY(.65); }
+@media (prefers-reduced-motion: no-preference) { :is([data-state="hearing"], [data-state="talking"]) .twigs i { animation: sway .9s ease-in-out infinite alternate; } .twigs i:nth-child(2n) { animation-delay: -.35s; } .twigs i:nth-child(3n) { animation-delay: -.6s; } @keyframes sway { from { transform: scaleY(.25); } to { transform: scaleY(1); } } }
 
 /* One column: the chat, the cart or the orders, in turn. The message box stays in all three, so
    nothing is ever below a long conversation. The hidden view keeps its size and its scroll position. */
@@ -235,7 +263,7 @@ article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } 
   .dishes li { grid-template-columns: 1rem minmax(0, 1fr) auto; } .dishes li > div { grid-row: span 2; } .dishes li > .figure { text-align: right; } .dishes button { grid-column: 3; }
   .welcome { grid-template-columns: minmax(0, 1fr); max-width: 34rem; padding-block: 1.5rem; align-content: start; } .how { display: none; }
   summary { min-height: 2rem; align-content: center; } .welcome.new .scene { display: none; }
-  .on-way { display: flex; align-items: center; gap: .6rem; width: 100%; padding: .3rem 0; border: 0; border-radius: 0; background: none; text-align: left; font-size: .9rem; } .on-way img { width: 2rem; height: 2rem; } .on-way b { margin-left: auto; color: var(--clover); white-space: nowrap; }
+  .on-way { display: flex; align-items: center; gap: .6rem; width: 100%; background: none; text-align: left; } .on-way img { width: 2rem; height: 2rem; } .on-way b { margin-left: auto; color: var(--clover); white-space: nowrap; }
   [data-view="orders"] .on-way { display: none; }
 }
 /* A phone: everything to press often is at the bottom, where the thumb is. */
@@ -244,19 +272,21 @@ article { display: grid; gap: .6rem; } article .text { white-space: pre-wrap; } 
   header { grid-template-columns: minmax(0, 1fr) auto; padding: .5rem var(--side); border-bottom: 3px solid var(--bark); } header h1 { margin: 0; font-size: 1.1rem; gap: .45rem; } .new-chat { margin: 0; min-height: 2.5rem; padding-inline: .7rem; }
   .rules { padding-block: .45rem; }
   .side { overflow: visible; padding-block: .25rem max(.25rem, env(safe-area-inset-bottom)); border-top: 3px solid var(--bark); } .side ul { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-inline: .25rem; }
-  .side li > button { flex-direction: column; justify-content: center; gap: .1rem; min-height: 3.25rem; padding: .2rem; font-size: .78rem; line-height: 1.2; } .dock { padding-bottom: .75rem; }
+  .side li > button { flex-direction: column; justify-content: center; gap: .1rem; min-height: 3.25rem; padding: .2rem; font-size: .78rem; line-height: 1.2; } .dock { padding-bottom: .5rem; }
+  .composer:not(.big) { border-radius: 1.2rem; } .tools { padding-inline: .3rem .4rem; } .tools .menu:first-child { flex: none; } .keys { display: none; }
+  .composer > .hold { gap: .4rem; padding-left: .9rem; } .hold span { flex-basis: 6rem; } .hold button { padding-inline: .6rem; }
   .sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: none; max-height: 85dvh; overflow-y: auto; border: 0; border-top: 3px solid var(--bark); border-radius: 1.1rem 1.1rem 0 0; background: var(--card); color: var(--ink); padding: 1rem .75rem max(1rem, env(safe-area-inset-bottom)); } .sheet::backdrop { background: rgb(10 45 27 / .5); }
-  .sheet p { padding: 0 .75rem .75rem; margin-bottom: .5rem; border-bottom: 1px solid var(--line); } .sheet p > * { display: block; } .sheet > :is(button, label) { min-height: 3rem; } .sheet select { width: auto; min-width: 0; flex: 1; } .sheet .icon { color: var(--clover); }
+  .sheet p { padding: 0 .75rem .75rem; margin-bottom: .5rem; border-bottom: 1px solid var(--line); } .sheet p > * { display: block; } .sheet > :is(button, label) { min-height: 3rem; } .sheet .icon { color: var(--clover); }
   .messages { padding-block: 1rem; } .user { max-width: 88%; } .empty h2 { font-size: 1.6rem; }
   dialog { padding-inline: 1.1rem; } .end-of-form { margin-inline: -1.1rem; padding-inline: 1.1rem; }
 }
 /* The keyboard is open: the bar makes room for the conversation. It is a rule about height and not about
    the message box having the focus, or the bar would come back and move "Send" away from the finger. */
 @media (max-width: 640px) and (max-height: 500px) { .page > .side { display: none; } }
-@media (max-width: 345px) { header h1 img { display: none; } .pair { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 345px) { header h1 img, .talk-button span, .rules .defaults { display: none; } .talk-button { padding-inline: .7rem; } .pair { grid-template-columns: minmax(0, 1fr); } }
 /* A phone on its side: every line of height goes to the conversation. */
 @media (max-height: 480px) {
-  .rules { padding-block: .3rem; } .dock { padding-block: .4rem; } .messages { padding-block: .75rem; }
+  .rules { padding-block: .3rem; } .dock { padding-block: .3rem; } .hint { display: none; } .composer:not(.big) textarea { padding-top: .45rem; } .tools { padding-block: 0 .3rem; } .messages { padding-block: .75rem; }
   .empty h2 { font-size: 1.4rem; }
   [data-shape="rail"] h1 { display: none; } [data-shape="rail"] header { padding-top: .35rem; } [data-shape="rail"] :is(.side li > *, .new-chat) { min-height: 2.5rem; padding-block: .1rem; font-size: .7rem; gap: 0; } [data-shape="rail"] .icon { width: 1.1rem; height: 1.1rem; }
   .page > .side { gap: .35rem; padding-block: .25rem; } .side .own { padding-top: .25rem; }

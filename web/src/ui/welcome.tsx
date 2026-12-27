@@ -5,10 +5,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Profile } from "@/genie/types";
 import { LogIn, SignUp } from "./account";
-import { CITIES } from "./address";
-import { Arrow, FirstWords, greetingAt, Ideas, ideasAt } from "./greeting";
+import type { Opening } from "./chat";
+import { CITIES, CITY_CHOICES } from "./address";
+import { Composer } from "./composer";
+import { FirstWords, greetingAt, Ideas, ideasAt } from "./greeting";
+import { Picker } from "./picker";
 import { messageOf, request } from "./request";
 import { Scene } from "./scene";
+import { Icon } from "./sidebar";
 
 const Brand = () => <h1><img src="/map/lamp.svg" alt="" />Twiggy Genie</h1>;
 
@@ -25,17 +29,17 @@ const Pitch = () => (
 );
 
 /** The home page for someone who is not logged in. They can start at once, and sign up when they order. */
-export function Landing({ onStart }: { onStart: (city: string, text: string) => Promise<void> }) {
+export function Landing({ onStart }: { onStart: (city: string, opening: Opening) => Promise<void> }) {
   const [city, setCity] = useState(CITIES[0]!);
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
-  async function start(text: string) {
-    if (!text.trim() || busy) return;
+  async function start(text: string, voice = false) {
+    if ((!text.trim() && !voice) || busy) return;
     setBusy(true);
     setProblem("");
     try {
-      await onStart(city, text.trim());
+      await onStart(city, { text: text.trim(), voice });
     } catch (error) {
       setProblem(messageOf(error));
       setBusy(false);
@@ -52,12 +56,8 @@ export function Landing({ onStart }: { onStart: (city: string, text: string) => 
         <h2>Say what you feel like eating.</h2>
         <FirstWords>{greetingAt(hour)}! I&apos;m Genie. Name a dish, a taste or a budget. I look through the restaurants in your city, keep out what you can&apos;t eat, and order only after your yes.</FirstWords>
         <Ideas ideas={ideasAt(hour, city)} busy={busy} onChoose={(text) => void start(text)} />
-        <form className="ask" onSubmit={(event) => { event.preventDefault(); void start(draft); }}>
-          <textarea aria-label="Message to Genie" rows={2} maxLength={1000} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Spicy dosa under ₹300, no peanuts"
-            onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void start(draft); } }} />
-          <label className="deliver"><span>Deliver in</span><select value={city} onChange={(event) => setCity(event.target.value)}>{CITIES.map((name) => <option key={name}>{name}</option>)}</select></label>
-          <button className="primary send" aria-label="Ask Genie" disabled={busy || !draft.trim()}><Arrow /></button>
-        </form>
+        <Composer big draft={draft} onDraft={setDraft} onSend={() => void start(draft)} onTalk={() => void start("", true)} disabled={busy} placeholder="Spicy dosa under ₹300, no peanuts"
+          tools={<Picker quiet label="Deliver in" icon={<Icon name="place" />} choices={CITY_CHOICES} value={city} onChoose={setCity} disabled={busy} />} />
         {problem && <p className="problem" role="alert">{problem}</p>}
         <p className="later">No account needed until you order. <Link href="/login?new">Create one now</Link></p>
       </main>

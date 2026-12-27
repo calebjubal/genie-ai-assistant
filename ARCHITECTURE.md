@@ -205,12 +205,17 @@ How a turn works, when Genie asks and when it acts, its tools, limits and models
 | One growing twig: the road on the login page, the steps of Genie, the order tracker and the picture beside "Genie is thinking" | It says "this is moving forward" without words. The order tracker is a brown branch: a step still to come is a bud on a pale piece, a reached one a leaf and the newest the clover. Leaf-shaped corners mark what the user says or presses. It stands still for people who ask for less motion |
 | Red and orange-amber only for refused and "needs you". Allowed has a ✓ in the brand's green | No colour ever stands alone: each comes with a word or a mark |
 | Monospaced, equal-width digits for prices, times and ids | Totals line up and are easy to compare |
-| Header facts: city, diet, allergens, budget, audit trail intact. The latest answer names its model | The state of the system is visible at a glance |
+| Header facts: city, diet, allergens, budget. The latest answer names its model | The state of the system is visible at a glance |
 | Decision list with a reason on each row | The readable tool trace (G1). Code writes each line from the tool's real answer, so the model cannot claim something that did not happen. Each line names the MCP tool, and a preview or an order shows the start of its id. It is open while Genie works, then folds into one line that still counts refusals |
 | Dish cards under an answer | Easier to compare than a sentence. A card appears only for a dish the answer names, and its price, spice level and time come from the tool, so a wrong number in the text cannot reach a card |
 | Our own drawings: rider, restaurant, home, a clover, and a lamp with a twig rising from it | The one playful part. The same pictures appear on the login page and on the map |
 | 25 food doodles as wallpaper behind the home page and every chat, from dosa and idli to chai | The home page begins like a messenger, with Genie speaking first. The wallpaper is one tile of our own drawings (`web/public/doodle.svg`), faint and still. Everything to read lies on a surface of its own, so the contrast stays the same. The buttons use single drawings from the same file |
 | A visitor can start on the home page | People want to see food before they fill in a form. Genie asks for the details when they order, and the form appears under its answer |
+| One message box, the same on the home page and in the chat: the words, below them where the food goes and which model answers, and one round button. It is "Talk" while the box is empty and "Send" once there is something in it | ChatGPT, Claude and Gemini all have one calm card with one main button. From food apps comes the address in plain sight and the cart beside the words, so the cart, the rider and the five seconds before an order lie in the same card. The example in the box changes with what Genie waits for, such as "Say yes, or what to change" |
+| No "Stop" while Genie answers | In a chat about texts it only ends a text. Here a dish may already be in the cart, and a button that says "Stop" would promise more than it does. One can write on meanwhile, and an order has "Wait, not yet" |
+| One kind of menu, drawn by us: a list with a leaf beside the chosen line | It is still a real `<select>`, so the keyboard, screen readers and forms work without code of ours. Chrome, Edge and Safari 27 show our list (`appearance: base-select`). Firefox opens its own, with the same words |
+| A visitor is "Anonymous", with default settings: any food, no allergies, no budget | They can see and change what Genie goes by before anybody asks for a name. "Anything" is not written as "Non-veg", because nobody chose a diet |
+| "Talk" in the message box. A strip in it shows what the microphone is doing: listening, hearing you, or Genie speaking | Nobody has to guess whether it is on. Five twigs sway, green for the user and brown for Genie |
 | "Try again" after a failure | Repeating "add a dosa" could add a second one. If some steps already ran, it asks Genie to go on instead |
 | A visible "Disconnect all", in the window that connects assistants | Calls `DELETE /api/tokens`, which cuts off every outside assistant |
 | Timeline with a "now" marker | Live order tracking (G3). On a phone, a bar above the message box shows the status and leads to the map |
@@ -497,8 +502,8 @@ commerce-api/        Deployment 2, FastAPI
 web/                 Deployment 1, Next.js
   src/proxy.ts       forwards /api to the Commerce API
   src/mcp/           the MCP server: tools, exported types, calls to the API
-  src/genie/         the agent: loop, consent, prompt, provider switch, trace
-  src/ui/            login, chat, cart, tracking
+  src/genie/         the agent: loop, voice model, consent, prompt, provider switch, trace
+  src/ui/            login, chat, cart, tracking; voice/ listens and speaks
   src/app/           /mcp, /genie and the page
   tests/live/        checks a running deployment over MCP
   evals/             the 52 conversations, the judge, the runner and saved results
@@ -568,6 +573,9 @@ Extra suites beyond the sample intents:
 
 - **An external assistant can confirm without asking its user.** The server cannot see that conversation. It guarantees that a preview was issued, that nothing changed since, and that large orders take two steps. In Genie we also enforce the user's "yes" in code.
 - **Allergen safety is only as good as the dataset.** It tracks seven allergens. Fish is not one of them: "Fish Fry" lists no allergens. A user who names an untracked allergen is told it cannot be verified.
+- **You cannot interrupt Genie by voice.** It does not listen while it speaks, because it would hear itself. "Skip" ends the speech. If Gemini Live is not available, the voice of the browser reads, which sounds different on every computer.
+- **A spoken answer shows its buttons late.** The sound arrives about as fast as it is spoken, and the order button appears when the answer is complete.
+- **The free plan is small for voice.** One spoken order step used 28,000 to 45,000 tokens in our tests, and Google counts the tokens of each minute. Above the limit the written Genie answers.
 - **Changes made elsewhere show up late.** If an external assistant edits the cart while Genie is open, the panel updates on the next message or when the window regains focus.
 - **The typed address is not verified.** Without a pin, delivery times count from the city centre. The words are not compared with the pin, but the profile warns when the address changed and the pin did not. There is one address per account, and no list of Home, Work and Other.
 - **Visitors leave rows behind.** Each one gets a user, a cart and a chat, and nothing removes those who never return. One address can start five visits a minute.

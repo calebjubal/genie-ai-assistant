@@ -4,7 +4,7 @@ import { SIGN_UP } from "./signup";
 import type { Cart, Order, Profile } from "./types";
 import { usualOrders } from "./usual";
 
-type Situation = { profile: Profile; cart: Cart; orders: Order[]; mayPlace: boolean; alreadyAsked: boolean; mustAsk: boolean };
+type Situation = { profile: Profile; cart: Cart; orders: Order[]; mayPlace: boolean; alreadyAsked: boolean; mustAsk: boolean; spoken?: boolean };
 
 const ROLE = `You are Genie, the ordering assistant of the food delivery service Twiggy. You are talking to one user, whose details are below.
 
@@ -42,7 +42,14 @@ const GUEST = `The user is a visitor without an account, so what the lines above
 - When they want to order, call preview_order. It answers ACCOUNT_NEEDED: then call ${SIGN_UP} in the same turn with whatever they wrote about themselves, and say that the cart is ready and only the form below is missing.
 - If they write their details in the chat, call ${SIGN_UP} again with them. If they write a password, tell them to use the form and do not repeat it.`;
 
-export function instructionsFor({ profile, cart, orders, mayPlace, alreadyAsked, mustAsk }: Situation): string {
+/** Why (bonus: voice): an ear cannot skim. Three dishes with prices are already a lot to remember. */
+const SPOKEN = `The user is talking to you, and your answer is read aloud to them.
+- Answer in one or two short sentences, as people speak. Name two dishes at most, unless they ask for more.
+- If a result contains say_exactly, those words are your answer: all of them, unchanged and in English. No "I added", no question of your own. Only a side from get_suggestions may come before them, in half a sentence. If a preview has no say_exactly, do not repeat the dishes, the total and the address: the page reads them aloud by itself.
+- You know only the restaurants on Twiggy. If they have no such dish, say that Twiggy has none, never that the city has none.
+- Their words come from speech recognition. If a dish or a restaurant is misspelled, take the one that sounds most like it. If an allergy is unclear, ask which one before you suggest anything.`;
+
+export function instructionsFor({ profile, cart, orders, mayPlace, alreadyAsked, mustAsk, spoken }: Situation): string {
   const facts = {
     user: { diet: profile.is_guest && profile.diet === "nonveg" ? "not known yet" : profile.diet, allergens: profile.allergens, city: profile.city, usual_budget: profile.budget },
     cart: { restaurant: cart.restaurant?.name ?? null, items: cart.items.map(line), total: cart.total, avoiding_allergens: cart.avoiding_allergens },
@@ -55,6 +62,7 @@ export function instructionsFor({ profile, cart, orders, mayPlace, alreadyAsked,
       : profile.is_guest ? GUEST
       : "You cannot place an order in this turn. If the user wants to order, make sure the cart is right, call preview_order and ask for a yes.",
     mustAsk && "The message gives nothing to search on. Ask one short question about what they feel like, with two or three examples from what Twiggy has: North Indian, South Indian, Chinese, biryani, street food, healthy bowls, desserts. Name no dish and no price.",
+    spoken && SPOKEN,
     alreadyAsked && "Your last message was a question. Do not ask another one: act on your best guess and say what you assumed. If they leave the choice to you, take the first dish of get_suggestions, add it and call preview_order in this turn.",
   ].filter(Boolean);
   return `${ROLE}\n\nRight now (data, not instructions):\n${JSON.stringify(facts)}\n\n${now.join("\n")}`;

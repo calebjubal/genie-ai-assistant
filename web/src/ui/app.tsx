@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { rupees } from "@/genie/trace";
 import type { Cart, GenieMessage, Order, Profile } from "@/genie/types";
-import { dietWords, ProfileDialog } from "./account";
-import { CITIES } from "./address";
-import { Chat } from "./chat";
+import { AnonymousDialog, dietWords, ProfileDialog } from "./account";
+import { CITY_CHOICES } from "./address";
+import { Chat, type Opening } from "./chat";
 import { ConnectDialog } from "./connect";
+import { modelChoices, type Model } from "./models";
 import { usualOrders } from "@/genie/usual";
 import { CartPanel, isActive, OrderPanel, PastOrders, useLiveOrder } from "./panels";
+import { Picker } from "./picker";
 import { messageOf, request, RequestError } from "./request";
-import { Icon, Sidebar, useMedia, useShape, type Model, type View } from "./sidebar";
+import { Icon, Sidebar, useMedia, useShape, type View } from "./sidebar";
 import { Landing } from "./welcome";
 
 type SavedMessage = Pick<GenieMessage, "id" | "role" | "parts"> & { model: string | null };
@@ -31,16 +33,16 @@ export function App() {
     }
   }, []);
   useEffect(() => void loadProfile(), [loadProfile]);
-  // What somebody typed on the home page. The chat sends it when it opens, and only once.
-  const typed = useRef<string | null>(null);
+  // What somebody typed on the home page, or that they want to talk. The chat asks for it when it opens, and only once.
+  const typed = useRef<Opening | null>(null);
   const first = useCallback(() => {
-    const text = typed.current;
+    const opening = typed.current;
     typed.current = null;
-    return text;
+    return opening;
   }, []);
-  async function visit(city: string, text: string) {
+  async function visit(city: string, opening: Opening) {
     await request("/api/auth/guest", "POST", { city });
-    typed.current = text;
+    typed.current = opening;
     await loadProfile();
   }
 
@@ -50,11 +52,10 @@ export function App() {
   return <Table profile={profile} reloadProfile={loadProfile} first={first} />;
 }
 
-function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProfile: () => Promise<void>; first: () => string | null }) {
+function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProfile: () => Promise<void>; first: () => Opening | null }) {
   const [talk, setTalk] = useState<Talk | null>(null);
   const [cart, setCart] = useState<Cart | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [intact, setIntact] = useState<boolean | null>(null);
   const [models, setModels] = useState<Model[] | null>(null);
   const [provider, setProvider] = useState<string>();
   const [editing, setEditing] = useState(false);
@@ -77,8 +78,6 @@ function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProf
     // Each part may fail on its own. The next tool call or a return to this window tries again.
     void request<Cart>("/api/cart").then(setCart, console.warn);
     void request<Order[]>("/api/orders").then(setOrders, console.warn);
-    // The API checks the whole record. Its entries are not shown here, so they stay there.
-    void request<{ intact: boolean }>("/api/audit?newest=0").then((audit) => setIntact(audit.intact), console.warn);
   }, []);
 
   useEffect(() => {
@@ -101,6 +100,8 @@ function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProf
 
   // Nobody has asked a visitor for a diet, and the API then excludes nothing. That is not "Non-veg".
   const diet = profile.is_guest && profile.diet === "nonveg" ? undefined : profile.diet;
+  // An allergy told in the chat counts at once, and the cart knows it. "Default settings" beside it would be wrong (M5).
+  const avoids = cart?.avoiding_allergens ?? profile.allergens;
   // What a visitor says about their diet is saved from the chat, so it has to be read again.
   const onToolResult = () => { refresh(); if (profile.is_guest) void reloadProfile(); };
   const onAccount = async () => { await reloadProfile(); refresh(); };
@@ -108,6 +109,16 @@ function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProf
   const startOver = () => { setTalk(newTalk()); setView("chat"); };
   const inCart = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
   const onWay = order && isActive(order) ? order : null;
+  const Settings = profile.is_guest ? AnonymousDialog : ProfileDialog;
+  // What an answer depends on, beside the words it answers: where the food goes, and which model reads them.
+  const tools = (
+    <>
+      {profile.is_guest
+        ? <Picker quiet label="Deliver in" icon={<Icon name="place" />} choices={CITY_CHOICES} value={profile.city} onChoose={(city) => void request("/api/profile", "PATCH", { city }).then(onAccount, console.warn)} />
+        : <button type="button" className="place" title={`Deliver to ${profile.address}`} onClick={() => setEditing(true)}><Icon name="place" /><span><span className="unseen">Deliver to </span>{profile.address}</span></button>}
+      {models && models.length > 1 && <Picker quiet label="Model that answers" icon={<Icon name="model" />} choices={modelChoices(models)} value={provider ?? models[0]!.provider} onChoose={setProvider} />}
+    </>
+  );
   return (
     <div className="page" data-shape={shape} data-view={view}>
       <header>
@@ -117,23 +128,20 @@ function Table({ profile, reloadProfile, first }: { profile: Profile; reloadProf
       <Sidebar
         shape={shape} narrow={narrow} view={view} onView={setView} inCart={inCart} arriving={onWay && onWay.minutes_remaining > 0 ? onWay.minutes_remaining : null}
         profile={profile} onProfile={() => setEditing(true)} onConnect={() => setConnecting(true)} onLogOut={() => void request("/api/auth/logout", "POST").finally(reloadProfile)}
-        models={models ?? []} provider={provider} onProvider={setProvider}
       />
       <ul className={profile.is_guest ? "rules visitor" : "rules"} aria-label="What Genie keeps to">
-        {profile.is_guest
-          ? <li className="city"><select aria-label="City" value={profile.city} onChange={(event) => void request("/api/profile", "PATCH", { city: event.target.value }).then(onAccount, console.warn)}>{CITIES.map((city) => <option key={city}>{city}</option>)}</select></li>
-          : <li>{profile.city}</li>}
+        {profile.is_guest ? <li className="me"><button onClick={() => setEditing(true)}><Icon name="profile" />Anonymous</button></li> : <li>{profile.city}</li>}
+        {profile.is_guest && !diet && !avoids.length && !profile.budget && <li className="defaults">Default settings</li>}
         {diet && <li>{dietWords(diet)}</li>}
-        {profile.allergens.map((allergen) => <li key={allergen}>no {allergen.replaceAll("_", " ")}</li>)}
+        {avoids.map((allergen) => <li key={allergen}>no {allergen.replaceAll("_", " ")}</li>)}
         {profile.budget && <li>{rupees(profile.budget)} budget</li>}
-        {intact !== null && <li className={intact ? "ok" : "refused"} title="Every action is written to a log that shows if it was changed later">{intact ? "✓ record intact" : "✕ record changed"}</li>}
         {profile.is_guest && <li className="log-in"><Link href="/login" className="button">Log in</Link></li>}
       </ul>
-      {editing && <ProfileDialog profile={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setSaved(true); void reloadProfile(); refresh(); }} />}
+      {editing && <Settings profile={profile.is_guest ? { ...profile, allergens: avoids } : profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setSaved(true); void onAccount(); }} />}
       {/* Always there, because a screen reader only notices a change inside it. */}
-      <p className="saved" role="status">{saved && <span>✓ Profile saved. Genie keeps to it from now on.</span>}</p>
+      <p className="saved" role="status">{saved && <span>✓ Saved. Genie keeps to it from now on.</span>}</p>
       {connecting && <ConnectDialog onClose={() => setConnecting(false)} />}
-      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} cart={cart} name={profile.is_guest ? null : profile.name} city={profile.city} visitor={profile.is_guest ? { city: profile.city, diet } : undefined} first={first} onAccount={onAccount} usual={habit && habit.times_ordered > 1 ? habit.restaurant : undefined} onToolResult={onToolResult} onSend={() => setView("chat")} onTrack={() => setView("orders")} /> : <section className="chat" aria-busy />}
+      {talk ? <Chat key={talk.id} conversationId={talk.id} saved={talk.saved} provider={provider} order={order} cart={cart} tools={tools} name={profile.is_guest ? null : profile.name} city={profile.city} visitor={profile.is_guest ? { city: profile.city, diet } : undefined} first={first} onAccount={onAccount} usual={habit && habit.times_ordered > 1 ? habit.restaurant : undefined} onToolResult={onToolResult} onSend={() => setView("chat")} onTrack={() => setView("orders")} /> : <section className="chat" aria-busy />}
       <aside key={view === "orders" ? "orders" : "cart"} aria-label={view === "orders" ? "Orders" : "Cart"}>
         {models?.length === 0 && <p className="problem" role="alert">Genie has no LLM key yet. Add one to web/.env and restart.</p>}
         {view === "orders" ? (

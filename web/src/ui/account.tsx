@@ -1,11 +1,13 @@
 "use client";
 /** Sign-up, login and the profile (M1). The rules for each field are in the API, which also words the errors. */
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Profile } from "@/genie/types";
 import type { Known } from "@/genie/signup";
-import { AddressFields, readAddress } from "./address";
+import { AddressFields, CITY_CHOICES, readAddress } from "./address";
 import { openDialog } from "./dialog";
 import { Field } from "./field";
+import { Picker } from "./picker";
 import { messageOf, request, RequestError } from "./request";
 
 const DIETS = [["veg", "Veg"], ["nonveg", "Non-veg"], ["jain", "Jain"], ["eggetarian", "Eggetarian"]] as const;
@@ -17,7 +19,7 @@ const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shell
 const NameField = ({ saved }: { saved?: string }) => <Field label="Name"><input name="name" required pattern=".*\S.*" title="your name" maxLength={80} autoComplete="given-name" defaultValue={saved} /></Field>;
 
 /** What Genie keeps to: diet, allergies and a default budget (M1). */
-function FoodFields({ profile }: { profile?: Partial<Pick<Profile, "diet" | "allergens" | "budget">> }) {
+function FoodFields({ profile, anonymous }: { /** Without a diet the API excludes nothing. That is "Anything", and not a diet somebody chose. */ anonymous?: boolean; profile?: Partial<Pick<Profile, "diet" | "allergens" | "budget">> }) {
   const other = profile?.allergens?.filter((name) => !ALLERGENS.includes(name)).join(", ");
   return (
     <>
@@ -25,7 +27,7 @@ function FoodFields({ profile }: { profile?: Partial<Pick<Profile, "diet" | "all
         <legend>Diet</legend>
         {/* Nothing is chosen for a new user. Somebody who skips a wrong guess would get wrong dishes (M5). */}
         <div className="checks">
-          {DIETS.map(([value, words]) => <label key={value}><input type="radio" name="diet" value={value} required defaultChecked={value === profile?.diet} />{words}</label>)}
+          {DIETS.map(([value, words]) => <label key={value}><input type="radio" name="diet" value={value} required defaultChecked={value === profile?.diet} />{anonymous && value === "nonveg" ? "Anything" : words}</label>)}
         </div>
       </fieldset>
       <fieldset>
@@ -188,6 +190,32 @@ export function ProfileDialog({ profile, onSaved, onClose }: { profile: Profile;
         <ProfileFields profile={profile} />
         {problem}
         <div className="buttons end-of-form"><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={busy}>Save</button></div>
+      </form>
+    </dialog>
+  );
+}
+
+/**
+ * What Genie goes by without an account. Nobody has to say who they are, so there is no name and no address
+ * here: the settings start at their defaults, last as long as the visit, and can be changed like any others.
+ */
+export function AnonymousDialog({ profile, onSaved, onClose }: { profile: Profile; onSaved: () => void; onClose: () => void }) {
+  const [city, setCity] = useState(profile.city);
+  const { submit, busy, problem } = useForm(async (form) => {
+    const { diet, allergens, budget } = readProfile(form);
+    // Only a new city is sent. The API moves the visitor to the centre of it.
+    await request("/api/profile", "PATCH", { diet, allergens, budget, ...(city !== profile.city && { city }) });
+    onSaved();
+  });
+  return (
+    <dialog ref={openDialog} onClose={onClose} aria-labelledby="anonymous-title">
+      <form onSubmit={submit}>
+        <h2 id="anonymous-title">You are anonymous</h2>
+        <p className="quiet">You start with the default settings: any food, no allergies, no budget. Whatever you change here, Genie keeps to for this visit. It asks who you are only when you order.</p>
+        <Field label="City"><Picker choices={CITY_CHOICES} value={city} onChoose={setCity} /></Field>
+        <FoodFields profile={profile} anonymous />
+        {problem}
+        <div className="buttons end-of-form"><Link href="/login" className="button">Log in</Link><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={busy}>Save</button></div>
       </form>
     </dialog>
   );
