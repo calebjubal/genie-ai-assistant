@@ -45,7 +45,8 @@ const GUEST = `The user is a visitor without an account, so what the lines above
 /** Why (bonus: voice): an ear cannot skim. Three dishes with prices are already a lot to remember. */
 const SPOKEN = `The user is talking to you, and your answer is read aloud to them.
 - Answer in one or two short sentences, as people speak. Name two dishes at most, unless they ask for more.
-- After a preview the page reads the dishes, the total and the address aloud by itself. Do not say them.
+- If a result contains say_exactly, those words are your answer: all of them, unchanged and in English. No "I added", no question of your own. Only a side from get_suggestions may come before them, in half a sentence. If a preview has no say_exactly, do not repeat the dishes, the total and the address: the page reads them aloud by itself.
+- You know only the restaurants on Twiggy. If they have no such dish, say that Twiggy has none, never that the city has none.
 - Their words come from speech recognition. If a dish or a restaurant is misspelled, take the one that sounds most like it. If an allergy is unclear, ask which one before you suggest anything.`;
 
 export function instructionsFor({ profile, cart, orders, mayPlace, alreadyAsked, mustAsk, spoken }: Situation): string {

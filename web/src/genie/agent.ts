@@ -35,11 +35,15 @@ async function read<T>(caller: Caller, path: string): Promise<T> {
   return answer.data as T;
 }
 
-export type Turn = { caller: Caller; history: GenieMessage[]; text: string; models: NamedModel[]; /** The answer is read aloud. */ spoken?: boolean };
+type Asked = { caller: Caller; history: GenieMessage[]; text: string; /** The answer is read aloud. */ spoken?: boolean };
+export type Turn = Asked & { models: NamedModel[] };
 
-export async function runTurn({ caller, history, text, models, spoken = false }: Turn) {
-  const startedAt = Date.now();
-  const chain = modelChain(models);
+/**
+ * Everything a turn is allowed to do, before any model is asked.
+ * Why apart from the model: the one that writes (below) and the one that speaks (live.ts) get the
+ * same tools, limits and instructions, so there is no second way to an order.
+ */
+export async function prepareTurn({ caller, history, text, spoken = false }: Asked) {
   const client = await createMCPClient({
     transport: { type: "http", url: "http://genie.internal/mcp", fetch: (url, init) => serveMcp(new Request(url, init), caller) },
   });
@@ -139,7 +143,16 @@ export async function runTurn({ caller, history, text, models, spoken = false }:
     });
   }
   const allowed = Object.keys(tools).filter((name) => name !== "place_order" || confirmation);
+  const instructions = instructionsFor({ profile, cart, orders, mayPlace: confirmation !== null, alreadyAsked: asked, mustAsk, spoken });
+  return { tools, allowed, instructions, mustAsk, malformed, /** A button asked for the summary, so there is nothing to decide. */ wantsSummary: [ORDER_CART, SIGNED_UP].includes(text.trim()), close: () => client.close() };
+}
+export type PreparedTurn = Awaited<ReturnType<typeof prepareTurn>>;
 
+export async function runTurn(turn: Turn, prepared?: PreparedTurn) {
+  const startedAt = Date.now();
+  const { history, text, models } = turn;
+  const { tools, allowed, instructions, mustAsk, malformed, wantsSummary, close } = prepared ?? (await prepareTurn(turn));
+  const chain = modelChain(models);
   const messages = await convertToModelMessages(
     [...history, { id: "now", role: "user" as const, parts: [{ type: "text" as const, text }] }],
     { tools, ignoreIncompleteToolCalls: true },
@@ -147,14 +160,14 @@ export async function runTurn({ caller, history, text, models, spoken = false }:
   let checkedUpTo = 0;
   const result = streamText({
     model: chain.model,
-    instructions: instructionsFor({ profile, cart, orders, mayPlace: confirmation !== null, alreadyAsked: asked, mustAsk, spoken }),
+    instructions,
     messages,
     tools,
     activeTools: allowed,
     stopWhen: isStepCount(MAX_STEPS),
     prepareStep: ({ steps }) => {
-      // A button asked for the summary, so there is nothing to decide: check the cart as it is now.
-      if (steps.length === 0 && [ORDER_CART, SIGNED_UP].includes(text.trim())) return { toolChoice: { type: "tool" as const, toolName: "preview_order" } };
+      // Check the cart as it is now, instead of repeating an older summary.
+      if (steps.length === 0 && wantsSummary) return { toolChoice: { type: "tool" as const, toolName: "preview_order" } };
       if (mustAsk) return { toolChoice: "none" as const };
       const lastTwo = steps.slice(checkedUpTo).slice(-2);
       const bad = lastTwo.filter((step) => step.toolCalls.some((call) => call.invalid || malformed.has(call.toolCallId)));
@@ -176,5 +189,5 @@ export async function runTurn({ caller, history, text, models, spoken = false }:
     inputTokens: usage.inputTokens,
     outputTokens: usage.outputTokens,
   });
-  return { result, facts, model: chain.answeredBy, close: () => client.close() };
+  return { result, facts, model: chain.answeredBy, close };
 }
