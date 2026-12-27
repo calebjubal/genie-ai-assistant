@@ -5,7 +5,10 @@ export type Answer = { refused: boolean; code?: string; data: any; text: string 
 
 /** Connects a real MCP client, and turns each result into something easy to check. */
 export async function connect(url: string, token: string, options: { era?: Era; fetch?: FetchLike } = {}) {
-  const client = new Client({ name: "twiggy-tests", version: "1.0.0" }, { versionNegotiation: { mode: options.era ?? "auto" } });
+  const client = new Client(
+    { name: "twiggy-tests", version: "1.0.0" },
+    { versionNegotiation: { mode: options.era ?? "auto" } },
+  );
   await client.connect(
     new StreamableHTTPClientTransport(new URL(url), {
       requestInit: { headers: { authorization: `Bearer ${token}` } },

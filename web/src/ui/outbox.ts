@@ -34,16 +34,22 @@ type Decision =
  */
 export function bundle(written: Written[], text: string): { text: string; rest: Written[] } {
   const all = [...written.map((piece) => piece.text), text].join("\n");
-  return all.length <= LONGEST ? { text: all, rest: [] } : { text, rest: written.map((piece) => ({ ...piece, early: true })) };
+  return all.length <= LONGEST
+    ? { text: all, rest: [] }
+    : { text, rest: written.map((piece) => ({ ...piece, early: true })) };
 }
 
 /** `asked` is true while a summary is open, so that a plain yes would order it. */
-export function decide(written: Written[], { draft, typedAt, asked, now }: { draft: string; typedAt: number; asked: boolean; now: number }): Decision | null {
+export function decide(
+  written: Written[],
+  { draft, typedAt, asked, now }: { draft: string; typedAt: number; asked: boolean; now: number },
+): Decision | null {
   if (written.length === 0) return null;
   // As many pieces as fit into one message. The rest follows in the next one.
   let text = written[0]!.text;
   let count = 1;
-  while (count < written.length && text.length + 1 + written[count]!.text.length <= LONGEST) text += `\n${written[count++]!.text}`;
+  while (count < written.length && text.length + 1 + written[count]!.text.length <= LONGEST)
+    text += `\n${written[count++]!.text}`;
 
   // "Yes", and then something too long to fit: that is not a plain yes. Alone it would order, so it is left out.
   if (asked && count < written.length && isPlainYes(text)) text = written[count++]!.text;

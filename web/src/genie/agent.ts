@@ -8,7 +8,16 @@ import { createMCPClient } from "@ai-sdk/mcp";
 import { convertToModelMessages, dynamicTool, isStepCount, streamText, type ToolSet } from "ai";
 import { callApi, type Caller, type Refusal } from "../mcp/api";
 import { serveMcp } from "../mcp/server";
-import { allowedConfirmation, alreadyAsked, isPlainYes, justOffered, justPlaced, mayReplaceCart, ORDER_CART, saysNothing } from "./consent";
+import {
+  allowedConfirmation,
+  alreadyAsked,
+  isPlainYes,
+  justOffered,
+  justPlaced,
+  mayReplaceCart,
+  ORDER_CART,
+  saysNothing,
+} from "./consent";
 import { modelChain, type NamedModel } from "./models";
 import { instructionsFor } from "./prompt";
 import { saidBy, SIGN_UP, SIGNED_UP, signUpInput, signUpTool, startSignUp } from "./signup";
@@ -35,7 +44,13 @@ async function read<T>(caller: Caller, path: string): Promise<T> {
   return answer.data as T;
 }
 
-type Asked = { caller: Caller; history: GenieMessage[]; text: string; /** The answer is read aloud. */ spoken?: boolean; /** The API found an allergy in the message, but no food. */ unclearAllergy?: boolean };
+type Asked = {
+  caller: Caller;
+  history: GenieMessage[];
+  text: string;
+  /** The answer is read aloud. */ spoken?: boolean;
+  /** The API found an allergy in the message, but no food. */ unclearAllergy?: boolean;
+};
 export type Turn = Asked & { models: NamedModel[] };
 
 /**
@@ -45,7 +60,11 @@ export type Turn = Asked & { models: NamedModel[] };
  */
 export async function prepareTurn({ caller, history, text, spoken = false, unclearAllergy = false }: Asked) {
   const client = await createMCPClient({
-    transport: { type: "http", url: "http://genie.internal/mcp", fetch: (url, init) => serveMcp(new Request(url, init), caller) },
+    transport: {
+      type: "http",
+      url: "http://genie.internal/mcp",
+      fetch: (url, init) => serveMcp(new Request(url, init), caller),
+    },
   });
   const [mcpTools, profile, cart, orders] = await Promise.all([
     client.tools(),
@@ -60,7 +79,11 @@ export async function prepareTurn({ caller, history, text, spoken = false, uncle
   const placed = justPlaced(history);
   // "Yes" to "anything else?" names no dish either.
   const askAllergy = !asked && unclearAllergy;
-  const mustAsk = askAllergy || (!asked && cart.items.length === 0 && ((saysNothing(text) && !justOffered(history)) || (placed && isPlainYes(text))));
+  const mustAsk =
+    askAllergy ||
+    (!asked &&
+      cart.items.length === 0 &&
+      ((saysNothing(text) && !justOffered(history)) || (placed && isPlainYes(text))));
   const mayReplace = mayReplaceCart(history, text);
   const malformed = new Set<string>();
   // "maybe": the answer was lost, so nobody knows whether the dish is in the cart.
@@ -88,7 +111,8 @@ export async function prepareTurn({ caller, history, text, spoken = false, uncle
               error: {
                 code: "NOT_CONFIRMED",
                 message: "The user has not said yes to this exact order.",
-                next_step: "Call preview_order, show the user the result and ask. Place the order only after they answer.",
+                next_step:
+                  "Call preview_order, show the user the result and ask. Place the order only after they answer.",
               },
             };
           }
@@ -99,7 +123,8 @@ export async function prepareTurn({ caller, history, text, spoken = false, uncle
             return {
               error: {
                 code: "MAYBE_ADDED",
-                message: "Twiggy did not answer the first time, so this dish may be in the cart already. It was not added again.",
+                message:
+                  "Twiggy did not answer the first time, so this dish may be in the cart already. It was not added again.",
                 next_step: "Call view_cart. If the dish is missing there, add it again.",
               },
             };
@@ -115,11 +140,14 @@ export async function prepareTurn({ caller, history, text, spoken = false, uncle
           }
           if (name === "add_to_cart") added.set(input.dish_id, "yes");
           const allowedInput = input.replace_cart && !mayReplace ? { ...input, replace_cart: false } : input;
-          const { output, malformed: bad } = plain((await inOrder(async () => tool.execute!(allowedInput, options))) as McpResult);
+          const { output, malformed: bad } = plain(
+            (await inOrder(async () => tool.execute!(allowedInput, options))) as McpResult,
+          );
           const refusal = (output as { error?: Refusal }).error;
           // The API's advice is to ask and call again. Here "again" has to wait for the user's answer.
           if (refusal?.code === "DIFFERENT_RESTAURANT" && !mayReplace) {
-            refusal.next_step = "The user has not agreed to lose the current cart. Do not call add_to_cart again now. Ask in one sentence whether to start a new cart or keep the current one; the page shows both as buttons.";
+            refusal.next_step =
+              "The user has not agreed to lose the current cart. Do not call add_to_cart again now. Ask in one sentence whether to start a new cart or keep the current one; the page shows both as buttons.";
           }
           if (bad) malformed.add(options.toolCallId);
           // A refused add may be tried again, for example with replace_cart after the user agreed.
@@ -130,7 +158,8 @@ export async function prepareTurn({ caller, history, text, spoken = false, uncle
           }
           if (name === "view_cart" && !refusal) {
             const inCart = new Set((output as Cart).items.map((item) => item.dish_id as unknown));
-            for (const [dish, state] of added) if (state === "maybe") inCart.has(dish) ? added.set(dish, "yes") : added.delete(dish);
+            for (const [dish, state] of added)
+              if (state === "maybe") inCart.has(dish) ? added.set(dish, "yes") : added.delete(dish);
           }
           return output;
         },
@@ -146,15 +175,37 @@ export async function prepareTurn({ caller, history, text, spoken = false, uncle
     });
   }
   const allowed = Object.keys(tools).filter((name) => name !== "place_order" || confirmation);
-  const instructions = instructionsFor({ profile, cart, orders, mayPlace: confirmation !== null, alreadyAsked: asked, justPlaced: placed, mustAsk, askAllergy, spoken });
-  return { tools, allowed, instructions, mustAsk, malformed, /** A button asked for the summary, so there is nothing to decide. */ wantsSummary: [ORDER_CART, SIGNED_UP].includes(text.trim()), close: () => client.close() };
+  const instructions = instructionsFor({
+    profile,
+    cart,
+    orders,
+    mayPlace: confirmation !== null,
+    alreadyAsked: asked,
+    justPlaced: placed,
+    mustAsk,
+    askAllergy,
+    spoken,
+  });
+  return {
+    tools,
+    allowed,
+    instructions,
+    mustAsk,
+    malformed,
+    /** A button asked for the summary, so there is nothing to decide. */ wantsSummary: [
+      ORDER_CART,
+      SIGNED_UP,
+    ].includes(text.trim()),
+    close: () => client.close(),
+  };
 }
 export type PreparedTurn = Awaited<ReturnType<typeof prepareTurn>>;
 
 export async function runTurn(turn: Turn, prepared?: PreparedTurn) {
   const startedAt = Date.now();
   const { history, text, models } = turn;
-  const { tools, allowed, instructions, mustAsk, malformed, wantsSummary, close } = prepared ?? (await prepareTurn(turn));
+  const { tools, allowed, instructions, mustAsk, malformed, wantsSummary, close } =
+    prepared ?? (await prepareTurn(turn));
   const chain = modelChain(models);
   const messages = await convertToModelMessages(
     [...history, { id: "now", role: "user" as const, parts: [{ type: "text" as const, text }] }],
@@ -170,10 +221,13 @@ export async function runTurn(turn: Turn, prepared?: PreparedTurn) {
     stopWhen: isStepCount(MAX_STEPS),
     prepareStep: ({ steps }) => {
       // Check the cart as it is now, instead of repeating an older summary.
-      if (steps.length === 0 && wantsSummary) return { toolChoice: { type: "tool" as const, toolName: "preview_order" } };
+      if (steps.length === 0 && wantsSummary)
+        return { toolChoice: { type: "tool" as const, toolName: "preview_order" } };
       if (mustAsk) return { toolChoice: "none" as const };
       const lastTwo = steps.slice(checkedUpTo).slice(-2);
-      const bad = lastTwo.filter((step) => step.toolCalls.some((call) => call.invalid || malformed.has(call.toolCallId)));
+      const bad = lastTwo.filter((step) =>
+        step.toolCalls.some((call) => call.invalid || malformed.has(call.toolCallId)),
+      );
       if (bad.length === 2) {
         chain.moveOn("two malformed tool calls in a row");
         checkedUpTo = steps.length;

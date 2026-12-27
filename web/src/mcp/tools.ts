@@ -93,7 +93,8 @@ export const tools: Record<ToolName, Tool> = {
   },
   cancel_order: {
     title: "Cancel an order",
-    description: "Cancels an order for good. Only possible until the restaurant starts preparing it. Call it only when the user asks to cancel.",
+    description:
+      "Cancels an order for good. Only possible until the restaurant starts preparing it. Call it only when the user asks to cancel.",
     hints: FINAL,
     call: ({ order_id }) => ({ method: "POST", path: `/api/orders/${inPath(order_id)}/cancel` }),
   },

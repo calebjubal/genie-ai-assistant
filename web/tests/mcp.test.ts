@@ -15,7 +15,10 @@ beforeEach(() => {
   vi.stubEnv("PROXY_SECRET", "the-shared-secret");
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
-    if (url.pathname === "/api/profile") return new Response("{}", { status: new Headers(init.headers).get("authorization") === "Bearer good" ? 200 : 401 });
+    if (url.pathname === "/api/profile")
+      return new Response("{}", {
+        status: new Headers(init.headers).get("authorization") === "Bearer good" ? 200 : 401,
+      });
     calls.push({ url, init });
     return answer(url);
   });
@@ -27,18 +30,22 @@ afterEach(() => {
 });
 
 /** Calls our handler directly, as Genie will. Extra headers play the part of a visitor. */
-const direct = (headers: Record<string, string> = {}) => (url: string | URL, init?: RequestInit) => {
-  const request = new Request(url, init);
-  for (const [name, value] of Object.entries(headers)) request.headers.set(name, value);
-  return handleMcp(request);
-};
+const direct =
+  (headers: Record<string, string> = {}) =>
+  (url: string | URL, init?: RequestInit) => {
+    const request = new Request(url, init);
+    for (const [name, value] of Object.entries(headers)) request.headers.set(name, value);
+    return handleMcp(request);
+  };
 const twiggy = (headers?: Record<string, string>) => connect(URL_, "good", { fetch: direct(headers) });
 const post = (headers: Record<string, string>) =>
-  handleMcp(new Request(URL_, {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
-  }));
+  handleMcp(
+    new Request(URL_, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    }),
+  );
 
 test.each([
   ["no token", {}],
@@ -54,16 +61,32 @@ test("offers exactly the ten tools, fully typed, with no way to override a rule"
   const { client } = await twiggy();
   const { tools } = await client.listTools();
   expect(tools.map((tool) => tool.name).sort()).toEqual([
-    "add_to_cart", "cancel_order", "get_menu", "get_suggestions", "place_order", "preview_order", "search_restaurants", "track_order", "update_cart_item", "view_cart",
+    "add_to_cart",
+    "cancel_order",
+    "get_menu",
+    "get_suggestions",
+    "place_order",
+    "preview_order",
+    "search_restaurants",
+    "track_order",
+    "update_cart_item",
+    "view_cart",
   ]);
   const inputs = tools.flatMap((tool) => Object.keys(tool.inputSchema.properties ?? {}));
   expect(inputs.filter((name) => /force|override|address|user|skip|approved/i.test(name))).toEqual([]);
-  for (const tool of tools) expect(tool).toMatchObject({ description: expect.any(String), outputSchema: { type: "object" }, annotations: { openWorldHint: false } });
+  for (const tool of tools)
+    expect(tool).toMatchObject({
+      description: expect.any(String),
+      outputSchema: { type: "object" },
+      annotations: { openWorldHint: false },
+    });
 });
 
 test("tells every assistant about opening hours, and to speak for Twiggy only", async () => {
   const { client } = await twiggy();
-  expect(client.getInstructions()).toMatch(/is_open says whether a restaurant takes orders right now. It is always right.*tell the user when they open/);
+  expect(client.getInstructions()).toMatch(
+    /is_open says whether a restaurant takes orders right now. It is always right.*tell the user when they open/,
+  );
   expect(client.getInstructions()).toMatch(/no restaurant on Twiggy in that city.*Never say that the city has none/);
   const { tools } = await client.listTools();
   const search = JSON.stringify(tools.find((tool) => tool.name === "search_restaurants")?.outputSchema);
@@ -71,7 +94,11 @@ test("tells every assistant about opening hours, and to speak for Twiggy only", 
 });
 
 test("sends the user's own token and address, and marks the channel", async () => {
-  const { call } = await twiggy({ "x-real-ip": "203.0.113.7", "x-twiggy-client-ip": "1.1.1.1", "x-twiggy-channel": "genie" });
+  const { call } = await twiggy({
+    "x-real-ip": "203.0.113.7",
+    "x-twiggy-client-ip": "1.1.1.1",
+    "x-twiggy-channel": "genie",
+  });
   await call("view_cart");
   expect(calls[0]!.init.headers).toEqual({
     authorization: "Bearer good",
@@ -88,9 +115,16 @@ test("turns search inputs into query parameters", async () => {
 });
 
 test("passes a refusal on with its code and next step", async () => {
-  answer = () => Response.json({ error: { code: "ALLERGEN", message: "Contains peanut.", next_step: "Pick another dish." } }, { status: 422 });
+  answer = () =>
+    Response.json(
+      { error: { code: "ALLERGEN", message: "Contains peanut.", next_step: "Pick another dish." } },
+      { status: 422 },
+    );
   const { call } = await twiggy();
-  expect(await call("add_to_cart", { dish_id: "D1" })).toMatchObject({ refused: true, data: { error: { code: "ALLERGEN", next_step: "Pick another dish." } } });
+  expect(await call("add_to_cart", { dish_id: "D1" })).toMatchObject({
+    refused: true,
+    data: { error: { code: "ALLERGEN", next_step: "Pick another dish." } },
+  });
 });
 
 test("an invented allergy input is refused, not quietly dropped", async () => {

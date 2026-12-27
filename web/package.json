@@ -11,6 +11,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "format": "prettier --write \"{src,tests,evals}/**/*.{ts,tsx,css}\" \"*.ts\"",
+    "format:check": "prettier --check \"{src,tests,evals}/**/*.{ts,tsx,css}\" \"*.ts\"",
     "test": "vitest run",
     "test:live": "vitest run",
     "eval": "tsx --env-file=.env evals/run.ts",
@@ -37,6 +39,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"

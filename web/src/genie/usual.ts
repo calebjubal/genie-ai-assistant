@@ -5,7 +5,11 @@
  */
 import type { Order } from "./types";
 
-export type Usual = { restaurant: string; items: { dish_id: string; name: string; quantity: number }[]; times_ordered: number };
+export type Usual = {
+  restaurant: string;
+  items: { dish_id: string; name: string; quantity: number }[];
+  times_ordered: number;
+};
 
 /**
  * One for each restaurant, because people ask for "my usual from Dosa Co 25". The habit comes
@@ -16,8 +20,15 @@ export function usualOrders(orders: Order[]): Usual[] {
   // Newest first, as the API returns them. A Map and sort() both keep that order.
   for (const order of orders) {
     if (order.status === "CANCELLED") continue;
-    const key = [order.restaurant.restaurant_id, ...order.items.map((item) => `${item.dish_id}x${item.quantity}`).sort()].join();
-    const meal = meals.get(key) ?? { restaurant: order.restaurant.name, items: order.items.map(({ dish_id, name, quantity }) => ({ dish_id, name, quantity })), times_ordered: 0 };
+    const key = [
+      order.restaurant.restaurant_id,
+      ...order.items.map((item) => `${item.dish_id}x${item.quantity}`).sort(),
+    ].join();
+    const meal = meals.get(key) ?? {
+      restaurant: order.restaurant.name,
+      items: order.items.map(({ dish_id, name, quantity }) => ({ dish_id, name, quantity })),
+      times_ordered: 0,
+    };
     meal.times_ordered += 1;
     meals.set(key, meal);
   }

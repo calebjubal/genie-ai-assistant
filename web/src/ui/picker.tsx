@@ -25,12 +25,29 @@ type Props = {
 
 export function Picker({ choices, value, onChoose, label, name, icon, quiet, disabled }: Props) {
   return (
-    <select className={quiet ? "menu quiet-menu" : "menu"} aria-label={label} title={label} name={name} value={value} disabled={disabled} onChange={(event) => onChoose(event.target.value)}>
+    <select
+      className={quiet ? "menu quiet-menu" : "menu"}
+      aria-label={label}
+      title={label}
+      name={name}
+      value={value}
+      disabled={disabled}
+      onChange={(event) => onChoose(event.target.value)}
+    >
       {/* What the closed menu shows: only the name, without the note. */}
-      <button type="button">{icon}<span>{choices.find((choice) => choice.value === value)?.words}</span></button>
+      <button type="button">
+        {icon}
+        <span>{choices.find((choice) => choice.value === value)?.words}</span>
+      </button>
       {choices.map((choice) => (
         <option key={choice.value} value={choice.value}>
-          <span>{choice.words}</span>{choice.note && <small><span className="unseen">, </span>{choice.note}</small>}
+          <span>{choice.words}</span>
+          {choice.note && (
+            <small>
+              <span className="unseen">, </span>
+              {choice.note}
+            </small>
+          )}
         </option>
       ))}
     </select>

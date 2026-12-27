@@ -18,7 +18,8 @@ export const forTheEar = (text: string) =>
     .replace(/[ \t]+/g, " ")
     .trim();
 
-const list = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
+const list = (parts: string[]) =>
+  parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 
 function summary(preview: Preview): string {
   const dishes = list(preview.items.map((item) => `${item.quantity} ${item.name}`));
@@ -32,10 +33,15 @@ function summary(preview: Preview): string {
 /** What has to be heard before somebody may say yes to this call's order, word for word. */
 export function orderAloud({ tool, output }: Pick<ToolCall, "tool" | "output">): string {
   if (tool === "preview_order") return forTheEar(summary(output as unknown as Preview));
-  return forTheEar(`This is a large order, ₹${(output as unknown as Order).total} in total. Say yes once more to order it.`);
+  return forTheEar(
+    `This is a large order, ₹${(output as unknown as Order).total} in total. Say yes once more to order it.`,
+  );
 }
 
-const bare = (text: string) => forTheEar(text).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const bare = (text: string) =>
+  forTheEar(text)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
 /** Whether these words were said, all of them. Commas and spaces do not count, since they are written by ear. */
 export const saysAll = (said: string, words: string) => bare(said).includes(bare(words));
 
@@ -53,7 +59,15 @@ export function answerAloud(messages: GenieMessage[]): string {
   const asked = openOrder(messages);
   // The summary ends with the question. Heard twice, "shall I order?" only makes people wait.
   if (!asked) return forTheEar(textOf(last));
-  return `${forTheEar(sentences(textOf(last)).filter((part) => !part.endsWith("?")).join(" "))} ${orderAloud(asked)}`.trim();
+  return `${forTheEar(
+    sentences(textOf(last))
+      .filter((part) => !part.endsWith("?"))
+      .join(" "),
+  )} ${orderAloud(asked)}`.trim();
 }
 
-export const sentences = (text: string) => text.split(/(?<=[.!?।])\s+|\n+/).map((part) => part.trim()).filter(Boolean);
+export const sentences = (text: string) =>
+  text
+    .split(/(?<=[.!?।])\s+|\n+/)
+    .map((part) => part.trim())
+    .filter(Boolean);

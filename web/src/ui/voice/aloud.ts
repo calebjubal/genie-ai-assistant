@@ -67,7 +67,10 @@ export function hush() {
   turn += 1;
   hold(false);
   globalThis.speechSynthesis?.cancel();
-  for (const piece of playing) { piece.onended = null; piece.stop(); }
+  for (const piece of playing) {
+    piece.onended = null;
+    piece.stop();
+  }
   playing.clear();
   endsAt = 0;
   quiet.splice(0).forEach((done) => done());
@@ -89,7 +92,11 @@ function play(sound: AudioBuffer) {
     if (playing.size === 0) quiet.splice(0).forEach((done) => done());
   };
 }
-const ready = () => { speaker ??= new AudioContext(); if (!held) void speaker.resume(); return speaker; };
+const ready = () => {
+  speaker ??= new AudioContext();
+  if (!held) void speaker.resume();
+  return speaker;
+};
 
 /** One piece of Genie's answer, as it comes from Gemini Live: 24,000 samples a second. */
 export function playPiece(base64: string) {
@@ -134,7 +141,10 @@ export async function say(text: string): Promise<void> {
     await new Promise<void>((done) => {
       // Some browsers never report the end. Then the microphone would stay off for good.
       const timer = setTimeout(done, 4_000 + words.length * 120);
-      piece.onend = piece.onerror = () => { clearTimeout(timer); done(); };
+      piece.onend = piece.onerror = () => {
+        clearTimeout(timer);
+        done();
+      };
       speechSynthesis.speak(piece);
     });
   }

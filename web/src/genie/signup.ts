@@ -30,7 +30,12 @@ export const signUpTool =
   "Shows the visitor a sign-up form in the chat. Pass only what they wrote about themselves, in their own words, and leave out the rest: the form asks for it. Call it again when they write more details. It never takes a password.";
 
 const LONGEST = { name: 80, email: 200, flat: 80, area: 120, landmark: 80 } as const;
-const DIETS = { veg: /\bveg(etarian)?s?\b/, nonveg: /\bnon[\s-]?veg|\bmeat\b|\beverything\b/, jain: /\bjain\b/, eggetarian: /\begg/ };
+const DIETS = {
+  veg: /\bveg(etarian)?s?\b/,
+  nonveg: /\bnon[\s-]?veg|\bmeat\b|\beverything\b/,
+  jain: /\bjain\b/,
+  eggetarian: /\begg/,
+};
 const plain = (text: string) => ` ${(text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).join(" ")} `;
 
 /**
@@ -43,13 +48,20 @@ export function written(input: Known, said: string): Known {
   const known: Known = {};
   for (const [name, longest] of Object.entries(LONGEST) as [keyof typeof LONGEST, number][]) {
     const value = input[name]?.trim();
-    if (value && value.length <= longest && plain(value).trim() && plain(said).includes(plain(value))) known[name] = value;
+    if (value && value.length <= longest && plain(value).trim() && plain(said).includes(plain(value)))
+      known[name] = value;
   }
   if (input.diet && DIETS[input.diet].test(said.toLowerCase())) known.diet = input.diet;
   return known;
 }
 
-const NAMES: [keyof Known, string][] = [["name", "name"], ["email", "email"], ["diet", "diet"], ["flat", "door number"], ["area", "street"]];
+const NAMES: [keyof Known, string][] = [
+  ["name", "name"],
+  ["email", "email"],
+  ["diet", "diet"],
+  ["flat", "door number"],
+  ["area", "street"],
+];
 export const wordsFor = (known: Known) => NAMES.filter(([key]) => known[key]).map(([, words]) => words);
 
 export function startSignUp(input: Known, said: string) {
@@ -57,7 +69,8 @@ export function startSignUp(input: Known, said: string) {
   return {
     known,
     still_missing: [...NAMES.filter(([key]) => !known[key]).map(([, words]) => words), "password"],
-    next_step: "The page now shows the form under your answer. Ask in one sentence to check it and fill in the rest. Do not list the fields, and never ask for the password in the chat.",
+    next_step:
+      "The page now shows the form under your answer. Ask in one sentence to check it and fill in the rest. Do not list the fields, and never ask for the password in the chat.",
   };
 }
 
@@ -70,10 +83,13 @@ export function startSignUp(input: Known, said: string) {
 export function openSignUp(messages: GenieMessage[]): Known | null {
   const last = messages.at(-1);
   if (last?.role !== "assistant") return null;
-  const asks = toolCalls(last).some(({ tool, output }) => (tool === SIGN_UP && output && !output.error) || output?.error?.code === "ACCOUNT_NEEDED");
+  const asks = toolCalls(last).some(
+    ({ tool, output }) => (tool === SIGN_UP && output && !output.error) || output?.error?.code === "ACCOUNT_NEEDED",
+  );
   if (!asks) return null;
   const said = messages.flatMap(toolCalls).filter(({ tool, output }) => tool === SIGN_UP && output && !output.error);
   return Object.assign({}, ...said.map(({ output }) => output!.known)) as Known;
 }
 
-export const saidBy = (messages: GenieMessage[], text: string) => [...messages.filter(({ role }) => role === "user").map(textOf), text].join("\n");
+export const saidBy = (messages: GenieMessage[], text: string) =>
+  [...messages.filter(({ role }) => role === "user").map(textOf), text].join("\n");

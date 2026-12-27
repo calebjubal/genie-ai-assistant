@@ -27,10 +27,16 @@ describe("how a chat begins", () => {
   it.skipIf(!existsSync(DATA))("knows which cuisines each city really has", () => {
     const places: { city: string; cuisine: string; is_open: boolean }[] = JSON.parse(readFileSync(DATA, "utf8"));
     for (const [cuisine, cities] of Object.entries(SOLD_IN)) {
-      expect(CITIES.filter((city) => places.some((place) => place.is_open && place.city === city && place.cuisine === cuisine)), cuisine).toEqual(cities);
+      expect(
+        CITIES.filter((city) =>
+          places.some((place) => place.is_open && place.city === city && place.cuisine === cuisine),
+        ),
+        cuisine,
+      ).toEqual(cities);
     }
   });
-  it("greets by the clock", () => expect([4, 5, 12, 17].map(greetingAt)).toEqual(["Good evening", "Good morning", "Good afternoon", "Good evening"]));
+  it("greets by the clock", () =>
+    expect([4, 5, 12, 17].map(greetingAt)).toEqual(["Good evening", "Good morning", "Good afternoon", "Good evening"]));
   it("uses only drawings that are in the tile", () => {
     for (const [, id] of tile.matchAll(/href="#(\w+)"/g)) expect(tile).toContain(`<symbol id="${id}"`);
   });

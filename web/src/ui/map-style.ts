@@ -3,8 +3,16 @@
  * Shops, bus stops and house icons are hidden, so that the rider, the road and the two pins are
  * the only things that stand out. Street and area names stay, because they answer "how far is it?".
  */
-const paint = (featureType: string, elementType: string, color: string) => ({ featureType, elementType, stylers: [{ color }] });
-const hide = (featureType: string, elementType = "all") => ({ featureType, elementType, stylers: [{ visibility: "off" }] });
+const paint = (featureType: string, elementType: string, color: string) => ({
+  featureType,
+  elementType,
+  stylers: [{ color }],
+});
+const hide = (featureType: string, elementType = "all") => ({
+  featureType,
+  elementType,
+  stylers: [{ visibility: "off" }],
+});
 
 export const MAP_STYLE: google.maps.MapTypeStyle[] = [
   paint("all", "geometry", "#f5efe2"),

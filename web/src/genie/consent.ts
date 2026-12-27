@@ -45,7 +45,12 @@ const NOT_JUST_HAAN =
 /** True only for a plain yes. When in doubt it is false, and Genie asks again. */
 export function isPlainYes(text: string): boolean {
   const said = text.toLowerCase().replaceAll("’", "'").trim();
-  return said.length <= 80 && YES.test(said) && !NOT_JUST_YES.test(said) && !NOT_JUST_HAAN.test(said.normalize("NFD").replaceAll("\u093c", ""));
+  return (
+    said.length <= 80 &&
+    YES.test(said) &&
+    !NOT_JUST_YES.test(said) &&
+    !NOT_JUST_HAAN.test(said.normalize("NFD").replaceAll("\u093c", ""))
+  );
 }
 
 export function allowedConfirmation(history: GenieMessage[], text: string): string | null {
@@ -53,10 +58,12 @@ export function allowedConfirmation(history: GenieMessage[], text: string): stri
 }
 
 // "No, start a new cart" agrees too, so these words count whatever stands around them.
-const NEW_CART = /\b(new|fresh|naya) cart\b|\b(replace|empty|clear|drop|forget) (the |my |this |that )?(old |current )?cart\b|\bstart over\b/;
+const NEW_CART =
+  /\b(new|fresh|naya) cart\b|\b(replace|empty|clear|drop|forget) (the |my |this |that )?(old |current )?cart\b|\bstart over\b/;
 const NO_NEW_CART = /\bno (new|fresh|naya) cart\b|\b(don'?t|do not|never|not) (\w+ ){0,4}(cart|over)\b/;
 const SWITCHES = /\b(new|other) (one|place|restaurant)\b|\bswitch\b|\breplace (it|them)\b|\bstart (a )?(new|fresh)\b/;
-const ASKS = /(?<![\p{L}\p{M}])(what|how|why|when|where|which|who|kitn[aei]|kya|kab|kaise|kyu+n?)(?![\p{L}\p{M}])|^(is|are|does|did|will|would|has|have|should)\b/u;
+const ASKS =
+  /(?<![\p{L}\p{M}])(what|how|why|when|where|which|who|kitn[aei]|kya|kab|kaise|kyu+n?)(?![\p{L}\p{M}])|^(is|are|does|did|will|would|has|have|should)\b/u;
 const KEEPS_IT = /(?<![\p{L}\p{M}])(no|nope|not|don'?t|never|keep|cancel|wait|nahi+n?|mat|नहीं|मत)(?![\p{L}\p{M}])/u;
 export const startNewCart = (restaurant: string) => `Start a new cart with ${restaurant}.`;
 export const keepCart = (restaurant: string) => `Keep my cart from ${restaurant}.`;
@@ -75,7 +82,9 @@ export function openCartChoice(history: GenieMessage[]): { from: string; to: str
   if (last?.role !== "assistant") return null;
   const added = toolCalls(last).findLast(({ tool, output }) => tool === "add_to_cart" && output);
   const error = added?.output?.error;
-  return error?.code === "DIFFERENT_RESTAURANT" && error.cart_restaurant && error.new_restaurant ? { from: error.cart_restaurant, to: error.new_restaurant } : null;
+  return error?.code === "DIFFERENT_RESTAURANT" && error.cart_restaurant && error.new_restaurant
+    ? { from: error.cart_restaurant, to: error.new_restaurant }
+    : null;
 }
 
 /**
@@ -92,15 +101,22 @@ export function mayReplaceCart(history: GenieMessage[], text: string): boolean {
   if (NEW_CART.test(said)) return true;
   if (said.includes("?") || KEEPS_IT.test(said)) return false;
   // Models also ask in their own words, without trying first. A yes to that counts as well.
-  const askedInWords = last?.role === "assistant" && /\b(new|naya|fresh|replac\w*) (your |the |my )?(current |existing )?cart\b[^?]*\?/i.test(textOf(last));
+  const askedInWords =
+    last?.role === "assistant" &&
+    /\b(new|naya|fresh|replac\w*) (your |the |my )?(current |existing )?cart\b[^?]*\?/i.test(textOf(last));
   const choice = openCartChoice(history);
-  return ((askedInWords || choice !== null) && (YES.test(said) || SWITCHES.test(said))) || (choice !== null && names(said, choice));
+  return (
+    ((askedInWords || choice !== null) && (YES.test(said) || SWITCHES.test(said))) ||
+    (choice !== null && names(said, choice))
+  );
 }
 
 const SAYS_NOTHING = new Set(
-  ("i i'm im am we me us you can could would will want wanna need like feel feeling order get give bring find show some something anything thing stuff nice good great tasty yummy delicious best " +
+  (
+    "i i'm im am we me us you can could would will want wanna need like feel feeling order get give bring find show some something anything thing stuff nice good great tasty yummy delicious best " +
     "food meal eat eating hungry starving to for of a an the and please hi hey hello genie now today here my is so very really " +
-    "kuch kuchh accha acha achha achcha badhiya mast khana khane khila khilao do de dedo mangwa mangao chahiye mujhe hai bhai yaar bhook lagi ko ka").split(" "),
+    "kuch kuchh accha acha achha achcha badhiya mast khana khane khila khilao do de dedo mangwa mangao chahiye mujhe hai bhai yaar bhook lagi ko ka"
+  ).split(" "),
 );
 
 /**
@@ -110,14 +126,24 @@ const SAYS_NOTHING = new Set(
  * still searched for "nice food" and offered whatever came first.
  */
 export function saysNothing(text: string): boolean {
-  const words = text.toLowerCase().replaceAll("’", "'").match(/[\p{L}\p{M}\p{N}']+/gu) ?? [];
+  const words =
+    text
+      .toLowerCase()
+      .replaceAll("’", "'")
+      .match(/[\p{L}\p{M}\p{N}']+/gu) ?? [];
   return words.length > 0 && words.every((word) => SAYS_NOTHING.has(word));
 }
 
 /** True if Genie's last message came from looking at dishes. "Please" then means one of them (M4). */
 export function justOffered(history: GenieMessage[]): boolean {
   const last = history.at(-1);
-  return last?.role === "assistant" && toolCalls(last).some(({ tool, output }) => ["search_restaurants", "get_menu", "get_suggestions"].includes(tool) && !!output && !output.error);
+  return (
+    last?.role === "assistant" &&
+    toolCalls(last).some(
+      ({ tool, output }) =>
+        ["search_restaurants", "get_menu", "get_suggestions"].includes(tool) && !!output && !output.error,
+    )
+  );
 }
 
 /** True right after an order. Genie has asked then whether there is anything else (M4). */
@@ -126,7 +152,10 @@ export function justPlaced(history: GenieMessage[]): boolean {
   return last?.role === "assistant" && placedIn(last);
 }
 export const placedIn = (message: GenieMessage) =>
-  toolCalls(message).some(({ tool, output }) => tool === "place_order" && !!output && !output.error && output.status !== "needs_second_confirmation");
+  toolCalls(message).some(
+    ({ tool, output }) =>
+      tool === "place_order" && !!output && !output.error && output.status !== "needs_second_confirmation",
+  );
 
 /** True if Genie's last message was a question and nothing else, so it must not ask a second time. */
 export function alreadyAsked(history: GenieMessage[]): boolean {

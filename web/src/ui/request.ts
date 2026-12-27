@@ -1,6 +1,9 @@
 /** Calls the Commerce API from the browser. The login cookie goes along by itself. */
 export class RequestError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -12,7 +15,8 @@ export async function request<T>(path: string, method = "GET", body?: unknown): 
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new RequestError(response.status, data?.error?.message ?? "Twiggy did not answer. Try again in a moment.");
+  if (!response.ok)
+    throw new RequestError(response.status, data?.error?.message ?? "Twiggy did not answer. Try again in a moment.");
   return data as T;
 }
 

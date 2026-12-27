@@ -22,8 +22,32 @@ const SPEAKS = { model: "google/gemini-3.8-flash-lite-tts", voice: "Aoede" } as 
 
 /** Words that a speech model does not expect. Mostly what people order, and what they are allergic to. */
 const VOCABULARY = [
-  "Genie", "Twiggy", "masala dosa", "idli", "medu vada", "sambar", "biryani", "paneer tikka", "kadai paneer", "dal makhani", "rogan josh",
-  "gulab jamun", "rasmalai", "chaat", "pani puri", "dabeli", "kathi roll", "chettinad chicken", "peanut chikki", "Jain", "moongphali", "kaju", "badam", "doodh", "anda", "jhinga",
+  "Genie",
+  "Twiggy",
+  "masala dosa",
+  "idli",
+  "medu vada",
+  "sambar",
+  "biryani",
+  "paneer tikka",
+  "kadai paneer",
+  "dal makhani",
+  "rogan josh",
+  "gulab jamun",
+  "rasmalai",
+  "chaat",
+  "pani puri",
+  "dabeli",
+  "kathi roll",
+  "chettinad chicken",
+  "peanut chikki",
+  "Jain",
+  "moongphali",
+  "kaju",
+  "badam",
+  "doodh",
+  "anda",
+  "jhinga",
 ];
 
 /** The free plan has 1,000 minutes a month. A tab that was forgotten must not use them up. */
@@ -57,8 +81,15 @@ export default defineAgent({
     const user = await job.waitForParticipant();
     const { room } = job;
     const tell = (message: FromAgent) =>
-      room.localParticipant?.publishData(new TextEncoder().encode(JSON.stringify(message)), { reliable: true, topic: TOPIC, destination_identities: [user.identity] })
-        .catch((error: unknown) => console.warn("The page did not get a message:", error instanceof Error ? error.message : error));
+      room.localParticipant
+        ?.publishData(new TextEncoder().encode(JSON.stringify(message)), {
+          reliable: true,
+          topic: TOPIC,
+          destination_identities: [user.identity],
+        })
+        .catch((error: unknown) =>
+          console.warn("The page did not get a message:", error instanceof Error ? error.message : error),
+        );
 
     const ears = new Ears();
     const pass = (turn: Turn) => {
@@ -68,7 +99,10 @@ export default defineAgent({
 
     const session = new voice.AgentSession({
       vad: job.proc.userData.vad as inference.VAD,
-      stt: new inference.STT({ model: HEARS, modelOptions: { language_codes: ["en", "hi"], custom_vocabulary: VOCABULARY } }),
+      stt: new inference.STT({
+        model: HEARS,
+        modelOptions: { language_codes: ["en", "hi"], custom_vocabulary: VOCABULARY },
+      }),
       tts: new inference.TTS({ ...SPEAKS, language: "en" }),
       transcriptionTimeout: 5_000,
       userAwayTimeout: null,
@@ -101,7 +135,9 @@ export default defineAgent({
       if (message?.do !== "say") return;
       const { id, text, firm } = message;
       let failed = false;
-      const wentWrong = ({ error }: voice.ErrorEvent) => { failed ||= error.type === "tts_error"; };
+      const wentWrong = ({ error }: voice.ErrorEvent) => {
+        failed ||= error.type === "tts_error";
+      };
       session.on(On.Error, wentWrong);
       const speech = session.say(text, { allowInterruptions: !firm, addToChatCtx: false });
       speech.addDoneCallback(() => {
@@ -111,7 +147,13 @@ export default defineAgent({
     });
 
     // Nothing is recorded: neither the sound nor the words (see SAFETY.md).
-    await session.start({ agent: new Genie((transcript) => pass(ears.finished(transcript))), room, record: false, inputOptions: { participantIdentity: user.identity, textEnabled: false }, outputOptions: { transcriptionEnabled: false } });
+    await session.start({
+      agent: new Genie((transcript) => pass(ears.finished(transcript))),
+      room,
+      record: false,
+      inputOptions: { participantIdentity: user.identity, textEnabled: false },
+      outputOptions: { transcriptionEnabled: false },
+    });
     await tell({ is: "ready" });
     const timer = setTimeout(() => job.shutdown("Long enough."), LONGEST_MS);
     job.addShutdownCallback(async () => clearTimeout(timer));

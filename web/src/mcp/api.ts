@@ -9,7 +9,13 @@ export type ApiCall = {
   query?: Record<string, unknown>;
   body?: Record<string, unknown>;
 };
-export type Refusal = { code: string; message: string; next_step?: string | null; cart_restaurant?: string; new_restaurant?: string };
+export type Refusal = {
+  code: string;
+  message: string;
+  next_step?: string | null;
+  cart_restaurant?: string;
+  new_restaurant?: string;
+};
 type ApiAnswer = { ok: true; data: Record<string, unknown> } | { ok: false; error: Refusal };
 
 const TIMEOUT_MS = 20_000;

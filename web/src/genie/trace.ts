@@ -33,7 +33,12 @@ export function momentWords({ part_of_day: part, weather }: Suggestions["moment"
 function search(input: Record<string, unknown>, output: any): string {
   const { city, avoiding_allergens: avoiding = [], max_price: price } = output.applied;
   const what = input.query ?? input.cuisine;
-  const parts = [`Searched ${city}`, what && `for “${what}”`, price && `up to ${rupees(price)}`, avoiding.length > 0 && `without ${avoiding.join(", ").replaceAll("_", " ")}`];
+  const parts = [
+    `Searched ${city}`,
+    what && `for “${what}”`,
+    price && `up to ${rupees(price)}`,
+    avoiding.length > 0 && `without ${avoiding.join(", ").replaceAll("_", " ")}`,
+  ];
   const found = output.no_match ? output.no_match.message : `${count(output.total_matches, "dish", "dishes")} found`;
   return `${parts.filter(Boolean).join(" ")}: ${found}`;
 }
@@ -41,7 +46,8 @@ function search(input: Record<string, unknown>, output: any): string {
 export function describe({ tool, input, output }: ToolCall): Line {
   if (!output) return { verdict: "working", text: `${WORKING[tool] ?? tool}…` };
   // Nothing is wrong with the order. It only waits for the visitor.
-  if (output.error?.code === "ACCOUNT_NEEDED") return { verdict: "needs you", text: "The order can be placed once you have an account" };
+  if (output.error?.code === "ACCOUNT_NEEDED")
+    return { verdict: "needs you", text: "The order can be placed once you have an account" };
   if (output.error) return { verdict: "refused", text: output.error.message };
   const done = (text: string): Line => ({ verdict: "done", text });
   const cart = output as unknown as Cart;
@@ -57,26 +63,50 @@ export function describe({ tool, input, output }: ToolCall): Line {
     }
     case "get_suggestions": {
       const { moment, suggestions, goes_with_cart: side } = output as unknown as Suggestions;
-      return done(`It is ${momentWords(moment)}: ${suggestions.length ? count(suggestions.length, side ? "side" : "idea") : "nothing"} that ${suggestions.length > 1 ? "fit" : "fits"}`);
+      return done(
+        `It is ${momentWords(moment)}: ${suggestions.length ? count(suggestions.length, side ? "side" : "idea") : "nothing"} that ${suggestions.length > 1 ? "fit" : "fits"}`,
+      );
     }
     case "add_to_cart":
-      return done(`Added ${dish?.name ?? "a dish"}. Now ${dish?.quantity ?? 1} in the cart, ${rupees(cart.total)} in total`);
+      return done(
+        `Added ${dish?.name ?? "a dish"}. Now ${dish?.quantity ?? 1} in the cart, ${rupees(cart.total)} in total`,
+      );
     case "update_cart_item":
-      return done(input.quantity === 0 ? `Removed a dish. The cart is ${rupees(cart.total)}` : `Set ${dish?.name ?? "a dish"} to ${input.quantity}. The cart is ${rupees(cart.total)}`);
+      return done(
+        input.quantity === 0
+          ? `Removed a dish. The cart is ${rupees(cart.total)}`
+          : `Set ${dish?.name ?? "a dish"} to ${input.quantity}. The cart is ${rupees(cart.total)}`,
+      );
     case "view_cart":
-      return done(cart.items.length ? `Looked at the cart: ${count(cart.items.length, "dish", "dishes")}, ${rupees(cart.total)}` : "Looked at the cart: it is empty");
+      return done(
+        cart.items.length
+          ? `Looked at the cart: ${count(cart.items.length, "dish", "dishes")}, ${rupees(cart.total)}`
+          : "Looked at the cart: it is empty",
+      );
     case "preview_order":
-      return { verdict: "needs you", text: `Checked the order: ${rupees(cart.total)}, ${count((output as unknown as Preview).checks_passed.length, "check")} passed, confirmation ${short((output as unknown as Preview).confirmation_id)} issued` };
+      return {
+        verdict: "needs you",
+        text: `Checked the order: ${rupees(cart.total)}, ${count((output as unknown as Preview).checks_passed.length, "check")} passed, confirmation ${short((output as unknown as Preview).confirmation_id)} issued`,
+      };
     case "place_order":
-      if (output.status === "needs_second_confirmation") return { verdict: "needs you", text: `Not placed yet. ${rupees(output.total as number)} is above ₹2,000, so it needs a second yes` };
-      return done(`Placed ${short((output.order as Order).order_id)} on your yes to ${short(String(input.confirmation_id))}, with ${(output.order as Order).restaurant.name}`);
+      if (output.status === "needs_second_confirmation")
+        return {
+          verdict: "needs you",
+          text: `Not placed yet. ${rupees(output.total as number)} is above ₹2,000, so it needs a second yes`,
+        };
+      return done(
+        `Placed ${short((output.order as Order).order_id)} on your yes to ${short(String(input.confirmation_id))}, with ${(output.order as Order).restaurant.name}`,
+      );
     case "track_order":
       return done(`The order is ${STATUS_WORDS[order.status].toLowerCase()}`);
     case "cancel_order":
       return done("Cancelled the order");
     case SIGN_UP: {
       const known = wordsFor(output.known as Known);
-      return { verdict: "needs you", text: `Opened the sign-up form${known.length ? ` with your ${known.join(", ")}` : ""}` };
+      return {
+        verdict: "needs you",
+        text: `Opened the sign-up form${known.length ? ` with your ${known.join(", ")}` : ""}`,
+      };
     }
     default:
       return done(tool);

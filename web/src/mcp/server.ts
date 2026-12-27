@@ -4,7 +4,13 @@
  * Why nothing is kept between requests: Vercel may answer each request on another
  * machine. The user is in the token, and the cart and confirmations are in the database.
  */
-import { createMcpHandler, fromJsonSchema, McpServer, type CallToolResult, type JsonSchemaType } from "@modelcontextprotocol/server";
+import {
+  createMcpHandler,
+  fromJsonSchema,
+  McpServer,
+  type CallToolResult,
+  type JsonSchemaType,
+} from "@modelcontextprotocol/server";
 import { callApi, callerOf, isRejected, type Caller, type Refusal } from "./api";
 import schemas from "./schemas.json";
 import { instructions, sortInputs, tools, type ToolName } from "./tools";
@@ -75,7 +81,9 @@ export function serveMcp(request: Request, caller: Caller): Promise<Response> {
 export async function handleMcp(request: Request): Promise<Response> {
   const caller = callerOf(request);
   if (!caller) {
-    return unauthorized("Send an Authorization header with your token: Bearer <token>. POST /api/eval/token creates one for testing.");
+    return unauthorized(
+      "Send an Authorization header with your token: Bearer <token>. POST /api/eval/token creates one for testing.",
+    );
   }
   // Why both at once: checking first would make every call slower. It is safe, because the
   // API checks the token again for each tool and does nothing for one that is not valid.

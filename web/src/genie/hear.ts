@@ -7,7 +7,11 @@
 const ADDRESS = "https://api.groq.com/openai/v1/audio/transcriptions";
 const TIMEOUT_MS = 12_000;
 /** Two models, because each has its own daily limit on the free plan. The first is the faster one. */
-const models = () => (process.env.GROQ_SPEECH_MODELS || "whisper-large-v3-turbo,whisper-large-v3").split(",").map((id) => id.trim()).filter(Boolean);
+const models = () =>
+  (process.env.GROQ_SPEECH_MODELS || "whisper-large-v3-turbo,whisper-large-v3")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
 
 /**
  * Whisper goes on in the style of this text. Without it, Hinglish came back in Hindi letters and
@@ -32,11 +36,20 @@ const words = (text: string) => (text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu
  */
 export function believable(segments: Segment[]): string {
   const spoken = segments.filter(({ text }) => words(text) !== "");
-  const doubtful = spoken.some(({ text, avg_logprob, no_speech_prob }) =>
-    CREDITS.test(text) ||
-    // In noise it likes to repeat the beginning of the style text.
-    avg_logprob < -1 || no_speech_prob > 0.6 || (avg_logprob < -0.7 && words(STYLE).startsWith(words(text))));
-  return doubtful || repeatsDishes(spoken.map(({ text }) => text).join(" ")) ? "" : spoken.map(({ text }) => text.trim()).join(" ").slice(0, 1000);
+  const doubtful = spoken.some(
+    ({ text, avg_logprob, no_speech_prob }) =>
+      CREDITS.test(text) ||
+      // In noise it likes to repeat the beginning of the style text.
+      avg_logprob < -1 ||
+      no_speech_prob > 0.6 ||
+      (avg_logprob < -0.7 && words(STYLE).startsWith(words(text))),
+  );
+  return doubtful || repeatsDishes(spoken.map(({ text }) => text).join(" "))
+    ? ""
+    : spoken
+        .map(({ text }) => text.trim())
+        .join(" ")
+        .slice(0, 1000);
 }
 
 /** In noise Whisper also reads out the dishes of the style text, and is sure of them. Four words of that list in its order are no order. */

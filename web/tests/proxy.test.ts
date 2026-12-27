@@ -14,9 +14,17 @@ test("passes the path and query on to the Commerce API", () => {
 
 test("adds the visitor's address and replaces anything the visitor made up", () => {
   vi.stubEnv("PROXY_SECRET", "the-shared-secret");
-  const response = proxy(new NextRequest("https://web.example/api/cart", {
-    headers: { authorization: "Bearer t", "x-real-ip": "203.0.113.7", "x-twiggy-client-ip": "1.1.1.1", "x-twiggy-proxy-secret": "guess", "x-twiggy-channel": "genie" },
-  }));
+  const response = proxy(
+    new NextRequest("https://web.example/api/cart", {
+      headers: {
+        authorization: "Bearer t",
+        "x-real-ip": "203.0.113.7",
+        "x-twiggy-client-ip": "1.1.1.1",
+        "x-twiggy-proxy-secret": "guess",
+        "x-twiggy-channel": "genie",
+      },
+    }),
+  );
   expect(forwarded(response, "authorization")).toBe("Bearer t");
   expect(forwarded(response, "x-twiggy-client-ip")).toBe("203.0.113.7");
   expect(forwarded(response, "x-twiggy-proxy-secret")).toBe("the-shared-secret");

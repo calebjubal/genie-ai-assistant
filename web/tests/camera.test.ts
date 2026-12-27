@@ -4,8 +4,20 @@ import { aim, CLOSEST, during, fit, GLIDE_MS, inView, onScreen, STEP } from "@/u
 import { away, distanceWords, lengthOf, viewAt } from "@/ui/trip";
 
 const at = (seconds: number) => new Date(Date.UTC(2026, 11, 26, 12, 0, seconds)).toISOString();
-const [shop, home] = [{ lat: 12.9, lng: 77.55 }, { lat: 12.97, lng: 77.6 }];
-const trip: Trip = { rider_starts: { lat: 12.89, lng: 77.54 }, restaurant: shop, home, assigned_at: at(10), picks_up_at: at(20), delivers_at: at(120), travel_minutes: 10, now: at(0) };
+const [shop, home] = [
+  { lat: 12.9, lng: 77.55 },
+  { lat: 12.97, lng: 77.6 },
+];
+const trip: Trip = {
+  rider_starts: { lat: 12.89, lng: 77.54 },
+  restaurant: shop,
+  home,
+  assigned_at: at(10),
+  picks_up_at: at(20),
+  delivers_at: at(120),
+  travel_minutes: 10,
+  now: at(0),
+};
 const road = [shop, { lat: 12.92, lng: 77.62 }, home];
 const box = { width: 265, height: 300 };
 const moment = (seconds: number) => Date.parse(at(seconds));
@@ -27,7 +39,12 @@ describe("the map that follows the rider", () => {
     for (let second = 10; second < 120; second += 0.5) {
       for (const point of [riderIn(second), home]) {
         const { x, y } = onScreen(point, cameraOf(second), box);
-        expect([x >= 37.9, x <= box.width - 37.9, y >= 57.9, y <= box.height - 25.9], `second ${second}`).toEqual([true, true, true, true]);
+        expect([x >= 37.9, x <= box.width - 37.9, y >= 57.9, y <= box.height - 25.9], `second ${second}`).toEqual([
+          true,
+          true,
+          true,
+          true,
+        ]);
       }
     }
   });

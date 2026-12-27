@@ -2,14 +2,32 @@
 import type { UIMessage } from "ai";
 import type { Refusal } from "../mcp/api";
 
-type Item = { dish_id: string; name: string; quantity: number; unit_price: number; line_total?: number; problem?: string | null };
+type Item = {
+  dish_id: string;
+  name: string;
+  quantity: number;
+  unit_price: number;
+  line_total?: number;
+  problem?: string | null;
+};
 export type Dish = {
-  dish_id: string; name: string; price: number; veg_type: string; spice_level: number; rating: number; eta_minutes: number;
-  allergens: string[]; restaurant: { restaurant_id: string; name: string };
+  dish_id: string;
+  name: string;
+  price: number;
+  veg_type: string;
+  spice_level: number;
+  rating: number;
+  eta_minutes: number;
+  allergens: string[];
+  restaurant: { restaurant_id: string; name: string };
 };
 /** What suits the hour, the weather and the cart. */
 export type Suggestions = {
-  moment: { local_time: string; part_of_day: string; weather: { sky: "rain" | "hot" | "cold" | "mild"; temperature_c: number } | null };
+  moment: {
+    local_time: string;
+    part_of_day: string;
+    weather: { sky: "rain" | "hot" | "cold" | "mild"; temperature_c: number } | null;
+  };
   goes_with_cart: boolean;
   suggestions: (Dish & { because: string[] })[];
 };
@@ -40,18 +58,42 @@ export type Order = {
   can_cancel: boolean;
   history: { status: Order["status"]; at: string }[];
 };
-export type Profile = { is_guest: boolean; name: string; email: string | null; diet: string; allergens: string[]; city: string; address: string; address_parts: AddressParts | null; budget: number | null; home: Point; home_is_pinned: boolean };
+export type Profile = {
+  is_guest: boolean;
+  name: string;
+  email: string | null;
+  diet: string;
+  allergens: string[];
+  city: string;
+  address: string;
+  address_parts: AddressParts | null;
+  budget: number | null;
+  home: Point;
+  home_is_pinned: boolean;
+};
 export type AddressParts = { flat: string; area: string; landmark?: string | null };
 export type Point = { lat: number; lng: number };
 /** The simulated rider's trip. The page works out the position in between. */
 export type Trip = {
-  restaurant: Point; home: Point; rider_starts: Point;
-  assigned_at: string; picks_up_at: string; delivers_at: string;
-  travel_minutes: number; now: string;
+  restaurant: Point;
+  home: Point;
+  rider_starts: Point;
+  assigned_at: string;
+  picks_up_at: string;
+  delivers_at: string;
+  travel_minutes: number;
+  now: string;
 };
 
 /** What the page shows under each answer, and what the evals add up. */
-export type AnswerFacts = { model?: string; switched?: boolean; seconds?: number; toolCalls?: number; inputTokens?: number; outputTokens?: number };
+export type AnswerFacts = {
+  model?: string;
+  switched?: boolean;
+  seconds?: number;
+  toolCalls?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+};
 export type GenieMessage = UIMessage<AnswerFacts>;
 type ToolOutput = Record<string, unknown> & { error?: Refusal };
 export type ToolCall = { id: string; tool: string; input: Record<string, unknown>; output?: ToolOutput };
@@ -62,11 +104,19 @@ export function toolCalls(message: Pick<GenieMessage, "parts">): ToolCall[] {
     if (part.type !== "dynamic-tool") return [];
     const input = (part.input ?? {}) as Record<string, unknown>;
     const failed = { error: { code: "INVALID_INPUT", message: part.errorText ?? "The call was not valid." } };
-    const output = part.state === "output-available" ? (part.output as ToolOutput) : part.state === "output-error" ? failed : undefined;
+    const output =
+      part.state === "output-available"
+        ? (part.output as ToolOutput)
+        : part.state === "output-error"
+          ? failed
+          : undefined;
     return [{ id: part.toolCallId, tool: part.toolName, input, output }];
   });
 }
 
 export function textOf(message: Pick<GenieMessage, "parts">): string {
-  return message.parts.map((part) => (part.type === "text" ? part.text : "")).join("").trim();
+  return message.parts
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join("")
+    .trim();
 }

@@ -16,10 +16,16 @@ import { callApi } from "@/mcp/api";
 
 export const maxDuration = 120;
 
-const Body = z.object({ conversation_id: z.uuid(), text: z.string().trim().min(1).max(1000), provider: z.string().max(20).optional(), spoken: z.boolean().optional() });
+const Body = z.object({
+  conversation_id: z.uuid(),
+  text: z.string().trim().min(1).max(1000),
+  provider: z.string().max(20).optional(),
+  spoken: z.boolean().optional(),
+});
 const STATUS: Record<string, number> = { UNAUTHORIZED: 401, RATE_LIMITED: 429, INVALID_INPUT: 422 };
 
-const NOT_ANSWERING = "Genie's model is not answering right now. Nothing was ordered without your yes. Try again in a minute, or pick another model.";
+const NOT_ANSWERING =
+  "Genie's model is not answering right now. Nothing was ordered without your yes. Try again in a minute, or pick another model.";
 
 /** Which models can answer, for the menu in the chat. */
 export function GET(): Response {
@@ -34,7 +40,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!body.success) return refuse(422, "INVALID_INPUT", "Send a message of up to 1,000 characters.");
   const { conversation_id, text, provider, spoken } = body.data;
   const models = modelsFor(provider);
-  if (models.length === 0) return refuse(503, "NO_MODEL", "Genie has no LLM key yet. Add one to web/.env, as described in the README.");
+  if (models.length === 0)
+    return refuse(503, "NO_MODEL", "Genie has no LLM key yet. Add one to web/.env, as described in the README.");
 
   // Saved first. This also limits how often a user can write, and notes any allergy they mention.
   const saved = await callApi(caller, { method: "POST", path: "/api/chat/messages", body: { conversation_id, text } });
@@ -50,7 +57,15 @@ export async function POST(request: Request): Promise<Response> {
         if (spoken && canSpeak(provider)) {
           let begun = false;
           try {
-            await speakTurn({ history, text, turn: prepared, write: (chunk) => { begun = true; writer.write(chunk as never); } });
+            await speakTurn({
+              history,
+              text,
+              turn: prepared,
+              write: (chunk) => {
+                begun = true;
+                writer.write(chunk as never);
+              },
+            });
             answeredBy = "google/live";
             return;
           } catch (error) {
@@ -61,23 +76,29 @@ export async function POST(request: Request): Promise<Response> {
         }
         const { result, facts, model } = await runTurn(turn, prepared);
         let toolCalls = 0;
-        writer.merge(toUIMessageStream<never, GenieMessage>({
-          stream: result.stream as never,
-          sendReasoning: false,
-          onError: () => NOT_ANSWERING,
-          messageMetadata: ({ part }) => {
-            if (part.type === "tool-call") toolCalls += 1;
-            answeredBy = model();
-            return part.type === "finish" ? facts(part.totalUsage, toolCalls) : undefined;
-          },
-        }) as never);
+        writer.merge(
+          toUIMessageStream<never, GenieMessage>({
+            stream: result.stream as never,
+            sendReasoning: false,
+            onError: () => NOT_ANSWERING,
+            messageMetadata: ({ part }) => {
+              if (part.type === "tool-call") toolCalls += 1;
+              answeredBy = model();
+              return part.type === "finish" ? facts(part.totalUsage, toolCalls) : undefined;
+            },
+          }) as never,
+        );
       },
       onError: () => NOT_ANSWERING,
       // The response ends only after this, so a quick "yes" always finds the preview it answers.
       onEnd: async ({ responseMessage }) => {
         await prepared.close();
         if (responseMessage.parts.length === 0) return;
-        const reply = { conversation_id, model: (responseMessage.metadata as AnswerFacts | undefined)?.model ?? answeredBy, parts: responseMessage.parts };
+        const reply = {
+          conversation_id,
+          model: (responseMessage.metadata as AnswerFacts | undefined)?.model ?? answeredBy,
+          parts: responseMessage.parts,
+        };
         const kept = await callApi(caller, { method: "POST", path: "/api/chat/replies", body: reply });
         if (!kept.ok) console.error("Genie's reply was not saved:", kept.error.message);
       },
