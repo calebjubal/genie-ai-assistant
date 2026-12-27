@@ -27,6 +27,7 @@ There are no version numbers yet, so each section is one stage of the build. Cod
 
 ### Fixed
 - **An allergy that was misheard is asked about (M5).** "Moongphali se allergy hai" was written down as "Police se allergy hai", and Genie gave medical advice. The API now reports an allergy without a food, and Genie can then only ask which food.
+- **The end of a sentence is no longer lost (bonus voice, M5).** On the live site the words of a sentence with a small pause can come in two parts. The second came after the turn was closed, and was thrown away as words without a voice. The agent now waits longer for it, and takes it even if it is late.
 - **Hindi letters are read (M5).** "मुझे मूंगफली से एलर्जी है", typed or written by LiveKit, did not reach the code that keeps to an allergy. Now allergies and the diet are found in Hindi letters too, and "jhinga", "doodh" and "gehun" are known words.
 - **"Haan, do kar do" is no plain yes (M3).** It means "yes, make it two", but counted as a yes to the order for one. Hindi words that add or change something are now noticed in both scripts.
 - **A no comes with a dish that is possible (bonus voice, M4).** Asked for a dessert that nobody sells, the voice sometimes said only no. Code now asks once for one of the dishes the search listed.
