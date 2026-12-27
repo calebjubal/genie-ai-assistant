@@ -15,7 +15,15 @@ from app.domain.context import Ctx
 from app.domain.eta import order_eta, travel_minutes
 from app.domain.policy import Eater, dish_problems, next_opening, restaurant_problems, rupees, takes_orders
 from app.domain.profile import Diet
-from app.domain.query import closest_word, matches_words, menu_words, parse_query, with_synonyms, without_name
+from app.domain.query import (
+    ParsedQuery,
+    closest_word,
+    matches_words,
+    menu_words,
+    parse_query,
+    with_synonyms,
+    without_name,
+)
 from app.domain.result import Code, Refusal
 from app.schemas import (
     Alternative,
@@ -35,10 +43,15 @@ from app.schemas import (
 
 @dataclass(frozen=True)
 class Option:
+    """A dish that could be offered, with the minutes from its restaurant to this user."""
+
     dish: Dish
     restaurant: Restaurant
     travel: int
     eta: int
+
+
+type SortKey = Callable[[Option], tuple[float, float, str]]
 
 
 def base_name(name: str) -> str:
@@ -106,6 +119,10 @@ def _misses(applied: AppliedFilters, option: Option) -> list[str]:
 
 
 def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
+    """The dishes this person can eat and order now, best first, grouped by restaurant.
+
+    Nothing found is an answer too: it says why, and names the closest dishes that are safe (M2, M4).
+    """
     phrase = parse_query(asked.query)
     jain = phrase.jain or parse_query(asked.cuisine).jain
     with ctx.sessions() as db:
@@ -115,19 +132,7 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
             eater = replace(eater, diet=Diet.JAIN)
         rows = db.execute(select(Dish, Restaurant).join(Restaurant).where(Restaurant.city == eater.city)).all()
 
-    applied = AppliedFilters(
-        city=eater.city,
-        diet=Diet(eater.diet),
-        avoiding_allergens=list(eater.allergens),
-        veg_only=asked.veg_only or phrase.veg_only,
-        # Why: the profile budget is the default price cap, because that is what the
-        # user told us they normally spend. A limit in the request replaces it.
-        max_price=_first_set(asked.max_price, phrase.max_price, user.default_budget),
-        min_rating=asked.min_rating,
-        max_eta_minutes=_first_set(asked.max_eta_minutes, phrase.max_eta),
-        min_spice=_first_set(asked.min_spice, phrase.min_spice),
-        max_spice=_first_set(asked.max_spice, phrase.max_spice),
-    )
+    applied = _filters(asked, phrase, eater, user.default_budget)
     travel = {place.id: travel_minutes(place, user) for _, place in rows}
     at = moment.kitchen_time(ctx.now())
     everything = [
@@ -170,27 +175,10 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
     else:
         reason = "FILTERS_TOO_TIGHT"
 
-    # Alternatives never relax safety. They relax what was asked for, or by how much.
-    cuisines = {option.restaurant.cuisine for option in wanted}
     tight = reason == "FILTERS_TOO_TIGHT"
+    # Safe dishes only, in every case. What is relaxed is what was asked for, or by how much.
     candidates = matches or (safe if tight else filter(suits, everything))
-    ranked = sorted(
-        ((option, _misses(applied, option)) for option in candidates),
-        key=lambda pair: (
-            len(pair[1]),
-            pair[0].restaurant.cuisine not in cuisines,
-            pair[0].dish.price if tight else 0,
-            order(pair[0]),
-        ),
-    )
-    alternatives = [
-        Alternative(
-            **describe_dish(option.dish, option.eta).model_dump(),
-            restaurant=RestaurantRef(restaurant_id=option.restaurant.id, name=option.restaurant.name),
-            differs_because=why,
-        )
-        for option, why in _distinct(ranked)[:3]
-    ]
+    alternatives = _alternatives(candidates, wanted, applied, order, cheapest_first=tight)
     message = _explain(reason, eater, wanted, is_open, at)
     if not wanted and alternatives:
         # Why a dish by name: with only a list beside it, models asked "something else?" and named nothing (M4).
@@ -203,6 +191,23 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
         message = f"Nothing on Twiggy in {eater.city} matches {words}. {rest}"
     no_match = NoMatch(reason=reason, message=message, alternatives=alternatives)
     return SearchResult(total_matches=0, applied=applied, restaurants=[], no_match=no_match)
+
+
+def _filters(asked: SearchInput, phrase: ParsedQuery, eater: Eater, usual_budget: int | None) -> AppliedFilters:
+    """What the search keeps to: a filter that was set counts before the same thing said in words."""
+    return AppliedFilters(
+        city=eater.city,
+        diet=Diet(eater.diet),
+        avoiding_allergens=list(eater.allergens),
+        veg_only=asked.veg_only or phrase.veg_only,
+        # Why: the profile budget is the default price cap, because that is what the
+        # user told us they normally spend. A limit in the request replaces it.
+        max_price=_first_set(asked.max_price, phrase.max_price, usual_budget),
+        min_rating=asked.min_rating,
+        max_eta_minutes=_first_set(asked.max_eta_minutes, phrase.max_eta),
+        min_spice=_first_set(asked.min_spice, phrase.min_spice),
+        max_spice=_first_set(asked.max_spice, phrase.max_spice),
+    )
 
 
 def _match_text(
@@ -252,7 +257,7 @@ def _closest(
     return (unknown, found) if found else ([], [])
 
 
-def _order(sort: str) -> Callable[[Option], tuple[float, float, str]]:
+def _order(sort: str) -> SortKey:
     def key(option: Option) -> tuple[float, float, str]:
         first = {"price": option.dish.price, "eta": option.eta, "rating": -option.restaurant.rating}.get(sort, 0)
         score = option.dish.rating + option.restaurant.rating - option.eta / 60
@@ -260,6 +265,30 @@ def _order(sort: str) -> Callable[[Option], tuple[float, float, str]]:
         return first, -score, option.dish.id
 
     return key
+
+
+def _alternatives(
+    options: Iterable[Option], wanted: list[Option], applied: AppliedFilters, order: SortKey, *, cheapest_first: bool
+) -> list[Alternative]:
+    """The three closest dishes: the fewest limits missed, then the cuisine that was asked for."""
+    cuisines = {option.restaurant.cuisine for option in wanted}
+    ranked = sorted(
+        ((option, _misses(applied, option)) for option in options),
+        key=lambda pair: (
+            len(pair[1]),
+            pair[0].restaurant.cuisine not in cuisines,
+            pair[0].dish.price if cheapest_first else 0,
+            order(pair[0]),
+        ),
+    )
+    return [
+        Alternative(
+            **describe_dish(option.dish, option.eta).model_dump(),
+            restaurant=RestaurantRef(restaurant_id=option.restaurant.id, name=option.restaurant.name),
+            differs_because=why,
+        )
+        for option, why in _distinct(ranked)[:3]
+    ]
 
 
 def _group(options: list[Option], limit: int, at: time | None) -> list[RestaurantMatch]:
@@ -303,6 +332,7 @@ def _explain(reason: EmptyReason, eater: Eater, wanted: list[Option], is_open: l
 
 
 def get_menu(ctx: Ctx, restaurant_id: str) -> MenuView | Refusal:
+    """Everything one restaurant sells: what this person can have, and what they cannot, with the reason."""
     with ctx.sessions() as db:
         user, eater = load_eater(db, ctx)
         place = db.get(Restaurant, restaurant_id)
