@@ -45,4 +45,4 @@ To speak instead of typing, press "Talk" on the home page or the microphone besi
 | How does the agent decide? | [AGENT.md](AGENT.md) |
 | Why can it not order something unsafe? | [SAFETY.md](SAFETY.md) |
 | Why is it built this way? | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| How was AI used, and what was corrected? | [README, AI usage log](README.md#ai-usage-log) |
+| How was AI used, and what was corrected? | [Changelog, AI usage log](CHANGELOG.md#ai-usage-log) |

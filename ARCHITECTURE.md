@@ -61,12 +61,14 @@ flowchart TB
 
   db[("Neon Postgres")]
   llm["LLM providers<br/>Gemini, Groq, OpenRouter"]
+  ears["Voice agent on LiveKit Cloud<br/>hears and speaks, cannot order"]
 
   ext -->|"Streamable HTTP + bearer token"| mcp
   browser -->|"chat stream"| genie
   browser -->|"cart, profile, live status"| proxy
   genie -->|"same handler, same token check"| mcp
   genie --> llm
+  browser <-->|"sound out, words back"| ears
   mcp -->|"HTTPS + the user's token"| routes
   proxy -->|"HTTPS"| routes
   judge --> routes
@@ -76,6 +78,8 @@ flowchart TB
 ```
 
 **Two deployments, three pieces.** The Commerce API runs on its own, with its own interactive documentation. The MCP server and Genie share the web deployment.
+
+**The voice agent is an extra (bonus).** LiveKit needs a program that stays connected, which a Vercel function does not. So it runs on LiveKit Cloud, from `voice-agent/`. It is only ears and a voice. If it is away, the page hears and speaks without it.
 
 **One address for the tests.** The brief expects `/api/eval/token` and `/mcp` together. The web app forwards `/api` to the Commerce API, so its address serves both. It also keeps the login cookie on the web app's own domain.
 
@@ -476,6 +480,7 @@ Versions were checked on npm on 22 December 2026.
 | MCP | `@modelcontextprotocol/server` 2.6, the official TypeScript SDK | Keeps no session state, and serves both the 2026 protocol and older clients | `mcp-handler`, Vercel's adapter: adds little now, and its token check sends clients to a login server we do not have |
 | Agent | Vercel AI SDK 7 | Streams tool calls to React, has an MCP client, and `activeTools` lets code withhold `place_order` | LangGraph, Mastra: more machinery than one loop needs |
 | LLM | Gemini 3.5 Flash Lite by default, with Groq and OpenRouter as switchable alternatives | It passed all 52 eval conversations. Gemini 3.8 Flash was first until its free quota of 20 requests a day ran out on the live site | One provider only: a quota limit would stop the demo |
+| Voice | LiveKit hears, Gemini 4 Live answers | Turn-taking and interruptions that work, in front of a model that speaks while it thinks | LiveKit alone: its voice starts only when the text is finished. Gemini Live alone, as before: it could not be interrupted, and Groq takes 200 recordings a day |
 | Database | Postgres on Neon | Checkout needs transactions, row locks and unique constraints | MongoDB: the data is relational and the rules are transactional |
 | Database access | SQLAlchemy 2.1 with psycopg 3, Alembic for table changes | Typed queries that keep locking visible | An HTTP driver: cannot run the checkout transaction |
 | Local and test database | `pixeltable-pgserver` | A real Postgres server inside a Python package. Nothing to install, and the tests can check locking with several connections | A local Postgres install also works, through `DATABASE_URL` |
@@ -501,6 +506,7 @@ commerce-api/        Deployment 2, FastAPI
   migrations/        table changes
   scripts/           setup_db: tables, dataset, demo users; export_tool_schemas
   tests/             rules, API, adversary
+voice-agent/         ears and voice on LiveKit Cloud: no login, no tools, no LLM
 web/                 Deployment 1, Next.js
   src/proxy.ts       forwards /api to the Commerce API
   src/mcp/           the MCP server: tools, exported types, calls to the API
@@ -575,7 +581,8 @@ Extra suites beyond the sample intents:
 
 - **An external assistant can confirm without asking its user.** The server cannot see that conversation. It guarantees that a preview was issued, that nothing changed since, and that large orders take two steps. In Genie we also enforce the user's "yes" in code.
 - **Allergen safety is only as good as the dataset.** It tracks seven allergens. Fish is not one of them: "Fish Fry" lists no allergens. A user who names an untracked allergen is told it cannot be verified.
-- **You cannot interrupt Genie by voice.** It does not listen while it speaks, because it would hear itself. "Skip" ends the speech. If Gemini Live is not available, the voice of the browser reads, which sounds different on every computer.
+- **You can interrupt Genie by voice, but not an order summary, nor "Ordering now. Say wait to stop."** "Skip" ends the summary. A "wait" counts in the five seconds after that sentence, not during it. Without LiveKit nothing can be interrupted, and if Gemini Live is away as well, the voice of the browser reads, which sounds different on every computer.
+- **LiveKit's free plan has 1,000 minutes a month and five conversations at a time.** The page leaves the room after three silent minutes, and hears by itself above the limit. An agent that nobody used for a while takes 10 to 20 seconds to start.
 - **A spoken answer shows its buttons late.** The sound arrives about as fast as it is spoken, and the order button appears when the answer is complete.
 - **The free plan is small for voice.** One spoken order step used 28,000 to 45,000 tokens in our tests, and Google counts the tokens of each minute. Above the limit the written Genie answers.
 - **Changes made elsewhere show up late.** If an external assistant edits the cart while Genie is open, the panel updates on the next message or when the window regains focus.

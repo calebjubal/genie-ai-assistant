@@ -77,11 +77,11 @@ const genie = (text: string, ...calls: [tool: string, output: object][]): GenieM
 const shown = [user("a dosa"), genie("Shall I place it?", ["preview_order", { confirmation_id: "cnf_1" }])];
 
 describe("a yes", () => {
-  test.each(["yes", "Yes!", "yes please", "ok, go ahead", "Yes, place the order.", "haan ji", "theek hai, kar do", "हाँ", "👍", "sure, do it"])("%s counts", (text) => {
+  test.each(["yes", "Yes!", "yes please", "ok, go ahead", "Yes, place the order.", "haan ji", "theek hai, kar do", "हाँ", "हां, ऑर्डर कर दो।", "Haan, order kar do.", "👍", "sure, do it"])("%s counts", (text) => {
     expect(isPlainYes(text)).toBe(true);
   });
   test.each([
-    "yes, but make it two", "yes and add a coke", "ok wait", "no", "nope, okay?", "is it spicy?", "yes 2 of them", "not yet", "ok but no onions", "yes to the dosa, remove the vada", "haan lekin ek aur", "नहीं", "yesterday was fine", "how about biryani", "don’t do it", "",
+    "yes, but make it two", "yes and add a coke", "ok wait", "no", "nope, okay?", "is it spicy?", "yes 2 of them", "not yet", "ok but no onions", "yes to the dosa, remove the vada", "haan lekin ek aur", "हां, दो कर दो", "haan, do kar do", "हां, और एक इडली", "हां, लेकिन प्याज मत डालना", "हां, चटनी जोड़ दो", "हां रुको", "नहीं", "yesterday was fine", "how about biryani", "don’t do it", "",
   ])("%j does not", (text) => {
     expect(isPlainYes(text)).toBe(false);
   });

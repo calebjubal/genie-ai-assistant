@@ -163,6 +163,8 @@ export function Chat({ conversationId, saved, provider, order, orders, covered, 
       voice.hear((part.data as Sound).sound);
     },
   });
+  /** The newest answer that was said, or need not be. */
+  const read = useRef<string>(undefined);
   /** This answer came with its own sound, so it is not read out again. */
   const voiced = useRef(false);
   const busy = status === "submitted" || status === "streaming";
@@ -184,6 +186,7 @@ export function Chat({ conversationId, saved, provider, order, orders, covered, 
     if (box.current) box.current.scrollTop = 0;
   }, [messages.length, error, written.length]);
 
+  const latest = messages.at(-1);
   const typedAt = useRef(0);
   const [now, setNow] = useState(0);
   const open = busy ? null : shownConfirmation(messages);
@@ -209,9 +212,12 @@ export function Chat({ conversationId, saved, provider, order, orders, covered, 
   const filling = covered || inForm;
   const voice = useVoice({
     // Not while an address or a password is being filled in: people read those out to themselves.
-    deaf: busy || filling,
-    // Said before the answer was there, it cannot be meant for it.
-    onHeard: ({ text, startedAt }) => write(text, startedAt < answeredAt.current),
+    busy, filling,
+    // Also while the answer still comes: a summary has to be heard to the end before anybody can agree to it.
+    firm: !!openOrder(messages),
+    answer: latest?.role === "assistant" ? textOf(latest) : "",
+    // Said before the answer was there, or before the summary was over, it cannot be meant for it.
+    onHeard: ({ text, startedAt }) => write(text, startedAt < answeredAt.current || (open !== null && startedAt < voice.quietSince())),
     onUnclear: () => {
       // It may have been "wait". When in doubt, nothing is ordered.
       if (!ordering) return;
@@ -229,6 +235,8 @@ export function Chat({ conversationId, saved, provider, order, orders, covered, 
 
   function post(text: string) {
     clearError();
+    // They talked over the last answer, or wrote during it. Then it is not said any more.
+    read.current = latest?.id;
     voice.next();
     voiced.current = false;
     setNote("");
@@ -298,12 +306,10 @@ export function Chat({ conversationId, saved, provider, order, orders, covered, 
     return () => clearInterval(timer);
     // "post" only passes the text on, so a newer copy of it changes nothing.
   }, [busy, inForm, written, draft, open, unfinished]);
-  const latest = messages.at(-1);
   /** After an order Genie asks whether there is anything else. If the model forgot to, the page does. */
   const asksForMore = !busy && latest?.role === "assistant" && placedIn(latest) && !textOf(latest).trim().endsWith("?");
   /** Whoever only listens does not see that a form has opened. */
   const mentionsForm = !joining || /\bform\b/i.test(latest ? textOf(latest) : "");
-  const read = useRef<string>(undefined);
   useEffect(() => {
     // Older answers are not read when the microphone goes on. A summary that is still open is: a yes would answer it.
     if (!voice.on) read.current = open ? undefined : latest?.id;

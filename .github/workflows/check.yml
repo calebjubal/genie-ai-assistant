@@ -29,6 +29,22 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
 
+  voice-agent:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: voice-agent
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: voice-agent/.node-version
+          cache: npm
+          cache-dependency-path: voice-agent/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+
   commerce-api:
     runs-on: ubuntu-latest
     defaults:

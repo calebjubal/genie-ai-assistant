@@ -542,6 +542,7 @@ class Conversation(BaseModel):
 class ChatTurn(BaseModel):
     history: list[ChatMessageView] = Field(description="The latest messages before this one, oldest first")
     noted_allergens: list[str] = Field(description="Allergens found in this message. They now apply to the cart")
+    unclear_allergy: bool = Field(description="They say they are allergic, but no food was found in it. Ask which one")
 
 
 class ErrorDetail(BaseModel):

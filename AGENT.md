@@ -93,26 +93,34 @@ The chat shows which model answered. Automatic switching is off during evals, so
 
 Voice is a second way in and out of the same agent. Nothing about ordering is decided here.
 
-1. The browser finds where somebody speaks and sends only that, as a WAV file (`web/src/ui/voice/ear.ts`).
-2. `/genie/voice` lets Groq's Whisper write it down and rejects doubtful words (`web/src/genie/hear.ts`). A short style text makes Whisper write Hinglish in Latin letters. The API needs those to find an allergy.
+1. The page and a small voice agent (`voice-agent/`) meet in a room on LiveKit. LiveKit carries the sound, decides when somebody has finished, and lets them interrupt. The agent has Gemini 3.5 Transcribe write the words down and sends them to the page. It has no login, no tools and no language model, so nothing said to it can order anything.
+2. Until the agent is there, and whenever it fails, the page hears by itself: it finds where somebody speaks and sends only that to `/genie/voice`, where Groq's Whisper writes it down (`web/src/ui/voice/ear.ts`, `web/src/genie/hear.ts`). Nobody has to press anything for the change.
 3. The words go into the outbox like typed ones, and from there to Genie. Genie is told that its answer will be heard, so it names two dishes at most.
-4. Gemini 4 Live thinks, calls the tools and speaks, all in one model, through the realtime connection of the AI SDK (`web/src/genie/live.ts`). The page plays the sound while it arrives. Then it listens again.
-5. If that model does not answer, the written Genie takes over with the same tools, and the browser's own voice reads (`web/src/ui/voice/aloud.ts`). Once a tool has run there is no takeover, because starting over could add a dish twice.
+4. Gemini 4 Live thinks, calls the tools and speaks, all in one model, through the realtime connection of the AI SDK (`web/src/genie/live.ts`). The page plays the sound while it arrives. If somebody speaks meanwhile, it stops in the middle of the word, and goes on there if it was only a noise.
+5. If that model does not answer, the written Genie takes over with the same tools, and the voice agent reads, in the same voice. Without LiveKit the browser reads (`web/src/ui/voice/aloud.ts`). Once a tool has run there is no takeover, because starting over could add a dish twice.
 
 `prepareTurn` in `agent.ts` builds the tools, the limits and the instructions for both models. So the voice has no second way to an order.
 
-The voice model is less careful than the written one, so code checks two things after each answer:
+The voice model is less careful than the written one, so code checks four things after each answer:
 
 | What it did in our tests | What the code does |
 |---|---|
 | Said "I've added it" without calling a tool, in 2 of 4 tries | Sends it back once to do it. A reminder next to every message made this rare |
+| Said "I have added it to your cart" after nothing but a search | Tells it that the cart did not change, and has it done |
+| Said only that something is not to be had | Asks once for one or two dishes that the search listed |
 | Said only a part of the order summary | Asks once for the exact words. If a part is still missing, the page reads the whole summary |
 
-Why Whisper still writes down what you say, although Gemini Live could listen by itself: whether `place_order` is offered at all depends on your words, so they have to be known before the model starts.
+Why another model writes down what you say, although Gemini Live could listen by itself: whether `place_order` is offered at all depends on your words, so they have to be known before the model starts.
 
 Why the connection is on the server and not in the browser: the tools and the check for a yes are there. A page could leave them out.
 
-Why not Deepgram, LiveKit or Pipecat: Deepgram's Voice Agent needs one more account and key. LiveKit and Pipecat need a server that runs all the time, and Twiggy runs in Vercel functions. What keeps a misheard word from ordering is in [SAFETY.md](SAFETY.md#a-spoken-yes).
+Why LiveKit only hears, and Gemini Live still answers: we first let LiveKit say the finished text. The first word then came after 4 to 14 seconds, and in one case 23. Gemini Live speaks while it thinks, after 2 to 3 seconds.
+
+Why Gemini writes the words down on LiveKit: we gave the same eight recordings to seven speech models. It was the only one that wrote most of the Hinglish in Latin letters. The API finds allergies in Hindi letters too, but the names of dishes are matched in Latin ones. Deepgram made "moong police" of "moongphali", which is peanut.
+
+Why "vad" and not LiveKit's own "adaptive" way to interrupt: that one holds words back until it is sure. "Add one masala dosa to my cart", said over Genie, arrived as "To my card, please".
+
+What keeps a misheard word from ordering is in [SAFETY.md](SAFETY.md#a-spoken-yes).
 
 ## Memory
 

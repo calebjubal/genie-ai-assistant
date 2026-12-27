@@ -24,6 +24,8 @@
     "@modelcontextprotocol/server": "^2.6.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "ai": "^7.1.17",
+    "livekit-client": "^2.26.3",
+    "livekit-server-sdk": "^2.21.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

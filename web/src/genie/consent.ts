@@ -37,11 +37,15 @@ const YES =
 // Anything that adds a condition, a change or a doubt. "Yes, but make it two" is not a yes to this preview.
 const NOT_JUST_YES =
   /(?<![\p{L}\p{M}])(no|not|don'?t|never|wait|stop|cancel|later|hold|but|except|instead|change|swap|replace|remove|add|extra|more|less|make|also|without|if|after|before|first|what|which|why|how|when|who|is|does|can|one|two|three|nahi+n?|mat|ruko|lekin|नहीं|मत|रुको|लेकिन)(?![\p{L}\p{M}])|[?\d]|n't/u;
+// The same in Hindi, in both scripts, because LiveKit writes either. "Haan, do kar do" is "yes, make it two",
+// and the "do" of "kar do" is no number. Written without the dot below a letter, which is taken away first.
+const NOT_JUST_HAAN =
+  /(?<![\p{L}\p{M}])(aur|ek|do(?=\s+kar)|teen|char|bina|badal|hata|daal|jod|pehle|baad|agar|magar|kya|kitn[aei]|kab|zyada|kam|wal[aei]|bhi|और|एक|दो(?=\s+कर)|तीन|चार|बिना|बदल|हटा|डाल|जोड|पहले|बाद|अगर|मगर|क्या|कितना|कितने|कितनी|कब|ज्यादा|कम|वाला|वाली|वाले|भी)(?![\p{L}\p{M}])/u;
 
 /** True only for a plain yes. When in doubt it is false, and Genie asks again. */
 export function isPlainYes(text: string): boolean {
   const said = text.toLowerCase().replaceAll("’", "'").trim();
-  return said.length <= 80 && YES.test(said) && !NOT_JUST_YES.test(said);
+  return said.length <= 80 && YES.test(said) && !NOT_JUST_YES.test(said) && !NOT_JUST_HAAN.test(said.normalize("NFD").replaceAll("\u093c", ""));
 }
 
 export function allowedConfirmation(history: GenieMessage[], text: string): string | null {
