@@ -34,7 +34,7 @@ const COUGH_MS = 250;
 /** A turn without words is reported after five seconds. After this, nothing comes any more. */
 const WORDS_MS = 6_500;
 
-export type Spoken = { text: string; startedAt: number };
+type Spoken = { text: string; startedAt: number };
 type Props = {
   /** Genie is answering. Without LiveKit it does not listen then. */
   busy: boolean;
@@ -50,7 +50,11 @@ type Props = {
 };
 
 async function writeDown(sound: Float32Array, rate: number): Promise<string> {
-  const response = await fetch("/genie/voice", { method: "POST", headers: { "content-type": "audio/wav" }, body: wav(sound, rate) });
+  const response = await fetch("/genie/voice", {
+    method: "POST",
+    headers: { "content-type": "audio/wav" },
+    body: wav(sound, rate),
+  });
   const answer = await response.json().catch(() => null);
   if (!response.ok) throw new Error(answer?.error?.message ?? NOT_HEARD);
   return answer.text;
@@ -83,7 +87,10 @@ export function useVoice(props: Props) {
   const own = useRef(false);
   /** Somebody is speaking, according to the agent. */
   const speaking = useRef(false);
-  /** What the agent hears was said after this moment. So a quick yes is not taken for one from before the end of the summary. */
+  /**
+   * What the agent hears was said after this moment. So a quick yes is not taken for one from before the end of the
+   * summary.
+   */
   const shutUntil = useRef(0);
   const begun = () => Math.max(Date.now() - LATE_MS, Math.min(shutUntil.current, Date.now()));
   const tune = useCallback(() => {
@@ -134,7 +141,9 @@ export function useVoice(props: Props) {
     stopRef.current = release;
     try {
       if (!navigator.mediaDevices) throw new Error(NO_MICROPHONE);
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
       if (given) return release();
       audio = new AudioContext();
       await audio.audioWorklet.addModule("/voice/microphone.js");
@@ -226,9 +235,21 @@ export function useVoice(props: Props) {
     let lastVoice = Date.now();
     let words: ReturnType<typeof setTimeout> | undefined;
     let cough: ReturnType<typeof setTimeout> | undefined;
-    const written = () => { clearTimeout(words); words = undefined; setWriting(writingHere.current); };
+    const written = () => {
+      clearTimeout(words);
+      words = undefined;
+      setWriting(writingHere.current);
+    };
     /** The turn is over, with or without words. Genie goes on where it stopped, unless it is told to be quiet. */
-    const settle = () => { spokenAt = 0; speaking.current = false; clearTimeout(cough); hold(false); setHearing(false); written(); tune(); };
+    const settle = () => {
+      spokenAt = 0;
+      speaking.current = false;
+      clearTimeout(cough);
+      hold(false);
+      setHearing(false);
+      written();
+      tune();
+    };
     const leave = () => {
       attempt?.abort();
       attempt = null;
@@ -253,39 +274,56 @@ export function useVoice(props: Props) {
       tries += 1;
       lastVoice = Date.now();
       const mine = (attempt = new AbortController());
-      enterRoom(microphone, {
-        onHearing: (now) => {
-          if (!room.current) return;
-          lastVoice = Date.now();
-          setHearing(now);
-          clearTimeout(cough);
-          if (now) {
-            speaking.current = true;
-            spokenAt ||= begun();
-            cough = setTimeout(() => hold(true), COUGH_MS);
-            return written();
-          }
-          clearTimeout(words);
-          words = setTimeout(settle, WORDS_MS);
-          setWriting(1);
+      enterRoom(
+        microphone,
+        {
+          onHearing: (now) => {
+            if (!room.current) return;
+            lastVoice = Date.now();
+            setHearing(now);
+            clearTimeout(cough);
+            if (now) {
+              speaking.current = true;
+              spokenAt ||= begun();
+              cough = setTimeout(() => hold(true), COUGH_MS);
+              return written();
+            }
+            clearTimeout(words);
+            words = setTimeout(settle, WORDS_MS);
+            setWriting(1);
+          },
+          onHeard: (text) => {
+            const startedAt = spokenAt || begun();
+            const talks = saying.current !== finished.current;
+            tries = 0;
+            settle();
+            // Without headphones the microphone may hear Genie. A word or two is no proof: people do repeat those.
+            if (talks && text.split(/\s+/).length > 2 && saysAll(`${latest.current.answer} ${aloud.current}`, text))
+              return;
+            // They have something to say. What Genie still wanted to say can wait, but not a summary they may say yes
+            // to.
+            if (talks && !latest.current.firm) skipRef.current();
+            setProblem("");
+            latest.current.onHeard({ text, startedAt });
+          },
+          onUnclear: () => {
+            settle();
+            setProblem("I did not catch that. Please say it again.");
+            latest.current.onUnclear();
+          },
+          onLost,
         },
-        onHeard: (text) => {
-          const startedAt = spokenAt || begun();
-          const talks = saying.current !== finished.current;
-          tries = 0;
-          settle();
-          // Without headphones the microphone may hear Genie. A word or two is no proof: people do repeat those.
-          if (talks && text.split(/\s+/).length > 2 && saysAll(`${latest.current.answer} ${aloud.current}`, text)) return;
-          // They have something to say. What Genie still wanted to say can wait, but not a summary they may say yes to.
-          if (talks && !latest.current.firm) skipRef.current();
-          setProblem("");
-          latest.current.onHeard({ text, startedAt });
+        mine.signal,
+      ).then(
+        (entered) => {
+          if (mine.signal.aborted) entered.leave();
+          else ready = entered;
         },
-        onUnclear: () => { settle(); setProblem("I did not catch that. Please say it again."); latest.current.onUnclear(); },
-        onLost,
-      }, mine.signal).then(
-        (entered) => { if (mine.signal.aborted) entered.leave(); else ready = entered; },
-        (error) => { if (attempt === mine) attempt = null; if (!mine.signal.aborted) console.info("Genie goes on without LiveKit:", error instanceof Error ? error.message : error); },
+        (error) => {
+          if (attempt === mine) attempt = null;
+          if (!mine.signal.aborted)
+            console.info("Genie goes on without LiveKit:", error instanceof Error ? error.message : error);
+        },
       );
     };
     const idle = setInterval(() => {
@@ -298,7 +336,10 @@ export function useVoice(props: Props) {
       setInRoom(false);
       settle();
     }, 10_000);
-    leaveRoom.current = () => { clearInterval(idle); leave(); };
+    leaveRoom.current = () => {
+      clearInterval(idle);
+      leave();
+    };
     joinRoom.current = join;
     return {
       noticed: (since: number) => speaking.current || lastVoice >= since - 1_000,
@@ -313,31 +354,36 @@ export function useVoice(props: Props) {
     };
   }
 
-  /** Genie speaks, and does not listen to itself meanwhile. Waits for the rest of an answer that is still being heard. */
-  const speak = useCallback(async (text: string) => {
-    const mine = ++saying.current;
-    closed.current = true;
-    setTalking(true);
-    tune();
-    await playedOut();
-    let said = !text;
-    if (!said && room.current && !isRecorded(text) && mine === saying.current) {
-      aloud.current = text;
-      said = (await room.current.say(text, latest.current.firm)) !== "failed";
-      if (mine === saying.current) aloud.current = "";
-    }
-    if (!said && mine === saying.current) {
-      own.current = true;
+  /**
+   * Genie speaks, and does not listen to itself meanwhile. Waits for the rest of an answer that is still being heard.
+   */
+  const speak = useCallback(
+    async (text: string) => {
+      const mine = ++saying.current;
+      closed.current = true;
+      setTalking(true);
       tune();
-      await say(text);
-    }
-    if (mine !== saying.current) return;
-    finished.current = mine;
-    quietAt.current = Date.now();
-    own.current = false;
-    setTalking(false);
-    tune();
-  }, [tune]);
+      await playedOut();
+      let said = !text;
+      if (!said && room.current && !isRecorded(text) && mine === saying.current) {
+        aloud.current = text;
+        said = (await room.current.say(text, latest.current.firm)) !== "failed";
+        if (mine === saying.current) aloud.current = "";
+      }
+      if (!said && mine === saying.current) {
+        own.current = true;
+        tune();
+        await say(text);
+      }
+      if (mine !== saying.current) return;
+      finished.current = mine;
+      quietAt.current = Date.now();
+      own.current = false;
+      setTalking(false);
+      tune();
+    },
+    [tune],
+  );
   /** A piece of the answer that is being given now. The rest of a skipped one stays silent. */
   const hear = useCallback((sound: string) => {
     if (!stopRef.current || skipped.current) return;
@@ -359,14 +405,35 @@ export function useVoice(props: Props) {
   }, [tune]);
   const skipRef = useRef(skip);
   /** A new answer comes: silence for the old one, open ears for the next. */
-  const next = useCallback(() => { skip(); skipped.current = false; }, [skip]);
+  const next = useCallback(() => {
+    skip();
+    skipped.current = false;
+  }, [skip]);
 
-  useEffect(() => () => {
-    stopRef.current?.();
-    stopRef.current = null;
-    leaveRoom.current();
-    hush();
-  }, []);
+  useEffect(
+    () => () => {
+      stopRef.current?.();
+      stopRef.current = null;
+      leaveRoom.current();
+      hush();
+    },
+    [],
+  );
 
-  return { on, inRoom, hearing, writing: writing > 0, talking, problem, start, stop, speak, hear, skip, next, quietSince: () => quietAt.current, wasSkipped: () => skipped.current };
+  return {
+    on,
+    inRoom,
+    hearing,
+    writing: writing > 0,
+    talking,
+    problem,
+    start,
+    stop,
+    speak,
+    hear,
+    skip,
+    next,
+    quietSince: () => quietAt.current,
+    wasSkipped: () => skipped.current,
+  };
 }

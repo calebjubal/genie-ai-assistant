@@ -18,7 +18,7 @@ export const CLOSEST = 17;
 const ROOM = { top: 58, right: 38, bottom: 26, left: 38 };
 
 /** The world as a square of 256 pixels at zoom 0, the same way web maps lay it out. */
-export function world({ lat, lng }: Point) {
+function world({ lat, lng }: Point) {
   const sine = Math.sin((lat * Math.PI) / 180);
   return { x: 256 * (0.5 + lng / 360), y: 256 * (0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI)) };
 }
@@ -53,10 +53,19 @@ export function inView(trip: Trip, road: Point[] | null, now: number, step = STE
 export function fit(points: Point[], box: Box): Camera {
   const [xs, ys] = [points.map((p) => world(p).x), points.map((p) => world(p).y)];
   const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const [wide, high] = [Math.max(40, box.width - ROOM.left - ROOM.right), Math.max(40, box.height - ROOM.top - ROOM.bottom)];
+  const [wide, high] = [
+    Math.max(40, box.width - ROOM.left - ROOM.right),
+    Math.max(40, box.height - ROOM.top - ROOM.bottom),
+  ];
   const zoom = Math.min(CLOSEST, Math.log2(Math.min(wide / (right - left || 1e-9), high / (bottom - top || 1e-9))));
   const scale = 2 ** zoom;
-  return { zoom, center: fromWorld((left + right + (ROOM.right - ROOM.left) / scale) / 2, (top + bottom + (ROOM.bottom - ROOM.top) / scale) / 2) };
+  return {
+    zoom,
+    center: fromWorld(
+      (left + right + (ROOM.right - ROOM.left) / scale) / 2,
+      (top + bottom + (ROOM.bottom - ROOM.top) / scale) / 2,
+    ),
+  };
 }
 
 /** One zoom takes this long. Then the map rests, also in a demo where 200 metres pass in two seconds. */
@@ -66,7 +75,8 @@ export type Glide = { from: Camera; to: Camera; since: number };
 /** Keeps the running glide while the goal is the same, and starts a new one from wherever the map is now. */
 export function aim(glide: Glide | null, to: Camera, time: number): Glide {
   if (!glide) return { from: to, to, since: time };
-  const same = glide.to.zoom === to.zoom && glide.to.center.lat === to.center.lat && glide.to.center.lng === to.center.lng;
+  const same =
+    glide.to.zoom === to.zoom && glide.to.center.lat === to.center.lat && glide.to.center.lng === to.center.lng;
   return same ? glide : { from: during(glide, time), to, since: time };
 }
 
@@ -76,7 +86,10 @@ export function during({ from, to, since }: Glide, time: number): Camera {
   if (passed === 1) return to;
   const part = passed * passed * (3 - 2 * passed);
   const mix = (a: number, b: number) => a + (b - a) * part;
-  return { zoom: mix(from.zoom, to.zoom), center: { lat: mix(from.center.lat, to.center.lat), lng: mix(from.center.lng, to.center.lng) } };
+  return {
+    zoom: mix(from.zoom, to.zoom),
+    center: { lat: mix(from.center.lat, to.center.lat), lng: mix(from.center.lng, to.center.lng) },
+  };
 }
 
 /** Where a place is on the screen. Only the sketch needs it: Google does this for its own map. */

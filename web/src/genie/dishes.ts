@@ -26,7 +26,8 @@ export function namedDishes(messages: Pick<GenieMessage, "parts">[]): Dish[] {
   for (const { output } of calls) {
     if (!output || output.error) continue;
     const { restaurants = [], no_match: none, restaurant, dishes = [], suggestions = [] } = output as any;
-    for (const place of restaurants) for (const dish of place.dishes) found.set(dish.dish_id, { ...dish, restaurant: place });
+    for (const place of restaurants)
+      for (const dish of place.dishes) found.set(dish.dish_id, { ...dish, restaurant: place });
     for (const dish of none?.alternatives ?? []) found.set(dish.dish_id, dish);
     for (const dish of suggestions) found.set(dish.dish_id, dish);
     for (const dish of dishes) found.set(dish.dish_id, { ...dish, restaurant });
@@ -35,7 +36,8 @@ export function namedDishes(messages: Pick<GenieMessage, "parts">[]): Dish[] {
   // Menus write "Kadai Paneer (Regular)", and models often leave the size out. Both ways count.
   const byName = new Map<string, Dish[]>();
   for (const dish of found.values()) {
-    for (const name of new Set([dish.name, withoutSize(dish.name)])) byName.set(name, [...(byName.get(name) ?? []), dish]);
+    for (const name of new Set([dish.name, withoutSize(dish.name)]))
+      byName.set(name, [...(byName.get(name) ?? []), dish]);
   }
   const answer = textOf(message).toLowerCase();
   let left = answer;
@@ -61,7 +63,9 @@ export function namedDishes(messages: Pick<GenieMessage, "parts">[]): Dish[] {
       named.set(dish.dish_id, dish);
     };
     const same = byName.get(name)!;
-    const places = new Set(same.map((dish) => dish.restaurant.name).filter((place) => words.includes(place.toLowerCase())));
+    const places = new Set(
+      same.map((dish) => dish.restaurant.name).filter((place) => words.includes(place.toLowerCase())),
+    );
     for (const place of places) pick(same.filter((dish) => dish.restaurant.name === place));
     // A dish mentioned again without a place is the one already shown.
     if (!places.size && !seen.has(name)) pick(same);

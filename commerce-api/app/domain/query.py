@@ -115,7 +115,8 @@ _ALLERGIES = [
     re.compile(pattern)
     for pattern in (
         # Here the first word can be anything: an allergen we do not track must be kept too.
-        rf"\b(?:allergic|allergy|allergies)\s+to\s+(?:(?:any|all|the|most)\s+)?({_FIRST}(?:\s+or\s+{_WORD})?{_MORE_KNOWN})",
+        r"\b(?:allergic|allergy|allergies)\s+to\s+(?:(?:any|all|the|most)\s+)?"
+        rf"({_FIRST}(?:\s+or\s+{_WORD})?{_MORE_KNOWN})",
         rf"\ballerg(?:y|ies)\s*(?::|-|is|are)\s*({_KNOWN}{_MORE_KNOWN})",
         rf"\b({_KNOWN}{_MORE_KNOWN})\s+(?:se\s+|ki\s+)?(?:allerg|intoleran)\w*",
         rf"\ballergy\s+hai\s+({_KNOWN}{_MORE_KNOWN})",
@@ -224,10 +225,15 @@ class ParsedQuery:
 
 
 def parse_query(query: str | None) -> ParsedQuery:
+    """Takes the limits and wishes out of a phrase, one kind after the other. What is left are the words to match.
+
+    "spicy dosa under 300 without peanuts": from spice level 3, at most ₹300, no peanut, and the word "dosa".
+    """
     parsed = ParsedQuery()
     text = f" {(query or '').lower()} "
 
     def take(pattern: str | re.Pattern[str], use: Callable[[str], None]) -> None:
+        """Hands every match to `use`, and cuts it out of the text."""
         nonlocal text
 
         def replace(match: re.Match[str]) -> str:

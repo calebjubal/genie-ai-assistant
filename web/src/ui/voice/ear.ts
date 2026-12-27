@@ -17,9 +17,15 @@ const LONGEST_MS = 20_000;
 /** Kept from before the first loud moment, because words begin softly. */
 const LEAD_MS = 300;
 
-export type Heard = { speaking: boolean; level: number; /** The finished sentence, once it is over. */ said?: Float32Array };
+type Heard = {
+  speaking: boolean;
+  level: number;
+  /** The finished sentence, once it is over. */
+  said?: Float32Array;
+};
 
-const loudness = (piece: Float32Array) => Math.sqrt(piece.reduce((sum, sample) => sum + sample * sample, 0) / piece.length);
+const loudness = (piece: Float32Array) =>
+  Math.sqrt(piece.reduce((sum, sample) => sum + sample * sample, 0) / piece.length);
 
 export class Ear {
   private pieces: Float32Array[] = [];
@@ -31,7 +37,9 @@ export class Ear {
   private length = 0;
   constructor(private readonly rate: number) {}
 
-  /** Forgets a sentence that has begun, for example because Genie starts to answer. What it knows about the room stays. */
+  /**
+   * Forgets a sentence that has begun, for example because Genie starts to answer. What it knows about the room stays.
+   */
   reset() {
     this.pieces = [];
     this.started = false;
@@ -88,12 +96,15 @@ function join(pieces: Float32Array[]): Float32Array {
   return all;
 }
 
-/** A WAV file with 16,000 samples a second, which is what Whisper works with. Every browser can make it, unlike WebM. */
+/**
+ * A WAV file with 16,000 samples a second, which is what Whisper works with. Every browser can make it, unlike WebM.
+ */
 export function wav(sound: Float32Array, rate: number): ArrayBuffer {
   const step = rate / RATE;
   const count = Math.floor(sound.length / step);
   const file = new DataView(new ArrayBuffer(44 + count * 2));
-  const text = (at: number, value: string) => [...value].forEach((letter, i) => file.setUint8(at + i, letter.charCodeAt(0)));
+  const text = (at: number, value: string) =>
+    [...value].forEach((letter, i) => file.setUint8(at + i, letter.charCodeAt(0)));
   text(0, "RIFF");
   file.setUint32(4, 36 + count * 2, true);
   text(8, "WAVEfmt ");

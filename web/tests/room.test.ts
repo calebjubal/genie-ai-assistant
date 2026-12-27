@@ -4,7 +4,13 @@ import { POST } from "@/app/genie/voice/room/route";
 import { enterRoom, type Told } from "@/ui/voice/room";
 
 // --- The pass ----------------------------------------------------------------
-const ask = (headers: Record<string, string> = {}) => POST(new Request("http://localhost:3000/genie/voice/room", { method: "POST", headers: { host: "localhost:3000", cookie: "twiggy_session=abc", ...headers } }));
+const ask = (headers: Record<string, string> = {}) =>
+  POST(
+    new Request("http://localhost:3000/genie/voice/room", {
+      method: "POST",
+      headers: { host: "localhost:3000", cookie: "twiggy_session=abc", ...headers },
+    }),
+  );
 const api = vi.fn(async () => Response.json({}));
 beforeEach(() => {
   vi.stubEnv("LIVEKIT_URL", "wss://example.livekit.cloud");
@@ -13,7 +19,11 @@ beforeEach(() => {
   vi.stubGlobal("fetch", api);
   api.mockReset().mockImplementation(async () => Response.json({}));
 });
-afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 test("the pass is for one new room, a microphone and two minutes, and says nothing about the user", async () => {
   const [one, two] = await Promise.all([ask(), ask()].map(async (answer) => (await answer).json()));
@@ -42,7 +52,9 @@ test.each([
 });
 
 test("without keys there is no pass, and the limit for recordings counts here too", async () => {
-  api.mockImplementation(async () => Response.json({ error: { code: "RATE_LIMITED", message: "Too many." } }, { status: 429 }));
+  api.mockImplementation(async () =>
+    Response.json({ error: { code: "RATE_LIMITED", message: "Too many." } }, { status: 429 }),
+  );
   expect((await ask()).status).toBe(429);
   vi.stubEnv("LIVEKIT_API_SECRET", "");
   expect((await ask()).status).toBe(503);
@@ -50,7 +62,10 @@ test("without keys there is no pass, and the limit for recordings counts here to
 
 // --- The page's side ---------------------------------------------------------
 type Handler = (...args: unknown[]) => void;
-const world = vi.hoisted(() => ({ rooms: [] as { on: Map<string, Handler>; sent: string[]; muted: boolean; left: boolean }[], broken: false }));
+const world = vi.hoisted(() => ({
+  rooms: [] as { on: Map<string, Handler>; sent: string[]; muted: boolean; left: boolean }[],
+  broken: false,
+}));
 vi.mock("livekit-client", () => ({
   setLogLevel: () => {},
   Track: { Kind: { Audio: "audio" }, Source: { Microphone: "microphone" } },
@@ -58,11 +73,20 @@ vi.mock("livekit-client", () => ({
   Room: class {
     on = (name: string, handler: Handler) => void this.me.on.set(name, handler);
     me = { on: new Map<string, Handler>(), sent: [] as string[], muted: false, left: false };
-    constructor() { world.rooms.push(this.me); }
-    async connect() { if (world.broken) throw new Error("no way through"); }
-    async disconnect() { this.me.left = true; }
+    constructor() {
+      world.rooms.push(this.me);
+    }
+    async connect() {
+      if (world.broken) throw new Error("no way through");
+    }
+    async disconnect() {
+      this.me.left = true;
+    }
     localParticipant = {
-      publishTrack: async () => ({ mute: async () => void (this.me.muted = true), unmute: async () => void (this.me.muted = false) }),
+      publishTrack: async () => ({
+        mute: async () => void (this.me.muted = true),
+        unmute: async () => void (this.me.muted = false),
+      }),
       publishData: async (data: Uint8Array) => void this.me.sent.push(new TextDecoder().decode(data)),
     };
   },
@@ -70,7 +94,8 @@ vi.mock("livekit-client", () => ({
 const stopped = vi.fn();
 const microphone = { clone: () => ({ stop: stopped }) } as unknown as MediaStreamTrack;
 const told = () => ({ onHearing: vi.fn(), onHeard: vi.fn(), onUnclear: vi.fn(), onLost: vi.fn() }) satisfies Told;
-const agentSays = (message: object, isAgent = true) => world.rooms.at(-1)!.on.get("data")!(new TextEncoder().encode(JSON.stringify(message)), { isAgent }, 0, "genie");
+const agentSays = (message: object, isAgent = true) =>
+  world.rooms.at(-1)!.on.get("data")!(new TextEncoder().encode(JSON.stringify(message)), { isAgent }, 0, "genie");
 
 async function enter(ears = told(), left = new AbortController()) {
   api.mockImplementation(async () => Response.json({ url: "wss://x", token: "t" }));
@@ -81,7 +106,11 @@ async function enter(ears = told(), left = new AbortController()) {
   await vi.waitFor(() => expect(world.rooms[before]?.on.has("data")).toBe(true));
   return { entering, ears, left, room: world.rooms.at(-1)! };
 }
-beforeEach(() => { world.rooms.length = 0; world.broken = false; stopped.mockClear(); });
+beforeEach(() => {
+  world.rooms.length = 0;
+  world.broken = false;
+  stopped.mockClear();
+});
 
 test("it is ready only once the agent says so, and the microphone stays closed until the page opens it", async () => {
   const { entering, room, ears } = await enter();

@@ -27,7 +27,10 @@ export const LINES = {
 /** The page plays these itself, also on LiveKit: they start at once and cost nothing. */
 export const isRecorded = (text: string) => Object.values(LINES).includes(text);
 
-/** Chrome falls silent in the middle of a long text, and pauses for a second after each piece. So: a few pieces, none of them long. */
+/**
+ * Chrome falls silent in the middle of a long text, and pauses for a second after each piece. So: a few pieces, none of
+ * them long.
+ */
 export function pieces(text: string, longest = 160): string[] {
   const result: string[] = [];
   for (const sentence of sentences(text)) {
@@ -67,7 +70,10 @@ export function hush() {
   turn += 1;
   hold(false);
   globalThis.speechSynthesis?.cancel();
-  for (const piece of playing) { piece.onended = null; piece.stop(); }
+  for (const piece of playing) {
+    piece.onended = null;
+    piece.stop();
+  }
   playing.clear();
   endsAt = 0;
   quiet.splice(0).forEach((done) => done());
@@ -89,7 +95,11 @@ function play(sound: AudioBuffer) {
     if (playing.size === 0) quiet.splice(0).forEach((done) => done());
   };
 }
-const ready = () => { speaker ??= new AudioContext(); if (!held) void speaker.resume(); return speaker; };
+const ready = () => {
+  speaker ??= new AudioContext();
+  if (!held) void speaker.resume();
+  return speaker;
+};
 
 /** One piece of Genie's answer, as it comes from Gemini Live: 24,000 samples a second. */
 export function playPiece(base64: string) {
@@ -112,7 +122,9 @@ async function recorded(name: string): Promise<AudioBuffer | null> {
   }
 }
 
-/** Resolves when it is said, or was interrupted. Without a voice it is done at once, and the text is still on the page. */
+/**
+ * Resolves when it is said, or was interrupted. Without a voice it is done at once, and the text is still on the page.
+ */
 export async function say(text: string): Promise<void> {
   hush();
   const mine = turn;
@@ -134,7 +146,10 @@ export async function say(text: string): Promise<void> {
     await new Promise<void>((done) => {
       // Some browsers never report the end. Then the microphone would stay off for good.
       const timer = setTimeout(done, 4_000 + words.length * 120);
-      piece.onend = piece.onerror = () => { clearTimeout(timer); done(); };
+      piece.onend = piece.onerror = () => {
+        clearTimeout(timer);
+        done();
+      };
       speechSynthesis.speak(piece);
     });
   }

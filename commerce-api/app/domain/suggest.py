@@ -114,6 +114,11 @@ def _partner(name: str, in_cart: list[str]) -> str | None:
 
 
 def get_suggestions(ctx: Ctx, asked: SuggestionsInput) -> SuggestionsView:
+    """Up to three safe dishes with the reasons for each: sides for a filled cart, or else first ideas.
+
+    Each dish that can be ordered now gets a rank: within the usual budget first, then the one with
+    the most reasons, and of two that tie the cheaper side or the better rated idea.
+    """
     with ctx.sessions() as db:
         user, eater = load_eater(db, ctx, asked.avoid_allergens)
         cart = db.execute(

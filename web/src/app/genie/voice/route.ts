@@ -16,14 +16,22 @@ export async function POST(request: Request): Promise<Response> {
   if (fromAnotherSite(request)) return refuse(403, "UNAUTHORIZED", "This request came from another site.");
   const caller = loggedIn(request);
   if (!caller) return refuse(401, "UNAUTHORIZED", "Start a chat before you talk to Genie.");
-  if (!process.env.GROQ_API_KEY) return refuse(503, "NO_MODEL", "Genie cannot hear yet: it has no Groq key. You can type instead.");
-  if (Number(request.headers.get("content-length")) > LARGEST) return refuse(413, "INVALID_INPUT", "That was too long. Say it in shorter pieces.");
+  if (!process.env.GROQ_API_KEY)
+    return refuse(503, "NO_MODEL", "Genie cannot hear yet: it has no Groq key. You can type instead.");
+  if (Number(request.headers.get("content-length")) > LARGEST)
+    return refuse(413, "INVALID_INPUT", "That was too long. Say it in shorter pieces.");
   const recording = await request.arrayBuffer();
-  if (recording.byteLength > LARGEST || Buffer.from(recording.slice(0, 4)).toString("latin1") !== "RIFF") return refuse(422, "INVALID_INPUT", "Send a WAV recording of up to 30 seconds.");
+  if (recording.byteLength > LARGEST || Buffer.from(recording.slice(0, 4)).toString("latin1") !== "RIFF")
+    return refuse(422, "INVALID_INPUT", "Send a WAV recording of up to 30 seconds.");
 
   // Checks the login as well, so nobody uses up the speech service from outside.
   const counted = await callApi(caller, { method: "POST", path: "/api/chat/recordings" });
-  if (!counted.ok) return refuse({ UNAUTHORIZED: 401, RATE_LIMITED: 429 }[counted.error.code] ?? 502, counted.error.code, counted.error.message);
+  if (!counted.ok)
+    return refuse(
+      { UNAUTHORIZED: 401, RATE_LIMITED: 429 }[counted.error.code] ?? 502,
+      counted.error.code,
+      counted.error.message,
+    );
   try {
     return Response.json({ text: await hear(recording) }, { headers: { "cache-control": "no-store" } });
   } catch {

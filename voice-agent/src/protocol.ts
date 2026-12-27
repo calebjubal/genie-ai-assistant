@@ -11,8 +11,7 @@ export const TOPIC = "genie";
 
 export type FromPage =
   /** `firm`: an order summary. It is said to the end, because a yes needs all of it. */
-  | { do: "say"; id: number; text: string; firm: boolean }
-  | { do: "hush" };
+  { do: "say"; id: number; text: string; firm: boolean } | { do: "hush" };
 
 export type FromAgent =
   | { is: "ready" }
@@ -36,6 +35,13 @@ export function readFromPage(data: Uint8Array): FromPage | null {
   if (typeof message !== "object" || message === null || !("do" in message)) return null;
   if (message.do === "hush") return { do: "hush" };
   const { id, text, firm } = message as Record<string, unknown>;
-  if (message.do !== "say" || typeof id !== "number" || typeof text !== "string" || !text.trim() || text.length > LONGEST) return null;
+  if (
+    message.do !== "say" ||
+    typeof id !== "number" ||
+    typeof text !== "string" ||
+    !text.trim() ||
+    text.length > LONGEST
+  )
+    return null;
   return { do: "say", id, text, firm: firm === true };
 }

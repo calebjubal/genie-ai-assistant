@@ -4,17 +4,21 @@ What changed in Twiggy Genie and why, newest first. The layout follows [Keep a C
 
 There are no version numbers yet, so each section is one stage of the build. Codes such as M3 or G1 are the goals listed in the [README](README.md), and codes such as `bc070dc` are commits. Each commit message also says how the change was checked.
 
-## Unreleased
+## Voice, and a second reading of everything: 2026-12-27
+
+Everything below is on the live sites.
 
 ### Added
 - **Voice ordering (bonus).** Press "Talk" and speak, also in Hinglish. Genie answers with a natural voice and listens again: Gemini 4 Live thinks, uses the tools and speaks in one model. Code makes sure that the order summary is said in full, and that "added" was really added. Without that model, the written Genie answers and the browser reads. A spoken yes has the same rules as a typed one, and is withdrawn if anything after it was not understood. The peanut allergy is now also found in the spellings speech recognition uses, such as "mungfali".
 - **How to connect Claude Desktop (M3).** The README has the settings to copy. Claude Desktop placed an order on the live server with them.
 - **Genie tells how the order is doing (bonus voice, G3).** While you talk with it, it says when the restaurant accepts, when the food is prepared, when a rider comes, when it is on its way, almost there, and at your location.
 - **"Would you like to order anything else?" (M4).** Genie asks after every order, typed or spoken. If the model forgets, the page asks.
-
 - **LiveKit hears you (bonus voice).** You can now interrupt Genie, and add something while it thinks. A small voice agent in `voice-agent/` runs on LiveKit Cloud. It hears and speaks, and cannot order. Gemini Live still gives the answers, because it starts to speak after 2 to 3 seconds. If LiveKit is away, or its free minutes are used up, the page hears by itself as before, in the middle of a conversation too. When the line comes back, so does LiveKit.
 
 ### Changed
+- **Code that reads from top to bottom.** The agent's loop, the checks on spoken answers, the search and the chat page were long functions or files. They are now short, named steps. Nothing changed for users: the instructions for the model are the same letter by letter, and old and new code agreed on 400,000 test phrases about what counts as a yes.
+- **One layout for all TypeScript and CSS.** Prettier makes it and every push checks it. The compiler now reports unused code as well.
+- **Documents that match the code.** Every document was read against the code once more. Two tests that ARCHITECTURE.md named did not exist and were replaced by the real ones, and the eval results are easier to read.
 - **A spoken conversation ends only with "Stop".** The microphone went off after 45 seconds without speech, even while somebody was typing, and also in another tab, after one failed recording and with a new chat. Now it waits and goes on. Nothing is recorded while somebody fills in a form or another tab is in front. When the sign-up form opens, Genie says so and keeps listening.
 - **One message box for the home page and the chat (M4).** The words are on top, and below them where the food goes, which model answers, and one round button: "Talk" while the box is empty, "Send" once there is something in it. The cart, the rider, the microphone and the five seconds before an order lie in the same card.
 - **Menus of our own.** The city and the model are chosen from a list in Twiggy's style, with a leaf beside the chosen line. The model has a readable name, and its menu moved from the sidebar to the message box. Firefox still opens its own list.
@@ -91,7 +95,7 @@ Everything below is on the live sites, with the database at migration `0005`.
 ### Fixed
 - **The profile kept an address from another city (M1).** Changing Chennai to Pune left the street in Chennai, and an order would have shown it. The diets now have the names from the brief, saving gives an answer, and the profile says that an allergy outside the dataset can only be judged by a dish's name.
 
-An audit of the whole code found these. Each has a test that failed before the fix.
+Found by an audit of the whole code, each with a test that failed before the fix:
 - **An allergy of two words blocked nothing (M5).** "Cashew nuts" or "dairy products", in the profile, in a token or from an assistant, was stored as an unknown name, and the dish could be ordered. Phrases are now read word by word. Names that were saved wrongly work again without a change to the database.
 - **An allergy said to Genie was forgotten after an order (M5).** It now lasts as long as the chat, also when the cart is emptied. A new chat with an empty cart starts fresh. For outside assistants it still ends with the order, and the tool now tells them to pass it again.
 - **Search phrases that meant something else (M2).** "Under ₹1,000" was read as ₹1, "not spicy" as spicy, "within 2 hours" as ₹2, and "cheap dosa" found nothing. "Jain" in a search now holds for vegetarians too.
@@ -101,6 +105,8 @@ An audit of the whole code found these. Each has a test that failed before the f
 - A step said "14 places found" when it was 14 dishes (G1).
 - A button pressed while a very long message was waiting lost that message. It now follows in the next one.
 - The order list took three queries per order and now takes the same few for any number. The page no longer downloads the whole audit log to show that it is intact.
+
+Found while using it:
 - "Something nice" gets one question again (M4). With the new tool at hand, models offered dishes without asking. Code now decides this case.
 - Tool calls made at the same moment run in order. A suggestion had looked at the cart before the dish was in it.
 - An allergy mentioned late no longer adds the same dish a second time.
@@ -123,7 +129,7 @@ Worked locally with real models. Deployed on 2026-12-27.
 - **Tests with a scripted model that misbehaves (M5).** A real model usually behaves, so it would rarely test the rules. `5bc9ad1`
 
 ### Fixed
-Real conversations with Gemini showed these:
+Found in real conversations with Gemini:
 - The same dish could be added twice in one message. Code now prevents it. `46ebf51`
 - Genie lowered the quantity to fit a price limit. The quantity is now the user's to choose. `46ebf51`
 - A repeated "yes" was not accepted after every model had been down. `46ebf51`
@@ -183,7 +189,7 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | Date | Tool | Used for | Human decisions | Corrections |
 |---|---|---|---|---|
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Analysed the dataset for traps and unanswerable intents. Proposed the build plan | Set the brief and asked for a plan before code | The first dessert count was wrong because the search pattern "ice" also matched "Rice". It was found and rerun |
-| 2026-12-22 | Claude Code (Claude Opus 5.6) | Compared stack options against current documentation. Wrote ARCHITECTURE.md, this README and `.env.example` | Chose the documents and their contents, asked for reasons to be recorded in code and commits, and kept the dataset untouched | The first plan had two extra cart tools, now reduced to one. A polling simulator was dropped after checking the database's free-tier limits |
+| 2026-12-22 | Claude Code (Claude Opus 5.6) | Compared stack options against current documentation. Wrote ARCHITECTURE.md, the README and `.env.example` | Chose the documents and their contents, asked for reasons to be recorded in code and commits, and kept the dataset untouched | The first plan had two extra cart tools, now reduced to one. A polling simulator was dropped after checking the database's free-tier limits |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Compared FastAPI, Hono and Next.js options and updated the documents | Chose Next.js, the Vercel AI SDK, Vercel hosting and Neon, and asked for a switchable LLM provider | The first design assumed a server that never stops. The simulator, rate limits and status stream were redesigned for Vercel |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Studied four winning hackathon projects, then wrote the commerce core and its tests | Chose the four projects, and copyhold for the interface. Asked for the core to be built first | Tests exposed two bugs in the generated code: the audit check reported every trail as edited, and the word "constructor" crashed allergen lookup. The first check of the tests was also void, because parallel runs shared a cache. It was redone with a control run |
 | 2026-12-22 | Claude Code (Claude Opus 5.6) | Moved the commerce core from Next.js to a separate FastAPI service with its own documentation | Asked for a separate FastAPI server and two deployments, so that each piece can be shown on its own. Kept the dataset out of git | The new version was compared with the old one on 982 recorded answers, with no differences. Porting exposed a bug in the old one: "allergic to peanuts, and milk" lost the milk allergy. Clicking through the docs page showed that its example refused every order; examples are now tested |
@@ -214,3 +220,4 @@ AI tools are used throughout this project. Each piece of work gets a row, includ
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | A search that forgives a misheard or misspelled word | Asked for the fix after a test of the live site showed the problem | The first instruction to Genie went too far: it put Kadai Paneer in the cart for "panner tikka" and said nothing. It now offers a different dish and waits. 16 sample intents were run again on two models, and all passed |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | A restaurant's name no longer answers a wish for a dish, and an empty search names one that fits | Asked for the fix after the live check showed "biryani" finding desserts | Sample intent 34 (a dessert nobody in the city sells) failed on both models although no rule was broken: Genie offered "something else" and named nothing. The search now says it in its own sentence. The first model then passed 3 of 3, the backup model 1 of 5 |
 | 2026-12-27 | Claude Code (Claude Opus 5.6) | LiveKit hears, with interruptions, and all 40 sample intents spoken in Chrome | Asked for LiveKit, and for every sample intent to be tried with it | The first version let LiveKit say the answers too, which took 4 to 23 seconds, so Gemini Live speaks again. LiveKit's default way to interrupt lost words. "Moongphali se allergy" was once heard as "police se allergy", and Genie gave medical advice: it now has to ask which food. An allergy in Hindi letters was not found by the API at all until the last spoken test |
+| 2026-12-27 | Claude Code (Claude Opus 5.6) | Fixed two faults of the voice on the live site, then read all code and all documents once more | Asked for everything to be crystal clear before the submission | The end of a spoken sentence was lost, and Genie said "added" after "Please." with an empty cart. The code had functions of 90 lines without a description, and ARCHITECTURE.md named two tests that did not exist. Both had been written by the AI |

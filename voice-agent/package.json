@@ -10,6 +10,8 @@
     "dev": "node --env-file=../web/.env src/main.ts dev",
     "start": "node src/main.ts start",
     "typecheck": "tsc --noEmit",
+    "format": "prettier --write \"{src,tests}/**/*.ts\"",
+    "format:check": "prettier --check \"{src,tests}/**/*.ts\"",
     "test": "vitest run"
   },
   "dependencies": {
@@ -18,6 +20,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "prettier": "^3.10.3",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }
