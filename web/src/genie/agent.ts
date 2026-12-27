@@ -162,7 +162,7 @@ type Asked = {
   /** The API found an allergy in the message, but no food. */
   unclearAllergy?: boolean;
 };
-export type Turn = Asked & { models: NamedModel[] };
+type Turn = Asked & { models: NamedModel[] };
 
 /**
  * Everything a turn is allowed to do, before any model is asked.

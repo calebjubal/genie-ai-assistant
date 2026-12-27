@@ -20,7 +20,7 @@ import { textOf, toolCalls, type AnswerFacts, type GenieMessage, type ToolCall }
 
 const MODEL = () => process.env.GOOGLE_LIVE_MODEL || "gemini-4-live";
 /** The same voice says the recorded lines in public/voice. */
-export const VOICE = "Aoede";
+const VOICE = "Aoede";
 /** Raw sound: 24,000 samples a second with two bytes each. */
 export type Sound = { sound: string };
 
@@ -89,7 +89,7 @@ const CLAIMS_CART =
  * The next piece of what is said, with the space Google sometimes leaves out ("272 rupeesin total").
  * Every piece is made of whole words. Glued together they read badly, and "wasadded" would get past CLAIMS.
  */
-export const spaced = (said: string, piece: string) =>
+const spaced = (said: string, piece: string) =>
   /[\p{L}\p{M}\p{N}.,!?:;)]$/u.test(said) && /^[\p{L}\p{N}₹(]/u.test(piece) ? ` ${piece}` : piece;
 
 /** The dishes an empty search listed instead, without their size: "Lemon Rice (Regular)" is spoken as "Lemon Rice". */

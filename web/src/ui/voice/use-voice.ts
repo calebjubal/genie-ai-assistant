@@ -34,7 +34,7 @@ const COUGH_MS = 250;
 /** A turn without words is reported after five seconds. After this, nothing comes any more. */
 const WORDS_MS = 6_500;
 
-export type Spoken = { text: string; startedAt: number };
+type Spoken = { text: string; startedAt: number };
 type Props = {
   /** Genie is answering. Without LiveKit it does not listen then. */
   busy: boolean;

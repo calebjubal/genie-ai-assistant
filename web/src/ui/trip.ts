@@ -1,7 +1,7 @@
 /** Where the simulated rider is at a given moment (G3). Pure functions, so they are tested without a map. */
 import type { Point, Trip } from "@/genie/types";
 
-export type Rider = { stage: "none" | "fetching" | "bringing" | "arrived"; share: number; words: string };
+type Rider = { stage: "none" | "fetching" | "bringing" | "arrived"; share: number; words: string };
 
 /** Everything follows from the clock, so a reload or a second device shows the same position. */
 export function riderAt(trip: Trip, now: number): Rider {

@@ -7,7 +7,7 @@ import { POST } from "@/app/genie/voice/route";
 import { isPlainYes } from "@/genie/consent";
 import { believable, STYLE } from "@/genie/hear";
 import type { GenieMessage } from "@/genie/types";
-import { answerAloud, forTheEar, orderAloud, saysAll } from "@/genie/spoken";
+import { answerAloud, forTheEar } from "@/genie/spoken";
 import { pieces } from "@/ui/voice/aloud";
 import { Ear, PAUSE_MS, wav } from "@/ui/voice/ear";
 

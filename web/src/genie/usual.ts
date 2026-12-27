@@ -5,7 +5,7 @@
  */
 import type { Order } from "./types";
 
-export type Usual = {
+type Usual = {
   restaurant: string;
   items: { dish_id: string; name: string; quantity: number }[];
   times_ordered: number;

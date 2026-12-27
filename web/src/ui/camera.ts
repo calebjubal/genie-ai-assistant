@@ -18,7 +18,7 @@ export const CLOSEST = 17;
 const ROOM = { top: 58, right: 38, bottom: 26, left: 38 };
 
 /** The world as a square of 256 pixels at zoom 0, the same way web maps lay it out. */
-export function world({ lat, lng }: Point) {
+function world({ lat, lng }: Point) {
   const sine = Math.sin((lat * Math.PI) / 180);
   return { x: 256 * (0.5 + lng / 360), y: 256 * (0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI)) };
 }

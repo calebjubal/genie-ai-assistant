@@ -4,9 +4,9 @@
  */
 import type { ReactNode } from "react";
 
-export type Idea = readonly [doodle: string, text: string];
+type Idea = readonly [doodle: string, text: string];
 
-export const Doodle = ({ name }: { name: string }) => (
+const Doodle = ({ name }: { name: string }) => (
   <svg className="doodle" viewBox="0 0 48 48" aria-hidden>
     <use href={`/doodle.svg#${name}`} />
   </svg>

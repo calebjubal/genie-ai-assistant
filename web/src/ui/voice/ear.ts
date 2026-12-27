@@ -17,7 +17,7 @@ const LONGEST_MS = 20_000;
 /** Kept from before the first loud moment, because words begin softly. */
 const LEAD_MS = 300;
 
-export type Heard = {
+type Heard = {
   speaking: boolean;
   level: number;
   /** The finished sentence, once it is over. */

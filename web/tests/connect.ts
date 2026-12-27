@@ -1,7 +1,7 @@
 import { Client, StreamableHTTPClientTransport, type FetchLike } from "@modelcontextprotocol/client";
 
 type Era = "legacy" | "auto";
-export type Answer = { refused: boolean; code?: string; data: any; text: string };
+type Answer = { refused: boolean; code?: string; data: any; text: string };
 
 /** Connects a real MCP client, and turns each result into something easy to check. */
 export async function connect(url: string, token: string, options: { era?: Era; fetch?: FetchLike } = {}) {

@@ -29,7 +29,7 @@ export type Wish = {
   quantity?: number;
 };
 
-export function meets(world: World, wish: Wish, dish: Dish): boolean {
+function meets(world: World, wish: Wish, dish: Dish): boolean {
   const place = world.places.get(dish.restaurant_id)!;
   return (
     (!wish.dish || wish.dish.test(dish.name)) &&
