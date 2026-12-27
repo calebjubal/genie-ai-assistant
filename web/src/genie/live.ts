@@ -55,6 +55,12 @@ export function conversation(history: GenieMessage[], text: string): string {
 /** Words that say something was changed, in English and in Hindi. Said without a tool call, they are not true. */
 const CLAIMS = /\b(added|removed|placed|ordered|cancell?ed|updated|changed|replaced|swapped)\b|\b(kar|daal|hata|ho)\s?(di|gay)|(कर|डाल|हटा)\s?(दि|दी)|हो\s?गय/iu;
 
+/**
+ * The next piece of what is said, with the space Google sometimes leaves out ("272 rupeesin total").
+ * Every piece is made of whole words. Glued together they read badly, and "wasadded" would get past CLAIMS.
+ */
+export const spaced = (said: string, piece: string) => (/[\p{L}\p{M}\p{N}.,!?:;)]$/u.test(said) && /^[\p{L}\p{N}₹(]/u.test(piece) ? ` ${piece}` : piece);
+
 const needsYes = ({ tool, output }: Pick<ToolCall, "tool" | "output">) =>
   !!output && !output.error && !!output.confirmation_id && (tool === "preview_order" || output.status === "needs_second_confirmation");
 
@@ -137,12 +143,10 @@ export async function speakTurn({ history, text, turn, write }: Job): Promise<vo
         answered = true;
         write({ type: "data-voice", data: { sound: event.delta }, transient: true });
       } else if (event.type === "audio-transcript-delta") {
-        if (!textId) {
-          write({ type: "text-start", id: (textId = generateId()) });
-          if (said) write({ type: "text-delta", id: textId, delta: "\n" });
-        }
-        said += event.delta;
-        write({ type: "text-delta", id: textId, delta: event.delta });
+        const piece = textId ? spaced(said, event.delta) : `${said && "\n"}${event.delta.trimStart()}`;
+        if (!textId) write({ type: "text-start", id: (textId = generateId()) });
+        said += piece;
+        write({ type: "text-delta", id: textId, delta: piece });
       } else if (event.type === "function-call-arguments-done") {
         endText();
         answered = false;

@@ -268,7 +268,7 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 | Feature | Status | Proof |
 |---|---|---|
 | Suggestions by time of day and weather, as the MCP tool `get_suggestions` | Done and deployed. Tried by hand with real weather | `test_suggest.py` |
-| Voice ordering: speak, and Genie answers aloud. Press "Talk" in the message box | Done, not deployed yet. Spoken orders were tried in Chrome with recorded voices, not with a person at a microphone | `voice.test.ts`, `live.test.ts`, `outbox.test.ts`, `test_http.py` |
+| Voice ordering: speak, and Genie answers aloud. Press "Talk" in the message box | Done and deployed. Spoken orders were tried on the live site in Chrome with recorded voices, not with a person at a microphone | `voice.test.ts`, `live.test.ts`, `outbox.test.ts`, `test_http.py` |
 | Hinglish | Done and deployed | The "hinglish" conversation in the [evals](#eval-results) |
 
 **Voice needs `GROQ_API_KEY` and `GOOGLE_GENERATIVE_AI_API_KEY`.** Groq's Whisper writes down what you say. Gemini 4 Live thinks, uses the tools and speaks the answer. Without Google's key, or if it does not answer, the written Genie answers and your browser's own voice reads. Groq's free plan takes 100 recordings a day for each of two models. How a misheard word is kept from ordering is in [SAFETY.md](SAFETY.md#a-spoken-yes).
