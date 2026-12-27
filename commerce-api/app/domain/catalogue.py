@@ -15,7 +15,7 @@ from app.domain.context import Ctx
 from app.domain.eta import order_eta, travel_minutes
 from app.domain.policy import Eater, dish_problems, next_opening, restaurant_problems, rupees, takes_orders
 from app.domain.profile import Diet
-from app.domain.query import matches_words, parse_query, with_synonyms, without_name
+from app.domain.query import closest_word, matches_words, menu_words, parse_query, with_synonyms, without_name
 from app.domain.result import Code, Refusal
 from app.schemas import (
     Alternative,
@@ -144,16 +144,19 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
 
     # Each step narrows the last, so an empty result can say which step emptied it.
     wanted = _match_text(everything, phrase.typed, asked.cuisine)
+    unknown: list[str] = []
+    if not wanted:
+        unknown, wanted = _closest(everything, phrase.typed, asked.cuisine)
     is_open = [option for option in wanted if takes_orders(option.restaurant, at)]
     safe = [option for option in is_open if suits(option)]
     order = _order(phrase.sort or "best" if asked.sort == "best" else asked.sort)
     matches = sorted((option for option in safe if not _misses(applied, option)), key=order)
-    if matches:
+    if matches and not unknown:
         groups = _group(matches, asked.limit, at)
         return SearchResult(total_matches=len(matches), applied=applied, restaurants=groups, no_match=None)
 
     reason: EmptyReason
-    if not wanted:
+    if not wanted or matches:
         reason = "NOT_AVAILABLE_IN_CITY"
     elif not is_open:
         reason = "RESTAURANT_CLOSED"
@@ -165,8 +168,9 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
     # Alternatives never relax safety. They relax what was asked for, or by how much.
     cuisines = {option.restaurant.cuisine for option in wanted}
     tight = reason == "FILTERS_TOO_TIGHT"
+    candidates = matches or (safe if tight else filter(suits, everything))
     ranked = sorted(
-        ((option, _misses(applied, option)) for option in (safe if tight else filter(suits, everything))),
+        ((option, _misses(applied, option)) for option in candidates),
         key=lambda pair: (
             len(pair[1]),
             pair[0].restaurant.cuisine not in cuisines,
@@ -182,7 +186,13 @@ def search_restaurants(ctx: Ctx, asked: SearchInput) -> SearchResult:
         )
         for option, why in _distinct(ranked)[:3]
     ]
-    no_match = NoMatch(reason=reason, message=_explain(reason, eater, wanted, is_open, at), alternatives=alternatives)
+    message = _explain(reason, eater, wanted, is_open, at)
+    if unknown:
+        # Three are enough to understand it, also when somebody passes a whole paragraph.
+        words = " or ".join(f'"{word}"' for word in list(dict.fromkeys(unknown))[:3])
+        rest = "The closest dishes are listed." if matches else f"About the closest dishes: {message}"
+        message = f"Nothing on Twiggy in {eater.city} matches {words}. {rest}"
+    no_match = NoMatch(reason=reason, message=message, alternatives=alternatives)
     return SearchResult(total_matches=0, applied=applied, restaurants=[], no_match=no_match)
 
 
@@ -204,6 +214,25 @@ def _match_text(options: list[Option], typed: list[str], cuisine: str | None) ->
     names = [word for word in words if not word.isdigit()]
     by_dish = [o for o in options if names and matches_words(names, f"{o.dish.name} {o.restaurant.cuisine}")]
     return by_dish or [option for option in options if matches_words(typed, option.restaurant.name)]
+
+
+def _closest(options: list[Option], typed: list[str], cuisine: str | None) -> tuple[list[str], list[Option]]:
+    """The words that no menu here has, and what matches with them corrected or left out.
+
+    Why: speech is misheard ("gulab jam unto my cart"), and one such word made the search say that nobody
+    sells gulab jamun (M4). Why the caller names the words and never just drops them: in "vegan gulab
+    jamun" the unknown word is the one that matters (M5)."""
+    texts = {f"{o.dish.name} {o.restaurant.cuisine} {o.restaurant.name}" for o in options}
+    unknown = [w for w in typed if not w.isdigit() and not any(matches_words(with_synonyms([w]), t) for t in texts)]
+    if not unknown:
+        return [], []
+    known = menu_words(texts)
+    guessed = [closest_word(word, known) if word in unknown else word for word in typed]
+    words = [word for word in guessed if word]
+    if all(word.isdigit() for word in words):
+        return [], []
+    found = _match_text(options, words, cuisine)
+    return (unknown, found) if found else ([], [])
 
 
 def _order(sort: str) -> Callable[[Option], tuple[float, float, str]]:

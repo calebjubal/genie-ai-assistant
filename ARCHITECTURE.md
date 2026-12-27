@@ -152,7 +152,7 @@ The ideas come from what is publicly written about the tracking pages of Swiggy,
 
 | Tool | Main inputs | Returns | Refuses when |
 |---|---|---|---|
-| `search_restaurants` | text, cuisine, price, rating, ETA, spice, extra allergens to avoid | Open restaurants with matching safe dishes. If none, the reason and safe alternatives | |
+| `search_restaurants` | text, cuisine, price, rating, ETA, spice, extra allergens to avoid | Open restaurants with matching safe dishes. If none, the reason, the words that no menu has, and safe alternatives | |
 | `get_menu` | `restaurant_id` | Safe dishes, plus blocked dishes with the reason | Unknown id |
 | `add_to_cart` | `dish_id`, `quantity`, extra allergens to avoid | Updated cart | Allergen, diet, closed, or a second restaurant |
 | `update_cart_item` | `dish_id`, `quantity` (0 removes) | Updated cart | Same as above |

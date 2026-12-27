@@ -5,8 +5,9 @@ user's sentence as the query. "biryani without peanuts" must not search for pean
 """
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
+from difflib import get_close_matches
 from typing import Literal
 
 from app.domain.profile import ALLERGEN_PATTERN, Diet, normalise_allergens, normalise_diet, singular
@@ -232,3 +233,13 @@ def matches_words(words: Sequence[str], text: str) -> bool:
         return any(part.startswith(word) or singular(part) == word for part in parts)
 
     return all(found(word) for word in words)
+
+
+def menu_words(texts: Iterable[str]) -> list[str]:
+    """Every word long enough to be recognised from a wrong spelling, in a fixed order."""
+    return sorted({singular(part) for text in texts for part in re.split(r"[^a-z]+", text.lower()) if len(part) > 3})
+
+
+def closest_word(word: str, known: Sequence[str]) -> str | None:
+    """The word on a menu that this one was probably meant to be: "dosha" is "dosa". None if nothing is close."""
+    return next(iter(get_close_matches(word, known, n=1, cutoff=0.8)), None) if len(word) > 3 else None

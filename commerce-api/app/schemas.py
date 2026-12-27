@@ -363,7 +363,10 @@ class SearchResult(BaseModel):
     total_matches: int
     applied: AppliedFilters = Field(description="The filters really used, including those from the profile")
     restaurants: list[RestaurantMatch]
-    no_match: NoMatch | None = Field(description="Set only when nothing matched: why, and the nearest safe dishes")
+    no_match: NoMatch | None = Field(
+        description="Set only when nothing matched: why, and the nearest safe dishes. If it names a word that no menu "
+        "has, that word may be misheard or misspelled, or the wish itself"
+    )
 
 
 class BlockedDish(BaseModel):

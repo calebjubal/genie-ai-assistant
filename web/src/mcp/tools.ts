@@ -29,7 +29,8 @@ export const tools: Record<ToolName, Tool> = {
     description:
       "Finds open restaurants in the user's city that have dishes they can safely eat. Put the user's own words in `query` (\"spicy dosa under 300\") or use the filters. " +
       "Their diet, allergens and budget are already applied from their profile, so do not ask for those. Pass allergies mentioned in chat in `avoid_allergens`. " +
-      "If nothing matches, `no_match` explains why and lists the nearest safe dishes to offer.",
+      "If nothing matches, `no_match` explains why and lists the nearest safe dishes to offer. " +
+      "If it names a word no menu has and a listed dish is plainly the same dish misspelled, search again with that dish's name. Otherwise tell the user that no menu has it and let them choose: a different dish is never a silent replacement.",
     hints: READS,
     call: (query) => ({ method: "GET", path: "/api/restaurants", query }),
   },
