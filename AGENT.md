@@ -11,14 +11,18 @@ How Genie works inside: the loop, the tools, the models and the limits. Its plac
 
 | File in `web/src/genie/` | Its one job |
 |---|---|
+| `door.ts` | Who may talk to Genie, on every route: one of our own pages, with a session |
 | `agent.ts` | The loop: tools, steps, and what is refused before it reaches a tool |
 | `signup.ts` | What a visitor wrote about themselves, and when the sign-up form opens |
 | `consent.ts` | Whether this message is a "yes", and to which order |
 | `prompt.ts` | What the model is told. No safety rule depends on it |
+| `usual.ts` | "My usual", worked out from past orders |
 | `live.ts` | One spoken turn: the model that thinks and speaks, and the checks on what it said |
+| `hear.ts` | A recording written down by Whisper, when LiveKit is not there |
 | `spoken.ts` | The words for the ear, above all the order summary |
 | `models.ts` | Which model answers, and what happens when it cannot |
 | `trace.ts` | The readable line for each tool call |
+| `dishes.ts` | The dish cards under an answer: only dishes it names, with the numbers of the tools |
 | `types.ts` | The shapes shared with the page |
 
 ## Ask or act
@@ -28,7 +32,17 @@ Genie asks one question when either is true:
 1. The message refers to something that does not exist, such as "make it two" with an empty cart.
 2. It gives nothing to search on: no dish, cuisine, taste, meal or price ("something nice").
 
-Otherwise it acts and states its assumption. The model makes this choice, from the rule above and the real cart. The clearest case is decided in code: if the cart is empty and a message holds only words such as "something", "nice" and "hungry", the model gets no tools for that turn and has to ask. Models told so in words searched for "nice food" instead. It asks at most once per request: code notices when its last message was only a question, and tells it to act this time. If the answer is still vague, it proposes something and lets the user correct it.
+Otherwise it acts and states its assumption. The model makes this choice, from the rule above and the real cart. Three clear cases are decided in code. The model then gets no tools for that message, so it can only ask:
+
+| Case | Why in code |
+|---|---|
+| The cart is empty and the message holds only words such as "something", "nice" and "hungry" | Models told so in words searched for "nice food" instead |
+| "Yes" to "Would you like to order anything else?" | It names no dish either |
+| An allergy without a food in it, such as a misheard word | Guessing the food could hide a real allergy. See [SAFETY.md](SAFETY.md#a-spoken-yes) |
+
+"Please" right after Genie has named dishes is not vague. It means one of them, so the tools stay.
+
+It asks at most once per request: code notices when its last message was only a question, and tells it to act this time. If the answer is still vague, it proposes something and lets the user correct it.
 
 **Another restaurant's cart.** An order comes from one restaurant. If the user picks a dish from another one, Genie asks whether to start a new cart, and the page shows both answers as buttons. Code removes `replace_cart` from the model's call until the user was asked and agreed, with a yes or by naming the new restaurant, or asked for a new cart in their own words. A question or a "hmm" is not an answer, so the cart stays.
 
@@ -101,14 +115,17 @@ Voice is a second way in and out of the same agent. Nothing about ordering is de
 
 `prepareTurn` in `agent.ts` builds the tools, the limits and the instructions for both models. So the voice has no second way to an order.
 
-The voice model is less careful than the written one, so code checks four things after each answer:
+The voice model is less careful than the written one, so after each answer code compares its words with what the tools really did:
 
 | What it did in our tests | What the code does |
 |---|---|
 | Said "I've added it" without calling a tool, in 2 of 4 tries | Sends it back once to do it. A reminder next to every message made this rare |
 | Said "I have added it to your cart" after nothing but a search | Tells it that the cart did not change, and has it done |
+| Said the same when it had no tools and could only ask | Tells it that nothing was added, and has it ask |
 | Said only that something is not to be had | Asks once for one or two dishes that the search listed |
 | Said only a part of the order summary | Asks once for the exact words. If a part is still missing, the page reads the whole summary |
+
+The same check covers a change that the API refused: the user then hears the refusal and its reason, and not "added".
 
 Why another model writes down what you say, although Gemini Live could listen by itself: whether `place_order` is offered at all depends on your words, so they have to be known before the model starts.
 

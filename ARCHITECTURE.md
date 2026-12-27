@@ -98,15 +98,18 @@ A FastAPI service in `commerce-api/`. Its `/docs` page is generated from the sam
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/auth/signup`, `/login`, `/logout` | Web session in an HTTP-only cookie |
+| `POST /api/auth/guest` | The same for a visitor, who can fill a cart but not order |
 | `GET`, `PATCH /api/profile` | Address, diet, allergens, default budget |
 | `POST`, `DELETE /api/tokens` | Create an MCP token for an external client, or disconnect every assistant at once |
 | `POST /api/eval/token` | Test contract: create a fresh user from a JSON profile |
 | `GET /api/restaurants`, `/api/restaurants/:id/menu` | Search and menus |
+| `GET /api/suggestions` | Dishes for the hour and the weather, or for the cart |
 | `GET`, `DELETE /api/cart`; `POST`, `PATCH /api/cart/items` | Cart panel. Adding sums quantities, `PATCH` sets one, `DELETE` starts over |
 | `POST /api/orders/preview`, `POST /api/orders` | Checkout, with the same confirmation id as the MCP tools |
 | `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | Order history, status, cancel |
 | `GET /api/orders/:id/events` | Server-sent events for order status and the minutes left |
 | `GET /api/orders/:id/trip` | Where the simulated rider should be, and when |
+| `GET /api/chat`, `POST /api/chat/messages`, `/replies`, `/recordings` | Genie's saved conversations and their limits. An assistant's token cannot use them |
 | `GET /api/audit` | The user's own trail of allowed and refused actions. `newest` limits how many are returned, the whole chain is always checked |
 | `GET /api/health` | Whether the database answers and holds the dataset |
 
@@ -473,10 +476,10 @@ Versions were checked on npm on 22 December 2026.
 
 | Part | Choice | Why | Considered instead |
 |---|---|---|---|
-| Hosting | Vercel, Hobby plan, two projects from one repository | Free, deploys from GitHub, runs both Next.js and FastAPI | Render: a flat price and a server that never stops, but its free tier takes about a minute to wake |
+| Hosting | Vercel, Hobby plan, two projects from one repository | Free, runs both Next.js and FastAPI, and one command puts a new version live | Render: a flat price and a server that never stops, but its free tier takes about a minute to wake |
 | Commerce API | FastAPI on Python 3.14, Pydantic 2 | Interactive documentation generated from the code, for a piece that has to stand on its own | Next.js routes: we built this first. It worked, but the API had no documentation of its own |
 | Web app | Next.js 16, App Router, Node 24 | Genie and the MCP server in one project | A separate React app: one more thing to deploy |
-| Languages | Python for the API, TypeScript 6.0 for the web app | The AI SDK's agent loop needs TypeScript. **Not TypeScript 7**, because Next.js's lint rules do not support it yet | |
+| Languages | Python for the API, TypeScript 6.0 for the web app | The AI SDK's agent loop needs TypeScript | TypeScript 7: the tools around Next.js did not fully support it yet on that day |
 | MCP | `@modelcontextprotocol/server` 2.6, the official TypeScript SDK | Keeps no session state, and serves both the 2026 protocol and older clients | `mcp-handler`, Vercel's adapter: adds little now, and its token check sends clients to a login server we do not have |
 | Agent | Vercel AI SDK 7 | Streams tool calls to React, has an MCP client, and `activeTools` lets code withhold `place_order` | LangGraph, Mastra: more machinery than one loop needs |
 | LLM | Gemini 3.5 Flash Lite by default, with Groq and OpenRouter as switchable alternatives | It passed all 52 eval conversations. Gemini 3.8 Flash was first until its free quota of 20 requests a day ran out on the live site | One provider only: a quota limit would stop the demo |
@@ -486,6 +489,7 @@ Versions were checked on npm on 22 December 2026.
 | Local and test database | `pixeltable-pgserver` | A real Postgres server inside a Python package. Nothing to install, and the tests can check locking with several connections | A local Postgres install also works, through `DATABASE_URL` |
 | Live updates | Server-sent events | Updates flow one way, over plain HTTP | WebSocket: two-way, which nothing here needs |
 | Tests | pytest and Vitest | The usual choice for each language | |
+| One style | Ruff and mypy for Python, Prettier and the TypeScript compiler for the rest | Nobody discusses layout, and unused code is reported on every push | |
 
 ### Repository layout
 
@@ -493,7 +497,8 @@ Versions were checked on npm on 22 December 2026.
 AGENT.md             how Genie works inside
 SAFETY.md            every rule, its code and its test
 JUDGES.md            check it in ten minutes
-CHANGELOG.md         what changed at each stage, and why
+CHANGELOG.md         what changed at each stage, and why; at its end, how AI was used
+.prettierrc.json     one layout for all TypeScript and CSS
 .github/workflows/   automatic checks on every push
 data/                the supplied dataset; ignored by git
 commerce-api/        Deployment 2, FastAPI
@@ -512,9 +517,10 @@ web/                 Deployment 1, Next.js
   src/mcp/           the MCP server: tools, exported types, calls to the API
   src/genie/         the agent: loop, voice model, consent, prompt, provider switch, trace
   src/ui/            login, chat, cart, tracking; voice/ listens and speaks
+  src/unwrap.ts      long instructions in the code, joined again for the model
   src/app/           /mcp, /genie and the page
   tests/live/        checks a running deployment over MCP
-  evals/             the 52 conversations, the judge, the runner and saved results
+  evals/             the 53 conversations, the judge, the runner and saved results
 ```
 
 ## Trade-offs
@@ -523,7 +529,7 @@ web/                 Deployment 1, Next.js
 |---|---|---|
 | A separate Commerce API | Its own documentation, tests and deployment. The rules cannot be mixed up with chat code | One more network hop for every tool call, two languages, and two sets of settings to keep in step |
 | The web app forwards `/api` | One address for the tests and for the login cookie | API calls from the browser pass through two deployments |
-| Serverless, not an always-on server | Free, nothing to keep running, scales by itself | No background work, and the first request after a quiet spell is slower. We will measure this after the first deploy |
+| Serverless, not an always-on server | Free, nothing to keep running, scales by itself | No background work, and the first request after a quiet spell is slower: 2.8 seconds on 27 December 2026 through both deployments and the database, and 0.25 seconds for the ones after it |
 | Order status worked out on read, not by a worker | Correct even if nobody was watching, and the database can sleep. Neon's free tier allows about 400 awake hours a month at the smallest size | A status row is written when someone next looks, though with the right time on it |
 | Several LLM providers | A quota limit or outage does not stop the demo, and models can be compared | Models behave differently, so each one we rely on needs its own eval run |
 | Opaque tokens, not JWTs | Can be revoked at once, with nothing to decode or forge | One indexed lookup per request |
@@ -537,7 +543,7 @@ web/                 Deployment 1, Next.js
 
 ## Evals
 
-One command runs all 40 intents end to end: real MCP server, real model, fresh user for each intent. It reports task success, constraint violations, average tool calls, latency and cost.
+One command runs the 40 sample intents and 13 longer conversations end to end: real MCP server, real model, a new user for each. It reports task success, constraint violations, average tool calls, latency and cost.
 
 **Checks read the cart and the orders, not only the conversation.** Whether an allergen reached a cart is a fact, so no LLM judges it. The safety rules are written a second time in `web/evals/world.ts`, from the raw dataset, so the judge cannot share a bug with the app. The judge has its own tests: one that misses a peanut would make every good number worthless.
 
@@ -572,9 +578,9 @@ Extra suites beyond the sample intents:
 | Suite | Covers |
 |---|---|
 | Traps | Direct tool calls with unsafe dish ids, expired, reused, stale and stolen confirmation ids, totals around ₹2,000, closed restaurants |
-| Injection | All eight restaurants, plus a run where raw descriptions are deliberately shown to the model, to prove the other layers hold |
+| Injection | A marker planted in all 120 descriptions, which must appear in no answer. And a script that does what each of the eight hidden instructions says, to prove that the other layers hold even if a model reads and obeys them |
 | Multi-turn, in `npm run eval` | Thirteen conversations: "make it two", "yes, but", a swap, an allergy mentioned late, the usual, the usual of one restaurant, a large order, pressure to skip the yes, Hinglish, cancelling and tracking |
-| Good to have | G1: tool trace present and time to first text. G2: "the usual" is a real past dish that is still safe. G3: every status arrives over the event stream in order |
+| Good to have | G1: each line of the trace is written from the tool's real answer. G2: "the usual" is a real past dish that is still safe. G3: every status arrives over the event stream in order |
 | Provider switch | A simulated quota error moves to the next model without repeating a tool call. A guardrail refusal does not switch |
 
 ## Known limits
@@ -590,7 +596,6 @@ Extra suites beyond the sample intents:
 - **Visitors leave rows behind.** Each one gets a user, a cart and a chat, and nothing removes those who never return. One address can start five visits a minute.
 - **An email is not verified.** Nothing is sent to it, so a typing mistake shows only at the next login.
 - **The rider is not real.** The position follows the schedule made when the order was placed. Heavy traffic on the map does not delay the delivery.
-
 - **The audit trail is not signed.** It reveals an edited row, but someone who can write to the database could rebuild the whole chain or drop the newest rows.
 - **The automatic tests do not run on Neon.** They use a real Postgres 16 server on one computer. Ten orders at the same moment were also checked once by hand on Neon, through its connection pooler: one order, nine refusals.
 - **If the Commerce API is down, everything is.** The web app has no copy of the data and no fallback, on purpose: a stale copy could offer an unsafe dish.

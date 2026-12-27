@@ -34,7 +34,7 @@ Any MCP client that supports Streamable HTTP works the same way.
 
 Genie is live at https://web-ebon-two-32.vercel.app. Say what you feel like; it asks for an account only when you order. To run it on your own computer, [setup](README.md#setup) takes a few minutes and one free LLM key.
 
-To speak instead of typing, press "Talk" on the home page or the microphone beside the message box. After a "yes", say "wait, make it two": nothing is ordered, and a new summary follows.
+To speak instead of typing, press "Talk" in the message box. After a "yes", say "wait, make it two": nothing is ordered, and a new summary follows.
 
 ## Where to find each thing
 
@@ -45,4 +45,5 @@ To speak instead of typing, press "Talk" on the home page or the microphone besi
 | How does the agent decide? | [AGENT.md](AGENT.md) |
 | Why can it not order something unsafe? | [SAFETY.md](SAFETY.md) |
 | Why is it built this way? | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Why does the confirmation id live in code? How does Genie decide to ask or act? What did one failed eval change? | [ARCHITECTURE.md, Walkthrough answers](ARCHITECTURE.md#walkthrough-answers) |
 | How was AI used, and what was corrected? | [Changelog, AI usage log](CHANGELOG.md#ai-usage-log) |

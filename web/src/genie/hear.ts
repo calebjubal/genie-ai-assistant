@@ -15,7 +15,7 @@ const models = () =>
 
 /**
  * Whisper goes on in the style of this text. Without it, Hinglish came back in Hindi letters and
- * "masala dosa" misspelled. The letters matter for safety too: the API finds allergies in Latin ones.
+ * "masala dosa" misspelled. The letters matter: the API reads allergies in both, but the names of dishes only in Latin ones.
  */
 const DISHES = "Paneer tikka, idli, biryani, gulab jamun, moongphali.";
 export const STYLE = `Mujhe ek masala dosa chahiye, 300 ke andar. Cart mein add karo, order karo. ${DISHES}`;

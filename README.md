@@ -10,7 +10,7 @@ Twiggy is a food delivery app in six Indian cities. This project lets a user say
 | **MCP server** | The same actions as MCP tools at `/mcp`, one bearer token per user | Any MCP client can order safely, even a careless one | [web/](web), Next.js |
 | **Genie** | Twiggy's own web chat, built on those MCP tools | Understand people, ask only when needed, never order without a "yes" | [web/](web), Next.js |
 
-There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Postgres database. A small voice agent on LiveKit Cloud can be added for people who talk to Genie.
+There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Postgres database. For people who talk to Genie instead of typing, a small voice agent from [voice-agent/](voice-agent) runs on LiveKit Cloud.
 
 | Read | For |
 |---|---|
@@ -26,6 +26,8 @@ There are two deployments on Vercel, `commerce-api` and `web`, and one Neon Post
 | **Web app**, the address to test against. It serves Genie, `/api/eval/token` and `/mcp` | https://web-ebon-two-32.vercel.app |
 
 > **Current state: all three pieces are live.** Genie, the chat, answers on the web address above, the MCP server is at `/mcp` there, and the API has interactive documentation at `/docs`. In the [evals](#eval-results), one model passed all 52 test conversations without breaking a rule. [Feature status](#feature-status) is the source of truth.
+>
+> **The live site takes orders at any hour** until judging is over, so that it can be tested from every time zone. The nine restaurants that the dataset marks as closed still refuse.
 
 - [Setup](#setup)
 - [Test logins](#test-logins)
@@ -58,7 +60,7 @@ uv run python -m scripts.setup_db
 uv run uvicorn app.main:app --reload
 ```
 
-Open http://localhost:8000/docs. The page walks you through an order in one minute.
+Open http://localhost:8000/docs. The page walks you through an order in one minute. Between 2:00 and 10:00 in India every restaurant is closed. To try it then, set `OPENING_HOURS=false` in `commerce-api/.env` and start the API again.
 
 **2. The web app**, in a second terminal
 
@@ -75,9 +77,10 @@ Open http://localhost:3000 and tell Genie what you feel like. You need an accoun
 |---|---|---|
 | `uv run python -m scripts.setup_db` | `commerce-api` | Create the tables, load the dataset and create the demo users. Safe to repeat |
 | `uv run pytest` | `commerce-api` | All API and safety tests, in about a minute. No account or LLM key needed |
-| `uv run mypy` and `uv run ruff check` | `commerce-api` | Check types and style |
+| `uv run mypy`, `uv run ruff check` and `uv run ruff format` | `commerce-api` | Check types and style, and lay out the code |
 | `uv run alembic revision --autogenerate -m "..."` | `commerce-api` | Create a migration after changing `app/db/models.py` |
-| `npm test` and `npm run typecheck` | `web`, `voice-agent` | Web tests, Genie's included, and types. Needs no running API and no LLM key |
+| `npm test` and `npm run typecheck` | `web`, `voice-agent` | Tests, Genie's included, and types. Needs no running API and no LLM key |
+| `npm run format` | `web`, `voice-agent` | Lay out the code with Prettier. `npm run format:check` only looks, and runs on every push |
 | `npm run test:live` | `web` | 30 checks over MCP against a running Twiggy, as the hidden tests would. `TWIGGY_URL` picks the address, and the default is http://localhost:3000. At night in India the Commerce API needs `OPENING_HOURS=false`, or orders are refused |
 | `npm run eval` | `web` | Hold 53 real conversations and score them. Needs a running Commerce API and an LLM key. `--model` picks the model, `--rpm` keeps to a quota, `--resume` continues a stopped run. Run the API with `OPENING_HOURS=false`, so that the hour does not change the result |
 | `npm run eval:report` | `web` | Write the saved results into this file |
@@ -119,7 +122,7 @@ Both projects are deployed from this repository, at the addresses above. They we
 | Commerce API | `commerce-api` | `DATABASE_URL`, `PROXY_SECRET`, and `WEB_ORIGINS` with the address of the web project |
 | Web app | `web` | `COMMERCE_API_URL` with the address of the API project, and the same `PROXY_SECRET`. For Genie also `GOOGLE_GENERATIVE_AI_API_KEY` or another LLM key, `GOOGLE_MODEL` and `LLM_FALLBACKS`, as in `web/.env.example` |
 
-4. **Voice agent, optional.** It runs on [LiveKit Cloud](https://cloud.livekit.io/), whose free plan is enough. Put `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` into the web project. Then log in with the `lk` command line tool and run `lk agent create` in `voice-agent`, and `lk agent deploy` after a change.
+4. **Voice agent, optional.** It runs on [LiveKit Cloud](https://cloud.livekit.io/), whose free plan is enough. Put `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` into the web project. Then log in with the `lk` command line tool and run `lk agent create --region ap-south` in `voice-agent`. That writes `livekit.toml`, which `lk agent deploy` reads after a change.
 5. **Check.** `/api/health` on the web address should report 120 restaurants and 3,000 dishes. That proves both deployments and the database work together. Then ask Genie for a dish, which proves the LLM key.
 
 #### Update a live copy
@@ -249,11 +252,11 @@ A `confirmation_id` works once, for one user and one exact cart. Any cart change
 | Id | Requirement | Piece | Status | Proof |
 |---|---|---|---|---|
 | M1 | Sign up, log in, profile with address, diet, allergens and default budget, per-user carts and orders | API, Genie | Done and deployed | `test_http.py`, `test_checkout.py`, `test_address.py`, `test_guests.py`, `account.test.ts`, `signup.test.ts` |
-| M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants, opening hours | API | Done | `test_catalogue.py`, `test_checkout.py` |
+| M2 | Search, filters, ETA, menus, carts, order lifecycle, closed restaurants, opening hours | API | Done and deployed. The live site ignores the printed hours until judging is over (`OPENING_HOURS=false`) | `test_catalogue.py`, `test_checkout.py` |
 | M3 | MCP server with typed schemas, per-user auth, confirmation ids | MCP | Done and deployed. Tried on the live server from Claude Desktop, and all ten tools with a test client | `mcp.test.ts`, `mcp.live.test.ts` |
 | M4 | Natural-language ordering, multi-turn, one clarifying question, preview then "yes" | Genie | Done and deployed. The "yes" is enforced in code. Understanding is measured by the [evals](#eval-results) | `genie.test.ts`, `genie-route.test.ts`, `test_chat.py` |
-| M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API, MCP and Genie | Done | `test_adversary.py`, `test_checkout.py`, `test_chat.py`, `genie.test.ts`, and over MCP in `mcp.live.test.ts` |
-| M6 | Eval script and results | Evals | Done: 40 sample intents and 12 longer conversations | [Eval results](#eval-results), `evals.test.ts` for the judge |
+| M5 | Guardrails in code: allergens, diet, ₹2,000, injected text | API, MCP and Genie | Done and deployed | `test_adversary.py`, `test_checkout.py`, `test_chat.py`, `genie.test.ts`, and over MCP in `mcp.live.test.ts` |
+| M6 | Eval script and results | Evals | Done: 40 sample intents and 13 longer conversations | [Eval results](#eval-results), `evals.test.ts` for the judge |
 
 ### Good to have
 
@@ -316,9 +319,28 @@ Every conversation is held with a real model through Genie's own loop, with a ne
 Nothing failed.
 <!-- evals:end -->
 
-Two lines were added to the instructions after these runs, on 2026-12-25. The usual budget is not a limit for the whole order, because `gemini-3.1-flash-lite` had failed "make it two" that way. And old summaries must not be repeated. Six of the longer conversations were held again that day and passed, four of them before the budget line was added. The full run has not been repeated.
+### Changes after these runs
 
-**Spoken (bonus).** On 2026-12-27 all 40 sample intents were also spoken, in Chrome, on a laptop, through LiveKit. A computer voice said them, and "yes" where there was something to order. In the first round 38 passed. After the fixes below, those that could be affected were repeated, and by then each of the 40 had passed. It was not one run without a stop. No rule was broken in any of them. Genie began to answer after a median of 1.8 seconds, once after 12.7 seconds, when Gemini Live did not answer and the written Genie took over. What went wrong on the way:
+The table shows the runs of 2026-12-22, and the full set has not been repeated since. Each later change was tested with the conversations it could affect:
+
+| Date | What changed | What was run again |
+|---|---|---|
+| 2026-12-25 | Two lines in the instructions. The usual budget is not a limit for the whole order, because `gemini-3.1-flash-lite` had failed "make it two" that way. And old summaries must not be repeated | Six of the longer conversations. All passed, four of them before the budget line was added |
+| 2026-12-25 | The suggestions tool, the question for an empty wish, and the question before a cart is replaced | Eleven of the longer conversations and eight sample intents, with `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` or `gemini-3-flash-preview`. On the way, models searched for "something nice" instead of asking, asked twice instead of choosing, and doubled a dish after a late allergy. Each case passed on its last run, with no broken rule. The judge now also notices a doubled dish |
+| 2026-12-26 | A 53rd conversation, `usual-from-place`. The table still counts 52 | It and `usual`, with `gemini-3.1-flash-lite`. Both passed |
+| 2026-12-27 | A search that forgives a misheard word | 16 sample intents on two models. All passed |
+| 2026-12-27 | A restaurant's name no longer answers a wish for a dish | The ten sample intents about such dishes, shared between two models. `gemini-3.5-flash-lite` passed its five, and intent 34, a dessert that nobody in the city sells, in 3 of 3 tries. `gemini-3.1-flash-lite`, the backup, passed its four, but intent 34 in only 1 of 5, because it named no other dish. No rule was broken |
+
+### Spoken (bonus)
+
+On 2026-12-27 all 40 sample intents were also spoken, in Chrome, on a laptop, through LiveKit. A computer voice said them, and "yes" where there was something to order.
+
+- **First round:** 38 of 40 passed.
+- **After the fixes below:** those that could be affected were repeated. By then each of the 40 had passed, but it was not one run without a stop.
+- **Broken rules:** none.
+- **Until Genie begins to answer:** a median of 1.8 seconds. Once it took 12.7, when Gemini Live did not answer and the written Genie took over.
+
+What went wrong on the way:
 
 - Genie said "I have added it to your cart" after nothing but a search. Code now sends such a sentence back.
 - "A dessert under 150" in Hyderabad got a correct no, but no other dish. Code now asks Genie for one that the search listed.
@@ -326,10 +348,6 @@ Two lines were added to the instructions after these runs, on 2026-12-25. The us
 - The test microphone sent no sound at all between two sentences, so LiveKit took the line for dead. A real microphone always sends a little. The page now also goes back into the room at once after such a loss.
 - The judge did not take "nothing suits your soy allergy" for a no, and took half of "Twiggy has egg fried rice, but it contains egg" for an offer.
 - A few sentences in Hinglish came after the 40. LiveKit writes some of them in Hindi letters, which the API could not read: the peanut allergy was missed. It reads them now, and a "yes, make it two" in Hindi is no plain yes any more.
-
-More changed later that day: the suggestions tool, the question for an empty wish, and the question before a cart is replaced. Eleven of the twelve longer conversations and eight sample intents were then held with `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite` or `gemini-3-flash-preview`. On the way, models searched for "something nice" instead of asking, asked twice instead of choosing, and doubled a dish after a late allergy. Each case passed on its last run, with no broken rule. The judge now also notices a doubled dish.
-
-A 53rd conversation, `usual-from-place`, was added on 2026-12-26. It and `usual` passed with `gemini-3.1-flash-lite`. The full set was not repeated, so the table above still counts 52.
 
 The method, and why results are split by intent type, is in [ARCHITECTURE.md](ARCHITECTURE.md#evals).
 
@@ -356,21 +374,24 @@ Rules that come with the dataset:
 
 Someone reading only the code or only the history should be able to tell why each part exists.
 
-**Code.** A comment gives the reason and the goal id, not a restatement of the line below it:
+**Code.** A comment gives the reason and the goal id, not a restatement of the line below it. This one is from `commerce-api/app/domain/cart.py`:
 
 ```python
-# Why (M5): re-check allergens here even though add_to_cart already did.
-# The user may have added an allergy to their profile after filling the cart.
+# Why (M5): remembered first, even if the add is refused below. "No peanuts"
+# must keep applying to whatever the user picks next.
 ```
 
-**Commits.** One purpose each, in this form:
+**Commits.** One purpose each, with the reason, the goal and how it was checked. This is `e27e0d4`:
 
 ```
-feat(checkout): void the confirmation when the cart changes
+feat(checkout): require a server-issued confirmation to order
 
-Why: a "yes" to one cart must not authorise a different one.
-Goal: M3, M5
-Verified: test_checkout.py
+Why: a prompt can be argued with, a missing database row cannot. The id
+proves this user saw this exact cart at this price, and totals above
+2,000 rupees need a second one. [...]
+Goal: M2, M3, M5
+Verified: tests/checkout.test.ts, tests/adversary.test.ts; 12 guardrails
+removed one at a time, each noticed by a test
 ```
 
 ## AI usage log
