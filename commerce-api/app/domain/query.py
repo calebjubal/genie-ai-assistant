@@ -5,6 +5,7 @@ user's sentence as the query. "biryani without peanuts" must not search for pean
 """
 
 import re
+import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from difflib import get_close_matches
@@ -33,6 +34,69 @@ _AVOID = re.compile(
     rf"({_WORD}(?:(?:\s*,\s*|\s+)or\s+{_WORD}|(?:\s*,\s*(?:and\s+)?|\s+and\s+){ALLERGEN_PATTERN}\b{_TAIL})*)",
     re.ASCII,
 )
+# --- Hindi letters in a chat message ----------------------------------------
+
+_WORDS = {
+    word: english
+    for english, words in {
+        "peanut": "मूंगफली मुंगफली मूगफली पीनट पीनट्स",
+        "cashew": "काजू",
+        "almond": "बादाम",
+        "walnut": "अखरोट",
+        "pistachio": "पिस्ता",
+        "nuts": "नट नट्स",
+        "milk": "दूध मिल्क",
+        "dairy": "डेयरी डेरी",
+        "curd": "दही",
+        "butter": "मक्खन बटर",
+        "ghee": "घी",
+        "paneer": "पनीर",
+        "cheese": "चीज",
+        "egg": "अंडा अंडे अंडों अण्डा अण्डे एग एग्स",
+        "prawn": "झींगा झींगे झिंगा प्रॉन प्रॉन्स",
+        "crab": "केकड़ा",
+        "shellfish": "शेलफिश",
+        "wheat": "गेहूं गेंहू",
+        "maida": "मैदा",
+        "gluten": "ग्लूटेन",
+        "soy": "सोया सोय",
+        "allergy": "एलर्जी एलर्जिक अलर्जी ऐलर्जी",
+        "se": "से",
+        "ki": "की",
+        "hai": "है",
+        "and": "और",
+        "without": "बिना",
+        "no": "नो",
+        "nahi": "नहीं",
+        "main": "मैं",
+        "hum": "हम",
+        "veg": "वेज",
+        "nonveg": "नॉनवेज",
+        "vegetarian": "शाकाहारी वेजिटेरियन",
+        "jain": "जैन",
+    }.items()
+    for word in words.split()
+}
+
+
+def _plain(text: str) -> str:
+    """One way to write each word: without the two signs that people and speech models set differently."""
+    return unicodedata.normalize("NFD", text).replace("\u0901", "\u0902").replace("\u093c", "")
+
+
+_HINDI = {_plain(word): english for word, english in _WORDS.items()}
+
+
+def _readable(message: str) -> str:
+    """The message in lower case, with the Hindi words that matter for safety in Latin letters.
+
+    Why (M5): LiveKit wrote "Mujhe moongphali se allergy hai" partly in Hindi letters, and people
+    type them too. The patterns below know only Latin letters, so the allergy was missed.
+    """
+    text = _plain(message.lower().replace("\u2019", "'"))
+    return re.sub(r"[\u0900-\u0963\u0966-\u097f]+", lambda word: _HINDI.get(word[0], word[0]), text)
+
+
 # --- Allergies in a chat message ---------------------------------------------
 
 # In a list of allergies, "peanut butter" is peanut. In a search, "no peanut butter chicken" may be two things.
@@ -54,6 +118,7 @@ _ALLERGIES = [
         rf"\b(?:allergic|allergy|allergies)\s+to\s+(?:(?:any|all|the|most)\s+)?({_FIRST}(?:\s+or\s+{_WORD})?{_MORE_KNOWN})",
         rf"\ballerg(?:y|ies)\s*(?::|-|is|are)\s*({_KNOWN}{_MORE_KNOWN})",
         rf"\b({_KNOWN}{_MORE_KNOWN})\s+(?:se\s+|ki\s+)?(?:allerg|intoleran)\w*",
+        rf"\ballergy\s+hai\s+({_KNOWN}{_MORE_KNOWN})",
         rf"\b(?:can't|cant|cannot|can not)\s+(?:eat|have|take|tolerate)\s+(?:any\s+)?({_KNOWN}{_MORE_KNOWN})",
         rf"\b(?:no|without|avoid)\s+(?:any\s+)?((?:{_NAMED}){_TAIL}{_MORE_KNOWN})",
         rf"\b({_NAMED})[\s-]free\b",
@@ -68,10 +133,27 @@ def mentioned_allergies(message: str) -> list[str]:
     Why in code (M5): Genie's model should pass these on by itself. If it forgets, the
     user must still be safe, so the API reads the message too and does not rely on it.
     """
-    text = _NOT_ALLERGIC.sub(" ", message.lower().replace("\u2019", "'"))
+    text = _NOT_ALLERGIC.sub(" ", _readable(message))
     names = [match.group(1) for pattern in _ALLERGIES for match in pattern.finditer(text)]
     words = [word for name in names for word in re.split(r"\s*,\s*(?:and\s+)?|\s+(?:and|or|&)\s+", name)]
     return normalise_allergens(word for word in words if word not in _NOT_A_FOOD)
+
+
+_SAYS_ALLERGIC = re.compile(
+    r"\b(?:se|ki)\s+allerg\w*|\ballergy\s+hai\b|\b(?:am|i'm|im|is|are)\s+(?:\w+\s+)?allergic\b"
+    r"|\b(?:have|has|got)\s+(?:an?|some)\s+(?:\w+\s+)?allerg(?:y|ies)\b"
+)
+_NO_ALLERGY = re.compile(r"\bn(?:o|ot|ahi|ahin|either|ever)\b|n't\b")
+
+
+def unclear_allergy(message: str) -> bool:
+    """True if somebody says they are allergic, but no food can be found in it.
+
+    Why: speech recognition once made "moong police" of "moongphali", which is peanut. The
+    allergy was gone without a trace, so Genie has to ask instead of suggesting a dish (M5).
+    """
+    text = _readable(message)
+    return bool(_SAYS_ALLERGIC.search(text)) and not _NO_ALLERGY.search(text) and not mentioned_allergies(message)
 
 
 # Only what somebody says about themselves. "Veg biryani" is a dish, and "we are not veg" is no diet.
@@ -84,7 +166,7 @@ _DIET = re.compile(
 
 def stated_diet(message: str) -> Diet | None:
     """The diet a visitor says they have. Why in code (M5): the same as for allergies above."""
-    found = _DIET.findall(message.lower().replace("\u2019", "'"))
+    found = _DIET.findall(_readable(message))
     return normalise_diet(found[-1]) if found else None
 
 

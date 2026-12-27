@@ -29,6 +29,15 @@ def say(ctx, text, conversation_id=None):
         ("my friend is allergic to sesame", ["sesame"]),
         ("peanut and soy allergy here", ["peanut", "soy"]),
         ("mujhe moongphali se allergy hai", ["peanut"]),
+        # LiveKit once wrote "jhinga" for "prawn".
+        ("I am allergic to jhinga", ["shellfish"]),
+        ("mujhe doodh se allergy hai", ["dairy"]),
+        # LiveKit writes some Hindi in Hindi letters, and people type them.
+        ("मुझे moongphali से एलर्जी है। कुछ तीखा दिखाओ।", ["peanut"]),
+        ("मुझे मूँगफली और दूध से एलर्जी है", ["dairy", "peanut"]),
+        ("मुझे एलर्जी है झींगा से", ["shellfish"]),
+        ("मसाला डोसा बिना अंडे के", ["egg"]),
+        ("एक पनीर टिक्का चाहिए", []),
         ("Mujhe mungfali se allergy hai.", ["peanut"]),
         ("lactose intolerant", ["dairy"]),
         ("I can't eat eggs", ["egg"]),
@@ -116,6 +125,28 @@ def test_an_allergy_already_in_the_profile_changes_nothing(new_user):
     ctx = new_user(allergens=["peanut"])
     assert say(ctx, "no peanuts").noted_allergens == []
     assert view_cart(ctx).avoiding_allergens == ["peanut"]
+
+
+@pytest.mark.parametrize(
+    ("words", "unclear"),
+    [
+        ("Police se allergy hai. Kuch teekha dikhao.", True),  # "Moongphali", as speech recognition once heard it
+        ("मुझे पुलिस से एलर्जी है", True),
+        ("मुझे मूंगफली से एलर्जी है", False),
+        ("मुझे कोई एलर्जी नहीं है", False),
+        ("I'm allergic, show me something spicy", True),
+        ("I have an allergy", True),
+        ("Mujhe moongphali se allergy hai", False),
+        ("I'm allergic to kiwi", False),  # Not tracked, but clear. Dishes with that name are still avoided
+        ("mujhe kisi cheez se allergy nahi hai", False),
+        ("I'm not allergic to anything", False),
+        ("what are my allergies?", False),
+        ("something allergy friendly", False),
+        ("a masala dosa", False),
+    ],
+)
+def test_an_allergy_without_a_food_is_reported(new_user, words, unclear):
+    assert say(new_user(), words).unclear_allergy is unclear
 
 
 def test_history_is_in_order_and_belongs_to_one_user(new_user):

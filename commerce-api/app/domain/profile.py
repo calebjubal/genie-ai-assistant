@@ -27,11 +27,13 @@ _ALLERGEN_WORDS: dict[str, tuple[str, ...]] = {
         "tree_nut", "treenut", "cashew", "almond", "walnut", "pistachio", "hazelnut", "pecan", "kaju", "badam")},
     **{word: ("dairy",) for word in (
         "dairy", "milk", "lactose", "cheese", "butter", "ghee", "curd", "cream", "paneer", "yogurt", "yoghurt",
-        "dahi", "buttermilk", "whey", "casein")},
-    **{word: ("gluten",) for word in ("gluten", "wheat", "maida", "atta", "flour", "barley", "semolina")},
+        "dahi", "buttermilk", "whey", "casein", "doodh", "dudh", "makhan")},
+    **{word: ("gluten",) for word in (
+        "gluten", "wheat", "maida", "atta", "flour", "barley", "semolina", "gehu", "gehun")},
     **{word: ("soy",) for word in ("soy", "soya", "soybean", "tofu")},
-    **{word: ("egg",) for word in ("egg", "anda")},
-    **{word: ("shellfish",) for word in ("shellfish", "shrimp", "prawn", "crab", "lobster")},
+    **{word: ("egg",) for word in ("egg", "anda", "ande")},
+    **{word: ("shellfish",) for word in (
+        "shellfish", "shrimp", "prawn", "crab", "lobster", "jhinga", "jheenga", "jhinge")},
 }  # fmt: skip
 
 ALLERGEN_PATTERN = rf"(?:tree[\s-]nut|{'|'.join(w for w in _ALLERGEN_WORDS if w != 'tree_nut')})s?"
